@@ -31,7 +31,7 @@ export function StylePanel({ frame, hour }: { frame: FrameState; hour: number })
       <div class="fields">
         <h2>Make it yours</h2>
         <div>
-          <label for="clear">See-through tiles</label>
+          <label for="clear">See-through tiles and pages</label>
           <input id="clear" type="range" min={0} max={CLEAREST} step={10} value={draft.clear} aria-valuetext={draft.clear ? `${draft.clear} percent` : "Solid"}
             onInput={(e) => setDraft({ ...draft, clear: Number(e.currentTarget.value) })} onChange={(e) => void save({ clear: Number(e.currentTarget.value) })} />
           <small class="ends"><span>Solid</span><span>Clear</span></small>

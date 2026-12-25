@@ -95,8 +95,9 @@ For something that isn't JSON, like a picture from your server half, use its add
 | `--card-border`, `--card-shadow`, `--backdrop` | How the frame draws tiles and the wall. You rarely need these |
 | `--cell` | One cell, for use in CSS |
 
-People can make tiles see-through. So `--card` may be glass: don't cover something with it, like rows that scroll under a
-heading. The colours can also differ from tile to tile. Use them in CSS, or read them from `el` with
+People can make tiles and full pages see-through. So `--card` may be glass, and a full page may have the backdrop behind it.
+Don't cover something with a colour, like a heading that rows scroll under: let only the rows scroll, as in
+[the guide](modules.md#a-full-page). The colours can also differ from tile to tile. Use them in CSS, or read them from `el` with
 `getComputedStyle`, never from `document`.
 
 Anyone can [make a theme](themes.md), so don't count on particular colours. Fonts differ a lot in width between themes. Leave room, or measure the text like the clock does. `icon.svg` is used as a

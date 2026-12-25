@@ -38,13 +38,15 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .frame[data-bar="left"] { grid-template: "bar wall" var(--h) / var(--b) var(--w); }
 .frame[data-bar="right"] { grid-template: "wall bar" var(--h) / var(--w) var(--b); }
 .wall { grid-area: wall; display: grid; grid-template: repeat(var(--rows), var(--cell)) / repeat(var(--cols), var(--cell)); position: relative; }
+/* A see-through page shows the backdrop, not the tiles it lies over. They keep running. */
+.wall[data-covered="true"] { visibility: hidden; }
 .tile { margin: calc(var(--cell) * 0.07); background: var(--card); backdrop-filter: var(--glass, none); color: var(--ink); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); overflow: hidden; min-width: 0; min-height: 0; font-size: calc(var(--cell) * 0.3); }
 .module-host { height: 100%; }
 .module-problem { height: 100%; display: grid; gap: 0.3em; align-content: center; padding: 0.7em; overflow: hidden; overflow-wrap: anywhere; font-size: calc(var(--cell) * 0.24); }
 .module-problem strong { color: var(--danger); }
 .empty { place-self: center; grid-area: 1 / 1 / -1 / -1; display: grid; gap: 0.8em; justify-items: center; text-align: center; padding: 2em; background: var(--card); border: var(--card-border); border-radius: 1em; }
 
-.page { grid-area: wall; z-index: 1; margin: calc(var(--cell) * 0.07); border-radius: var(--radius); background: var(--bg); overflow: auto; font-size: calc(var(--cell) * 0.3); }
+.page { grid-area: wall; z-index: 1; margin: calc(var(--cell) * 0.07); border-radius: var(--radius); background: var(--page, var(--bg)); backdrop-filter: var(--glass, none); color: var(--ink); overflow: auto; font-size: calc(var(--cell) * 0.3); }
 .bar { grid-area: bar; margin: calc(var(--cell) * 0.07); background: var(--card); backdrop-filter: var(--glass, none); border: var(--card-border); border-radius: var(--radius); display: flex; align-items: center; gap: calc(var(--cell) * 0.1); padding: 0 calc(var(--cell) * 0.07); --bar-size: min(calc(var(--bar) * var(--cell) * 0.72), 104px); }
 .bar button { width: var(--bar-size); height: var(--bar-size); min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 24%; }
 .bar button[aria-current] { background: var(--accent); color: var(--on-accent); }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { AS_IT_IS, CLEAREST, PLAIN, type Theme, dress, lookAt, parseTheme, tileVars } from "../src/themes.ts";
+import { AS_IT_IS, CLEAREST, PLAIN, type Theme, dress, lookAt, pageVars, parseTheme, tileVars } from "../src/themes.ts";
 import { files, link, open, testDb } from "./helper.ts";
 
 const ids: string[] = JSON.parse(readFileSync(new URL("../themes/defaults.json", import.meta.url), "utf8"));
@@ -127,6 +127,18 @@ test("text stays readable on see-through tiles, whatever is behind them", () => 
       assert.ok(contrast(lay(vars["--on-accent"], accent), accent) >= 4.5, `--on-accent on ${where}`);
     }
   }
+});
+
+test("text stays readable on see-through pages, and on what's solid in them", () => {
+  for (const theme of ids.map((id) => parseTheme(read(id)))) for (const look of theme.looks) for (let clear = 10; clear <= CLEAREST; clear += 10) {
+    const vars = { ...look.vars, ...pageVars({ ...look, clear }) } as Record<string, string>;
+    assert.equal(vars["--bg"], look.vars["--bg"]);
+    const surfaces = [[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 0, 255], [90, 170, 230], [240, 145, 90]].map((b) => lay(vars["--page"], through(vars["--glass"], b)));
+    for (const on of [...surfaces, lay(vars["--bg"], [0, 0, 0]), lay(vars["--card"], [0, 0, 0])])
+      for (const [name, least] of [["--ink", 7], ["--dim", 4.5], ["--accent", 4.5], ["--danger", 4.5]] as const)
+        assert.ok(contrast(lay(vars[name], on), on) >= least, `${name} on ${on}, ${theme.id} from ${look.from}, ${clear}% clear: ${contrast(lay(vars[name], on), on).toFixed(2)}`);
+  }
+  assert.deepEqual(pageVars(parseTheme(read("sky")).looks[0]), {});
 });
 
 test("solid tiles are exactly what the theme says", () => {

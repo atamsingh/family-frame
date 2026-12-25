@@ -271,3 +271,10 @@ export function tileVars({ vars, cards, clear = 0 }: Worn, index = 0): Record<st
   }
   return out;
 }
+
+/** What a full page wears: the same glass, in the colour of pages. `--bg` itself stays solid, for a module that has to cover something. */
+export function pageVars(look: Worn): Record<string, string> {
+  if (!look.clear) return {};
+  const { "--card": page, ...others } = tileVars({ ...look, cards: undefined, vars: { ...look.vars, "--card": look.vars["--bg"] } });
+  return { "--page": page, ...others };
+}

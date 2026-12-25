@@ -69,6 +69,14 @@ It's a big tile, so lay it out on the grid too:
 - **Keep the top to one row, about one cell**, with Back, the title and the main buttons. The rest is for what people came
   to see.
 - **Use the width.** A wall is usually 12 cells wide, which is room for two columns of 6.
+- **To keep the top in view, scroll only what's under it.** People can make pages see-through, so a top that rows slide
+  under would need a solid colour, and look like a bar across the glass:
+
+```css
+.page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.page .list { overflow: auto; }
+```
+
 - **Make it bigger only for fingers.** Cells on a phone are too small to press:
 
 ```css

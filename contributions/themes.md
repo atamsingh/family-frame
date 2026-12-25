@@ -141,7 +141,7 @@ can also have its own `cards`.
 In Settings, Themes, people can make any theme their own. Your theme gets all of this without doing anything, but it
 helps to know:
 
-- **Tiles can be made see-through**, up to 90%. The frame then dims or lightens what's behind each tile, and moves
+- **Tiles and full pages can be made see-through**, up to 90%. The frame then dims or lightens what's behind each tile, and moves
   `--dim`, `--accent` and `--danger` closer to `--ink` where they'd be hard to read. Leave `--card` solid unless glass is
   the point of your theme, so people start from something clear.
 - **Your backdrop can be used with another theme's tiles**, and theirs with yours. So don't draw anything in it that

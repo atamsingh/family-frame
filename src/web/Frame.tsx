@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { FrameState } from "../contract.ts";
 import { boxOf, fullView, gridFor, isPlaced, onBar, wallFor } from "../layout.ts";
 import { ApiError, api, goLive, refreshAll } from "./api.ts";
-import { tileVars } from "../themes.ts";
+import { pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
@@ -88,7 +88,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
 
   return (
     <div class="frame" data-bar={frame.bar.side} style={{ "--cell": `${cell}px`, "--cols": cols, "--rows": rows, "--bar": bar }}>
-      <main class="wall" data-grid={`${grid.cols}x${grid.rows}`}>
+      <main class="wall" data-covered={!!openedView} data-grid={`${grid.cols}x${grid.rows}`}>
         {tiles.map((t, i) => {
           const m = byId.get(t.module)!;
           const { x, y, w, h } = boxOf(t);
@@ -120,7 +120,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
       </main>
 
       {openedView && (
-        <div class="page">
+        <div class="page" style={pageVars(look)}>
           <ModuleView
             key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={cols} rows={rows} cell={cell} settings={from?.settings}
             openFull={() => {}} close={close}
