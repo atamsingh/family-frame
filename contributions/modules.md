@@ -59,8 +59,24 @@ export function mount(el, frame) {
 - **Look inside `el`, not `document`.** Each view is in its own shadow root, so your styles can't reach other modules.
 - **Tidy up.** If you start a timer, return a function that stops it.
 
-For a full page, add a view with the size `full`. Tiles open it with `frame.openFull()`, and it goes back to the wall
-with `frame.close()`.
+### A full page
+
+Add a view with the size `full`. Tiles open it with `frame.openFull()`, and it goes back to the wall with `frame.close()`.
+It's a big tile, so lay it out on the grid too:
+
+- **Size everything in `em`**, or in cells with `var(--cell)`. Then the page is as big as the tiles next to it, on a wall
+  and in a small window. Fixed sizes like `44px` are what makes a page look huge on a small screen.
+- **Keep the top to one row, about one cell**, with Back, the title and the main buttons. The rest is for what people came
+  to see.
+- **Use the width.** A wall is usually 12 cells wide, which is room for two columns of 6.
+- **Make it bigger only for fingers.** Cells on a phone are too small to press:
+
+```css
+@media (pointer: coarse) {
+  .page { font-size: max(1em, 16px); }
+  .page button { min-height: 44px; }
+}
+```
 
 ## 4. Let people set it up
 
@@ -133,7 +149,7 @@ Modules never call each other. They share through the frame, by naming what they
 
 - Every size, in every theme: open your module in Settings.
 - A new tile that isn't set up yet, a key that hasn't been chosen, and the server half failing. Each should say what to do.
-- The full page, on a phone too.
+- The full page: on a wall, in a small window next to its tiles, and on a phone.
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.
 
 To make pictures of every size and theme for your README (needs Chrome):

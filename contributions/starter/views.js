@@ -5,9 +5,10 @@ const css = `
   .tile { width: 100%; height: 100%; border: 0; background: none; display: grid; place-content: center; gap: .3em; overflow: hidden; }
   .name { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .number { font: 700 3em/1 var(--font-display); color: var(--accent); }
-  .page { font-size: max(1em, 15px); padding: 1em; display: grid; gap: 1em; justify-items: center; }
+  .page { padding: 1em; display: grid; gap: 1em; justify-items: center; }
   .page .number { font-size: 6em; }
-  .page button { min-height: 44px; padding: .5em 1.2em; border: 0; border-radius: .6em; background: var(--field); }
+  .page button { min-height: 2.2em; padding: .4em 1.2em; border: 0; border-radius: .6em; background: var(--field); }
+  @media (pointer: coarse) { .page { font-size: max(1em, 16px); } .page button { min-height: 44px; } }
   .page .back { justify-self: start; }
   .page .add { background: var(--accent); color: var(--on-accent); }
   .problem { color: var(--danger); }

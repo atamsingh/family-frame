@@ -30,7 +30,8 @@ These are planned, so don't rely on them:
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
-bar; a module can have one. A view's id is never shown, but saved walls point at it.
+bar; a module can have one. People can hide that icon and move the bar to any side, so open the page from your tiles too,
+and don't count on its shape. A view's id is never shown, but saved walls point at it.
 
 **Limits:** each file is one file of at most 5 MB. `views.js` and `server.js` can't import other files of yours.
 `server.js` can import what Node includes, like `node:crypto`.
@@ -73,8 +74,8 @@ A view is mounted again when its size, its settings or the module changes, so th
 | `frame.close()` | From the full page, back to the wall |
 | `frame.isDark()`, `frame.onTheme(handler)` | For drawing without CSS, such as on a canvas. CSS follows the theme by itself |
 
-Opened from the bar, a full page gets the settings of the module's first tile on the wall. On a phone cells are small,
-so give a full page's text a minimum, like `font-size: max(1em, 15px)`.
+Opened from the bar, a full page gets the settings of the module's first tile on the wall. It fills
+the wall's cells and `1em` is the same as in a tile, so it's laid out the same way. See [the guide](modules.md#a-full-page).
 
 For something that isn't JSON, like a picture from your server half, use its address: `/modules/<your id>/photo.jpg`.
 

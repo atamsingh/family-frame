@@ -28,7 +28,8 @@ The test for anything new: would a family with no chores still need it? If not, 
 
 - Cells are always square. The short side of the screen is **6, 12 or 24** cells. The default is 12.
 - The long side is however many whole cells fit. Leftover pixels become margin.
-- The icon bar takes the bottom row (two rows at 24).
+- The icon bar takes one row or column of the grid (two at 24), at the bottom unless it's moved to the top or a side.
+  Tiles can't use it.
 
 | Screen | 6 | 12 | 24 |
 |---|---|---|---|
@@ -54,6 +55,8 @@ full pages, are for touch.
   module's views.
 - Tiles never overlap. One that's in the way swaps places if it can, or moves to the nearest free spot. If there's no
   room, nothing changes and the builder says so.
+- The icon bar has an icon for every module with a full page. Any of them can be hidden, or moved along the bar. A hidden
+  one's page still opens from its tile. Settings and the wall's own icon always stay.
 - Nothing reaches the wall until Save. Then every screen updates.
 - A newly installed module goes on the wall by itself if there's room. One that's removed and installed again goes back
   where it was.
@@ -357,7 +360,7 @@ slow or stop the whole app. A dishonest one could reach the others' data and key
 1. **This spec.**
 2. **Cloud proof.** The container on Render with Neon, one account, a fixed grid at 6, 12 and 24, and two tiny modules
    installed from links: one writes shared state, the other hears the change and redraws.
-3. **Builder.** Add, move, resize and remove tiles. Built. Choosing the bar's icons and their order is still to come.
+3. **Builder.** Add, move, resize and remove tiles. And the bar: its side, its icons and their order. Built.
 4. **Onboarding.** Then the friend tries it.
 5. **Real modules**, one at a time, `away` included.
 6. **Home install.**

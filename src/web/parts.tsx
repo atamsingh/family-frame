@@ -12,6 +12,7 @@ const PATHS = {
   check: "M5 12.500l4.500 4.500L19 7.500",
   plus: "M12 5v14M5 12h14",
   down: "M5.5 9.5L12 16l6.5-6.5",
+  upward: "M5.5 14.5L12 8l6.5 6.5",
   key: "M14.5 9.5L4 20M4 20v-3M4 20h3M8 16l2 2M17 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
 };
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (

@@ -121,11 +121,11 @@ async function drawTheme(): Promise<[string, string][]> {
   const wide: Spot[] = [["clock", "digital", "12x5", 0, 0], ["clock", "face", "6x6", 13, 0], ["clock", "words", "6x4", 0, 6], ["tally", "count", "6x4", 6, 6], ["clock", "date", "4x4", 13, 7]];
   /** A screen of w by h real pixels, drawn at `scale`. */
   const wall = (look: Look, w: number, h: number, scale: number, spots: Spot[]) => {
-    const { cols, rows, barRows } = gridFor(w, h, 12);
+    const { cols, rows, bar } = gridFor(w, h, 12);
     const cell = Math.floor(Math.min(w / cols, h / rows)) * scale;
     const at = (x: number, y: number, tw: number, th: number, inside: string) => `<div style="left:${x * cell}px;top:${y * cell}px;width:${tw * cell}px;height:${th * cell}px;padding:${cell * 0.07}px">${inside}</div>`;
     const tiles = spots.map(([module, view, size, x, y], i) => at(x, y, parseSize(size)!.w, parseSize(size)!.h, tile({ module, view, size, ...parseSize(size)! }, cell, look, i))).join("");
-    return `<div class="screen" style="${wear(look, cell)};width:${w * scale}px;height:${h * scale}px"><div class="wall" style="width:${cols * cell}px;height:${rows * cell}px">${tiles}${at(0, rows - barRows, cols, barRows, '<div class="bar"></div>')}</div></div>`;
+    return `<div class="screen" style="${wear(look, cell)};width:${w * scale}px;height:${h * scale}px"><div class="wall" style="width:${cols * cell}px;height:${rows * cell}px">${tiles}${at(0, rows - bar, cols, bar, '<div class="bar"></div>')}</div></div>`;
   };
   const cell = 40;
   const body = theme.looks.map((look) => `<div class="looks">${wall(look, 1080, 1920, 0.5, tall)}<div>

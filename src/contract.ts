@@ -182,12 +182,21 @@ export interface Tile {
   settings: SettingValues;
 }
 
+export const SIDES = ["bottom", "top", "left", "right"] as const;
+/** The icon bar. Modules that aren't in `order` come after the ones that are. */
+export interface Bar {
+  side: (typeof SIDES)[number];
+  order: string[];
+  hidden: string[];
+}
+
 /** What the builder changes, saved together. */
 export interface Layout {
   grid: Density;
   /** The wall's screen in pixels. Any other screen shows the same wall, scaled to fit. */
   screen: { w: number; h: number };
   tiles: Tile[];
+  bar: Bar;
 }
 
 /** What a signed-in screen loads. */

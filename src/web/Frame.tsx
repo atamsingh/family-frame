@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
-import { boxOf, gridFor, isPlaced } from "../layout.ts";
+import { boxOf, fullView, gridFor, isPlaced, onBar, wallFor } from "../layout.ts";
 import { ApiError, api, goLive } from "./api.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
@@ -21,8 +21,6 @@ function useScreen() {
   }, []);
   return screen;
 }
-
-const full = (views: { id: string; sizes: string[] }[]) => views.find((v) => v.sizes.includes("full"));
 
 export function Frame({ person, onSignedOut }: { person: { name: string }; onSignedOut(): void }) {
   const [frame, setFrame] = useState<FrameState | null>(null);
@@ -59,7 +57,6 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
     const g = gridFor(frame?.screen.w ?? screen.w, frame?.screen.h ?? screen.h, frame?.grid ?? 12);
     return { ...g, cell: Math.max(1, Math.floor(Math.min(screen.w / g.cols, screen.h / g.rows))) };
   }, [screen, frame?.screen.w, frame?.screen.h, frame?.grid]);
-  const wallRows = grid.rows - grid.barRows;
   // On the root as well, where the theme's own values that depend on the cell are worked out.
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
@@ -67,16 +64,17 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
   if (open === "builder") return <Builder frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;
+  const { cols, rows, bar } = wallFor(frame);
   const byId = new Map(frame.modules.map((m) => [m.id, m]));
   const opened = open ? byId.get(open) : undefined;
-  const openedView = opened && full(opened.views);
+  const openedView = opened && fullView(opened);
   const close = () => setOpen(null);
   const tiles = frame.tiles.filter(isPlaced).filter((t) => byId.get(t.module)?.views.some((v) => v.id === t.view));
   // Opened from the bar, a page shows what the module's first tile on the wall does.
   const from = opened && (tiles.find((t) => t.id === opener) ?? tiles.filter((t) => t.module === opened.id).sort((a, b) => a.y - b.y || a.x - b.x)[0]);
 
   return (
-    <div class="frame" style={{ "--cell": `${cell}px`, "--cols": grid.cols, "--rows": wallRows, "--bar": grid.barRows }}>
+    <div class="frame" data-bar={frame.bar.side} style={{ "--cell": `${cell}px`, "--cols": cols, "--rows": rows, "--bar": bar }}>
       <main class="wall" data-grid={`${grid.cols}x${grid.rows}`}>
         {tiles.map((t, i) => {
           const m = byId.get(t.module)!;
@@ -88,7 +86,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
             >
               <ModuleView
                 module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings}
-                openFull={() => full(m.views) && setOpen(m.id, t.id)} close={close}
+                openFull={() => fullView(m) && setOpen(m.id, t.id)} close={close}
               />
             </section>
           );
@@ -111,7 +109,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
       {openedView && (
         <div class="page">
           <ModuleView
-            key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={grid.cols} rows={wallRows} cell={cell} settings={from?.settings}
+            key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={cols} rows={rows} cell={cell} settings={from?.settings}
             openFull={() => {}} close={close}
           />
         </div>
@@ -121,7 +119,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
         <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>
           <svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></svg>
         </button>
-        {frame.modules.filter((m) => full(m.views)).map((m) => (
+        {onBar(frame.modules, frame.bar).map((m) => (
           <button key={m.id} aria-current={open === m.id ? "page" : undefined} aria-label={m.name} onClick={() => setOpen(m.id)}>
             {m.hasIcon ? <i class="icon" style={{ "--icon": `url(/module-files/${m.id}/${m.hash}/icon.svg)` }} /> : <span>{m.name[0]}</span>}
           </button>

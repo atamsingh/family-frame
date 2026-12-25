@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { DENSITIES, type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
-import { addView, arrange, boxOf, gridFor, isPlaced, parseSize, type Placed, settle, tileSizes } from "../layout.ts";
+import { addView, arrange, boxOf, isPlaced, onBar, parseSize, type Placed, settle, tileSizes, wallFor } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import type { Look } from "../themes.ts";
 import { api } from "./api.ts";
-import { Icon } from "./parts.tsx";
+import { BarPanel } from "./BarPanel.tsx";
+import { Icon, ModuleIcon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { TileSettings } from "./TileSettings.tsx";
 
@@ -64,8 +65,9 @@ function Library({ modules, look, shape, verb, settings, onPick }: {
 /** `back` is where it goes when it's done, for its button. */
 export function Builder({ frame, look, back, onDone }: { frame: FrameState; look: Look; back: string; onDone(): void }) {
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
-  const [draft, setDraft] = useState<Layout>(() => ({ grid: frame.grid, screen: frame.screen, tiles: frame.tiles.filter(view) }));
+  const [draft, setDraft] = useState<Layout>(() => ({ grid: frame.grid, screen: frame.screen, bar: frame.bar, tiles: frame.tiles.filter(view) }));
   const [past, setPast] = useState<Layout[]>([]);
+  /** The tile being changed, or "bar". */
   const [picked, setPicked] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -75,12 +77,10 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   const start = useRef<{ x: number; y: number; tile: Placed } | null>(null);
   const [room, roomSize] = useSize();
 
-  const shapeOf = (l: Pick<Layout, "grid" | "screen">) => {
-    const g = gridFor(l.screen.w, l.screen.h, l.grid);
-    return { cols: g.cols, rows: g.rows - g.barRows, barRows: g.barRows };
-  };
-  const shape = shapeOf(draft);
-  const cell = Math.max(4, Math.floor(Math.min(roomSize.w / shape.cols, roomSize.h / (shape.rows + shape.barRows))));
+  const shape = wallFor(draft);
+  const { grid: whole, bar: deep } = shape;
+  const { side } = draft.bar;
+  const cell = Math.max(4, Math.floor(Math.min(roomSize.w / whole.cols, roomSize.h / whole.rows)));
 
   /** Changes with the same `same` in a row, like typing a name, are undone together. */
   const change = (next: Partial<Layout>, same: string | null = null) => {
@@ -97,8 +97,10 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
     setMessage(null);
   };
   const reshape = (next: Partial<Layout>) => {
-    const to = { ...draft, ...next };
-    change({ ...next, tiles: settle(draft.tiles, shapeOf(to)) });
+    const tiles = settle(draft.tiles, wallFor({ ...draft, ...next }));
+    change({ ...next, tiles });
+    const lost = tiles.filter((t, i) => !isPlaced(t) && isPlaced(draft.tiles[i])).length;
+    if (lost) setMessage(`${lost === 1 ? "One tile doesn't" : `${lost} tiles don't`} fit any more. Undo, or find ${lost === 1 ? "it" : "them"} under Doesn't fit.`);
   };
   /** Puts a tile somewhere, or says there's no room. */
   const place = (want: Placed) => {
@@ -209,8 +211,9 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
       </header>
 
       <div class="room" ref={room} onPointerDown={(e) => e.target === e.currentTarget && setPicked(null)}>
-        <div class="canvas" style={{ ...look.vars, "--cell": `${cell}px`, width: `${shape.cols * cell}px`, height: `${(shape.rows + shape.barRows) * cell}px`, colorScheme: look.dark ? "dark" : "light" }}>
-          <div class="cells" style={{ height: `${shape.rows * cell}px` }} onPointerDown={() => setPicked(null)} />
+        <div class="canvas" style={{ ...look.vars, "--cell": `${cell}px`, width: `${whole.cols * cell}px`, height: `${whole.rows * cell}px`, colorScheme: look.dark ? "dark" : "light" }}>
+          <div class="ground" style={{ left: `${side === "left" ? deep * cell : 0}px`, top: `${side === "top" ? deep * cell : 0}px`, width: `${shape.cols * cell}px`, height: `${shape.rows * cell}px` }}>
+          <div class="cells" onPointerDown={() => setPicked(null)} />
           {shown.map((t, i) => {
             if (!isPlaced(t)) return null;
             const m = frame.modules.find((x) => x.id === t.module)!;
@@ -239,12 +242,20 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
               </div>
             );
           })}
-          <div class="bar-zone" style={{ height: `${shape.barRows * cell}px` }}><span>Icon bar</span></div>
+          </div>
+          <button
+            class={`bar-zone ${side === "left" || side === "right" ? "upright" : ""}`} aria-label="Icon bar" aria-pressed={picked === "bar"} onClick={() => setPicked("bar")}
+            style={side === "left" || side === "right" ? { [side]: 0, top: 0, height: "100%", width: `${deep * cell}px` } : { [side]: 0, left: 0, width: "100%", height: `${deep * cell}px` }}
+          >
+            <span>{onBar(frame.modules, draft.bar).map((m) => <ModuleIcon key={m.id} module={m} />)}</span>
+          </button>
         </div>
       </div>
 
       <aside>
-        {pickedTile && pickedModule ? (
+        {picked === "bar" ? (
+          <BarPanel bar={draft.bar} modules={frame.modules} onChange={(bar) => change({ bar })} onMove={(to) => reshape({ bar: { ...draft.bar, side: to } })} onDone={() => setPicked(null)} />
+        ) : pickedTile && pickedModule ? (
           <>
             <div class="picked">
               <h2>{pickedModule.name}</h2>
@@ -305,6 +316,11 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
                 </ul>
               </section>
             )}
+            <section>
+              <h2>Icon bar</h2>
+              <p class="hint">Move it, hide icons you don't need, or change their order.</p>
+              <button class="quiet" onClick={() => setPicked("bar")}>Change the icon bar</button>
+            </section>
             <section>
               <h2>Grid</h2>
               <div class="choices" role="group" aria-label="Grid">

@@ -32,7 +32,7 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
   }, off);
   const themes = await Themes.open(db);
   const wall = await Wall.open(db, modules.list());
-  const showOnWall = (id: string) => wall.show(modules.list().find((m) => m.id === id)!);
+  const installed = (id: string) => modules.list().find((m) => m.id === id)!;
 
   const app = new Hono();
   app.onError((e, c) => {
@@ -65,7 +65,7 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     const token = await accounts.signUp(want);
     // The account exists now, whatever happens to the default modules.
     await wall.setScreen(want.screen);
-    for (const id of await modules.installDefaults()) await showOnWall(id);
+    for (const id of await modules.installDefaults()) await wall.show(installed(id));
     return letIn(c, token);
   });
   app.post("/api/sign-in", async (c) => letIn(c, await accounts.signIn(await body(c))));
@@ -112,15 +112,17 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     return c.json({ ok: true });
   });
   app.post("/api/modules", async (c) => {
+    const had = new Set(modules.list().map((m) => m.id));
     const id = await modules.install(linkIn(await body(c), "Paste a module's link."));
-    await showOnWall(id);
+    const before = had.has(id);
+    await (before ? wall.refit(installed(id)) : wall.show(installed(id)));
     tell({ what: "frame" });
     return c.json({ id });
   });
   /** Which modules have something newer at their link. */
   app.get("/api/updates", async (c) => c.json(await modules.newer()));
   const changed = async (c: Context, id: string) => {
-    await showOnWall(id);
+    await wall.refit(installed(id));
     tell({ what: "frame" });
     return c.json({ ok: true });
   };

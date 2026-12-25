@@ -1,5 +1,5 @@
-import { DENSITIES, type Density, type InstalledModule, type Layout, type Tile } from "../contract.ts";
-import { addView, gridFor, isPlaced, settle, tileSizes } from "../layout.ts";
+import { type Bar, DENSITIES, type Density, type InstalledModule, type Layout, SIDES, type Tile } from "../contract.ts";
+import { addView, isPlaced, settle, tileSizes, wallFor } from "../layout.ts";
 import { keepSettings, settingsOf } from "../settings.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
@@ -13,12 +13,16 @@ export interface Settings extends Layout {
 
 const isScreen = (s: any): s is Layout["screen"] => [s?.w, s?.h].every((n) => Number.isInteger(n) && n >= 200 && n <= 20_000);
 
+/** Ids of modules, also ones that aren't installed now, so an icon comes back where it was. */
+const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_TILES && v.every((id) => typeof id === "string" && id.length <= 100);
+const isBar = (b: any): b is Bar => SIDES.includes(b?.side) && isIds(b.order) && isIds(b.hidden);
+
 /** Everything about how the wall looks: which tiles are where, on what grid, in which theme. */
 export class Wall {
   private constructor(private db: Db, private now: Settings) {}
 
   static async open(db: Db, modules: InstalledModule[]) {
-    const now: Settings = { grid: 12, theme: DEFAULT_THEME, screen: { w: 1080, h: 1920 }, tiles: [] };
+    const now: Settings = { grid: 12, theme: DEFAULT_THEME, screen: { w: 1080, h: 1920 }, tiles: [], bar: { side: "bottom", order: [], hidden: [] } };
     const saved = await db.query<{ key: string; value: never }>("SELECT key, value FROM settings");
     for (const { key, value } of saved.rows) if (key in now) now[key as keyof Settings] = value;
     // Tiles from before they had settings.
@@ -34,8 +38,7 @@ export class Wall {
   }
 
   private get shape() {
-    const { cols, rows, barRows } = gridFor(this.now.screen.w, this.now.screen.h, this.now.grid);
-    return { cols, rows: rows - barRows };
+    return wallFor(this.now);
   }
 
   private async save(next: Partial<Settings>) {
@@ -59,20 +62,26 @@ export class Wall {
 
   /**
    * Puts a newly installed module on the wall: its first view that has room. If its tiles are still there from an
-   * earlier install, or it was updated, they stay instead. One whose size is gone gets the first size its view has now.
+   * earlier install, they stay instead.
    */
   async show(m: InstalledModule) {
-    if (this.now.tiles.some((t) => t.module === m.id)) {
-      const tiles = this.now.tiles.map((t) => {
-        const view = t.module === m.id && m.views.find((v) => v.id === t.view);
-        return view && !tileSizes(view).includes(t.size) && tileSizes(view).length ? { ...t, size: tileSizes(view)[0] } : t;
-      });
-      return this.save({ tiles: settle(tiles, this.shape) });
-    }
+    if (this.now.tiles.some((t) => t.module === m.id)) return this.refit(m);
     for (const view of m.views) {
       const tiles = addView(this.now.tiles, m.id, view, crypto.randomUUID(), this.shape);
       if (tiles) return this.save({ tiles });
     }
+  }
+
+  /**
+   * After a module changed: its tiles stay, and one whose size is gone gets the first size its view has now. Never adds
+   * one, because then people took it off on purpose.
+   */
+  async refit(m: InstalledModule) {
+    const tiles = this.now.tiles.map((t) => {
+      const view = t.module === m.id && m.views.find((v) => v.id === t.view);
+      return view && !tileSizes(view).includes(t.size) && tileSizes(view).length ? { ...t, size: tileSizes(view)[0] } : t;
+    });
+    await this.save({ tiles: settle(tiles, this.shape) });
   }
 
   async setLayout(want: Record<string, unknown>, modules: InstalledModule[]) {
@@ -80,7 +89,10 @@ export class Wall {
     if (!DENSITIES.includes(grid as Density)) throw new Problem("The grid can be 6, 12 or 24.");
     if (!isScreen(screen)) throw new Problem("That's not a screen size.");
     if (!Array.isArray(tiles) || tiles.length > MAX_TILES) throw new Problem(`A wall holds up to ${MAX_TILES} tiles.`);
-    const { cols, rows, barRows } = gridFor(screen.w, screen.h, grid as Density);
+    // A page from before the bar could be changed doesn't send it.
+    const { bar = this.now.bar } = want;
+    if (!isBar(bar)) throw new Problem("That icon bar doesn't add up. Reload and try again.");
+    const next = { grid: grid as Density, screen: { w: screen.w, h: screen.h }, bar: { side: bar.side, order: [...new Set(bar.order)], hidden: [...new Set(bar.hidden)] } };
     const clean: Tile[] = [];
     for (const t of tiles) {
       const module = modules.find((m) => m.id === t?.module);
@@ -92,9 +104,9 @@ export class Wall {
       if (!placed && (t.x !== null || t.y !== null)) throw new Problem("That wall doesn't add up. Reload and try again.");
       clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y, settings: keepSettings(settingsOf(module, view.id), t.settings) });
     }
-    const settled = settle(clean, { cols, rows: rows - barRows });
+    const settled = settle(clean, wallFor(next));
     if (clean.some((t, i) => isPlaced(t) && (settled[i].x !== t.x || settled[i].y !== t.y)))
       throw new Problem("Some tiles overlap or are off the wall.");
-    await this.save({ grid: grid as Density, screen: { w: screen.w, h: screen.h }, tiles: clean });
+    await this.save({ ...next, tiles: clean });
   }
 }

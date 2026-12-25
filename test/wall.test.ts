@@ -23,6 +23,40 @@ test("installing puts a module on the wall, and one that's reinstalled goes back
   assert.deepEqual(where((await frameOf(f)).tiles), ["clock/digital 6x4 6,14", "next-up/a 12x6 0,5"]);
 });
 
+test("updating a module never puts back a tile that was taken off", async () => {
+  const f = await open(await testDb());
+  await f.enter();
+  publish("shown", null);
+  await f.call("POST", "/api/modules", { link: link("shown") });
+  const frame = await frameOf(f);
+  assert.equal(frame.tiles.filter((t) => t.module === "shown").length, 1);
+  await f.call("PUT", "/api/layout", { ...frame, tiles: frame.tiles.filter((t) => t.module !== "shown") });
+  publish("shown", null, { version: "2" });
+  for (const how of ["update", "undo"]) assert.equal((await f.call("POST", `/api/modules/shown/${how}`)).status, 200);
+  assert.equal((await f.call("PUT", "/api/modules/shown/source", { link: link("shown") })).status, 200);
+  assert.deepEqual((await frameOf(f)).tiles.filter((t) => t.module === "shown"), []);
+});
+
+test("the icon bar can be moved, and icons hidden and put in order", async () => {
+  const db = await testDb();
+  let f = await open(db);
+  await f.enter();
+  const frame = await frameOf(f);
+  assert.deepEqual(frame.bar, { side: "bottom", order: [], hidden: [] });
+  const [clock] = frame.tiles;
+  const at = (bar: unknown, size: string, x: number, y: number) => f.call("PUT", "/api/layout", { ...frame, bar, tiles: [{ ...clock, size, x, y }] });
+  const left = { side: "left", order: ["gone", "clock", "clock"], hidden: ["clock"] };
+  // A column went to the bar, and its row came free.
+  assert.match((await at(left, "12x5", 0, 0)).body.error, /off the wall/);
+  assert.equal((await at(left, "6x4", 5, 17)).status, 200);
+  for (const bar of [null, "left", { ...left, side: "middle" }, { ...left, order: [5] }, { side: "top" }]) assert.equal((await at(bar, "6x4", 0, 0)).status, 400);
+  // A page that's still open from before doesn't know about the bar.
+  assert.equal((await at(undefined, "6x4", 0, 0)).status, 200);
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  assert.deepEqual((await frameOf(f)).bar, { ...left, order: ["gone", "clock"] });
+});
+
 test("the layout and theme are remembered, and one that doesn't add up is refused whole", async () => {
   const db = await testDb();
   let f = await open(db);

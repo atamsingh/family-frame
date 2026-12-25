@@ -1,10 +1,10 @@
-import type { Density, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
+import type { Bar, Density, InstalledModule, Layout, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
 
 export interface Grid {
   cols: number;
   rows: number;
-  /** Rows at the bottom that belong to the icon bar. */
-  barRows: number;
+  /** How many cells deep the icon bar is, along whichever side it's on. */
+  bar: number;
   cell: number;
 }
 
@@ -14,7 +14,22 @@ export function gridFor(width: number, height: number, density: Density): Grid {
   const cell = Math.max(1, Math.floor(short / density));
   const long = Math.max(density, Math.floor(Math.max(width, height) / cell));
   const portrait = height >= width;
-  return { cols: portrait ? density : long, rows: portrait ? long : density, barRows: density === 24 ? 2 : 1, cell };
+  return { cols: portrait ? density : long, rows: portrait ? long : density, bar: density === 24 ? 2 : 1, cell };
+}
+
+/** What's left of the grid for tiles, next to the icon bar. */
+export function wallFor({ grid, screen, bar }: Pick<Layout, "grid" | "screen" | "bar">) {
+  const g = gridFor(screen.w, screen.h, grid);
+  const upright = bar.side === "left" || bar.side === "right";
+  return { cols: g.cols - (upright ? g.bar : 0), rows: g.rows - (upright ? 0 : g.bar), bar: g.bar, grid: g };
+}
+
+export const fullView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("full"));
+
+/** The modules with an icon on the bar, in order. */
+export function onBar(modules: InstalledModule[], { order, hidden }: Bar): InstalledModule[] {
+  const place = (m: InstalledModule) => { const i = order.indexOf(m.id); return i < 0 ? order.length : i; };
+  return modules.filter((m) => fullView(m) && !hidden.includes(m.id)).sort((a, b) => place(a) - place(b));
 }
 
 export function parseSize(size: Size): { w: number; h: number } | null {

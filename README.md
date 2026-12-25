@@ -68,6 +68,8 @@ sync it once.
 In Settings, press Arrange the wall. Press a view to add it, drag tiles to move them, and drag a tile's corner to resize
 it. Nothing changes on the wall until you save.
 
+Press the icon bar to move it to another side, hide icons, or change their order.
+
 Press a tile to see its settings. Each tile has its own, so the same view can be there twice, like two clocks in
 different time zones.
 

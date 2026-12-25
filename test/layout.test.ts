@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Tile } from "../src/contract.ts";
-import { addView, arrange, boxOf, gridFor, isPlaced, type Placed, settle } from "../src/layout.ts";
+import { addView, arrange, boxOf, gridFor, isPlaced, onBar, type Placed, settle, wallFor } from "../src/layout.ts";
 
 test("the grid matches the spec's table", () => {
   const shape = (w: number, h: number, d: 6 | 12 | 24) => {
@@ -89,4 +89,18 @@ test("whatever is moved where, tiles stay on the wall and never overlap", () => 
       assert.deepEqual(settled.map((t) => t.size), tiles.map((t) => t.size));
     }
   }
+});
+
+test("the icon bar takes its cells from the side it's on", () => {
+  const shape = (side: "bottom" | "top" | "left" | "right", w: number, h: number, grid: 6 | 12 | 24) => {
+    const { cols, rows } = wallFor({ grid, screen: { w, h }, bar: { side, order: [], hidden: [] } });
+    return `${cols}x${rows}`;
+  };
+  assert.deepEqual([shape("bottom", 1080, 1920, 12), shape("top", 1080, 1920, 12), shape("left", 1080, 1920, 12), shape("right", 1920, 1080, 24)], ["12x20", "12x20", "11x21", "40x24"]);
+});
+
+test("icons are in the chosen order, and new ones come last", () => {
+  const modules = ["a", "b", "c", "d", "tiles"].map((id) => ({ id, views: [{ id: "v", sizes: [id === "tiles" ? "1x1" : "full"] }] })) as any;
+  const ids = (order: string[], hidden: string[]) => onBar(modules, { side: "bottom", order, hidden }).map((m) => m.id).join("");
+  assert.deepEqual([ids([], []), ids(["c", "gone", "a"], []), ids(["c"], ["a", "c"])], ["abcd", "cabd", "bd"]);
 });

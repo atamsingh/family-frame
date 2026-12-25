@@ -96,7 +96,7 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onBack }: 
         <aside>
           <dl class="facts">
             {m.settings.length > 0 && <div><dt>Each tile has its own</dt><dd>{m.settings.map((s) => s.label.toLowerCase()).join(", ")}</dd></div>}
-            {m.views.some((v) => v.sizes.includes("full")) && <div><dt>Full page</dt><dd>On the bar <ModuleIcon module={m} /></dd></div>}
+            {m.views.some((v) => v.sizes.includes("full")) && <div><dt>Full page</dt><dd>{frame.bar.hidden.includes(m.id) ? "Hidden from the bar" : "On the bar"} <ModuleIcon module={m} /></dd></div>}
             <div><dt>Version</dt><dd>{m.version}{m.commit && <small> ({m.commit.slice(0, 7)})</small>}</dd></div>
             <div><dt>From</dt><dd>{origin(m)}</dd>{!moving && <button class="quiet small" disabled={!!busy} onClick={() => setMoving(true)}>Change</button>}</div>
           </dl>
