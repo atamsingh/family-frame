@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { parseSize } from "../src/layout.ts";
 import { parseManifest } from "../src/server/modules.ts";
+import { fillSettings, settingsOf } from "../src/settings.ts";
 import { type Look, THEMES } from "../src/themes.ts";
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -29,7 +30,7 @@ const views = manifest.views.map((v) => ({ id: v.id, shots: v.sizes.flatMap((siz
 
 const attr = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 const wear = (look: Look, cell: number) => attr(Object.entries({ ...look.vars, "--cell": `${cell}px`, "color-scheme": look.dark ? "dark" : "light" }).map(([k, v]) => `${k}:${v}`).join(";"));
-const tile = (s: Shot, cell: number, look: Look, i: number, caption = "") => `<figure><div class="tile" data-shot="${attr(JSON.stringify({ ...s, cell, dark: look.dark }))}"
+const tile = (s: Shot, cell: number, look: Look, i: number, caption = "") => `<figure><div class="tile" data-shot="${attr(JSON.stringify({ ...s, cell, dark: look.dark, settings: fillSettings(settingsOf(manifest, s.view), {}) }))}"
   style="width:${s.w * cell}px;height:${s.h * cell}px;${look.cards ? `--card:${look.cards[i % look.cards.length]}` : ""}"></div>${caption && `<figcaption>${caption}</figcaption>`}</figure>`;
 
 const page = (body: string) => `<!doctype html><meta charset="utf-8"><style>${fonts}
@@ -46,12 +47,12 @@ const page = (body: string) => `<!doctype html><meta charset="utf-8"><style>${fo
   const { mount } = await import("data:text/javascript;base64,${Buffer.from(code).toString("base64")}");
   await Promise.all([...document.querySelectorAll("[data-shot]")].map((e) => getComputedStyle(e).getPropertyValue("--font-display")).map((f) => document.fonts.load("700 40px " + f)));
   for (const host of document.querySelectorAll("[data-shot]")) {
-    const { view, size, w, h, cell, dark } = JSON.parse(host.dataset.shot);
+    const { view, size, w, h, cell, dark, settings } = JSON.parse(host.dataset.shot);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = "<style>:host{display:block}*{box-sizing:border-box}.module{height:100%}</style><div class=module></div>";
     const nothing = () => {};
     try {
-      await mount(root.lastChild, { view, size, cols: w, rows: h, cell, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, close: nothing, onRefresh: nothing, isDark: () => dark, onTheme: nothing });
+      await mount(root.lastChild, { view, size, cols: w, rows: h, cell, settings, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, close: nothing, onRefresh: nothing, isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
   document.title = String(Math.ceil(document.body.getBoundingClientRect().height));

@@ -42,12 +42,15 @@ The same container runs anywhere Docker does: `docker build -t family-frame .`, 
 ## Install a module
 
 In Settings, paste a GitHub repo, like `atamsingh/family-frame-clock`, or a link. Add a tag to choose a version:
-`atamsingh/family-frame-clock@v1.1.0`. Press a module's name to see all its views in any theme.
+`atamsingh/family-frame-clock@v1.2.0`. Press a module's name to see all its views in any theme.
 
 ## Arrange the wall
 
 In Settings, press Arrange the wall. Press a view to add it, drag tiles to move them, and drag a tile's corner to resize
 it. Nothing changes on the wall until you save.
+
+Press a tile to see its settings. Each tile has its own, so the same view can be there twice, like two clocks in
+different time zones.
 
 ## Write a module
 
@@ -56,6 +59,8 @@ a repo of its own. The exact functions a module gets are in `src/contract.ts`.
 
 - `views.js` exports `mount(el, frame)`. It draws into `el` and may return a cleanup function. `1em` is 0.3 of a cell.
   The theme arrives as CSS variables, listed in SPEC.md section 3. Use them or don't.
+- `settings` in `module.json` lists what people can set on each tile. The builder shows the form, and the answers arrive
+  in `frame.settings`. SPEC.md section 4 has the types.
 - `server.js`, if there is one, has a default function `start(rails)`. It may return `fetch(request)` to answer requests
   and `stop()` to tidy up. It must be one file: it can import what Node includes, but not other files.
 

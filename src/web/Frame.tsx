@@ -76,7 +76,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
               style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...(look.cards && { "--card": look.cards[i % look.cards.length] }) }}
             >
               <ModuleView
-                module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell}
+                module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings}
                 openFull={() => full(m.views) && setOpen(m.id)} close={close}
               />
             </section>

@@ -1,4 +1,4 @@
-import type { Density, Size, Tile, ViewDef } from "./contract.ts";
+import type { Density, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
 
 export interface Grid {
   cols: number;
@@ -103,11 +103,11 @@ export function arrange(tiles: Tile[], want: Placed, shape: Shape): Tile[] | nul
 export const tileSizes = (view: ViewDef) => view.sizes.filter((s) => parseSize(s));
 
 /** Adds a view in the first free spot, at the first of its sizes that has one. Returns null if none does. */
-export function addView(tiles: Tile[], module: string, view: ViewDef, id: string, shape: Shape): Tile[] | null {
+export function addView(tiles: Tile[], module: string, view: ViewDef, id: string, shape: Shape, settings: SettingValues = {}): Tile[] | null {
   const boxes = tiles.filter(isPlaced).map(boxOf);
   for (const size of tileSizes(view)) {
     const at = spotFor(size, boxes, shape);
-    if (at) return [...tiles, { id, module, view: view.id, size, ...at }];
+    if (at) return [...tiles, { id, module, view: view.id, size, ...at, settings }];
   }
   return null;
 }

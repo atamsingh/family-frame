@@ -1,5 +1,6 @@
 import { DENSITIES, type Density, type InstalledModule, type Layout, type Tile } from "../contract.ts";
 import { addView, gridFor, isPlaced, settle, tileSizes } from "../layout.ts";
+import { keepSettings, settingsOf } from "../settings.ts";
 import { DEFAULT_THEME, THEMES } from "../themes.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
@@ -20,6 +21,8 @@ export class Wall {
     const now: Settings = { grid: 12, theme: DEFAULT_THEME, screen: { w: 1080, h: 1920 }, tiles: [] };
     const saved = await db.query<{ key: string; value: never }>("SELECT key, value FROM settings");
     for (const { key, value } of saved.rows) if (key in now) now[key as keyof Settings] = value;
+    // Tiles from before they had settings.
+    now.tiles = now.tiles.map((t) => ({ ...t, settings: t.settings ?? {} }));
     const wall = new Wall(db, now);
     // A frame from before there was a builder: put up what it would have shown.
     if (!saved.rows.some((r) => r.key === "tiles")) for (const m of modules) await wall.show(m);
@@ -75,13 +78,14 @@ export class Wall {
     const { cols, rows, barRows } = gridFor(screen.w, screen.h, grid as Density);
     const clean: Tile[] = [];
     for (const t of tiles) {
-      const view = modules.find((m) => m.id === t?.module)?.views.find((v) => v.id === t.view);
+      const module = modules.find((m) => m.id === t?.module);
+      const view = module?.views.find((v) => v.id === t.view);
       // Its module was removed while the wall was being arranged.
-      if (!view) continue;
+      if (!module || !view) continue;
       if (typeof t.id !== "string" || !t.id || clean.some((c) => c.id === t.id) || !tileSizes(view).includes(t.size)) throw new Problem("That wall doesn't add up. Reload and try again.");
       const placed = [t.x, t.y].every(Number.isInteger);
       if (!placed && (t.x !== null || t.y !== null)) throw new Problem("That wall doesn't add up. Reload and try again.");
-      clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y });
+      clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y, settings: keepSettings(settingsOf(module, view.id), t.settings) });
     }
     const settled = settle(clean, { cols, rows: rows - barRows });
     if (clean.some((t, i) => isPlaced(t) && (settled[i].x !== t.x || settled[i].y !== t.y)))

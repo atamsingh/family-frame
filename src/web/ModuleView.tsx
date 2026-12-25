@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { InstalledModule, Size, ViewFrame } from "../contract.ts";
+import type { InstalledModule, SettingValues, Size, ViewFrame } from "../contract.ts";
+import { fillSettings, settingsOf } from "../settings.ts";
 import type { Look } from "../themes.ts";
 import { api, onRefresh } from "./api.ts";
 import { isDark, onTheme } from "./theme.ts";
@@ -11,6 +12,8 @@ interface Props {
   cols: number;
   rows: number;
   cell: number;
+  /** The tile's own; without them it shows its defaults. */
+  settings?: SettingValues;
   openFull(): void;
   close(): void;
   /** The theme it's shown in, when that isn't the frame's own. */
@@ -18,12 +21,15 @@ interface Props {
 }
 
 /** One view, drawn by its module inside a shadow root so its styles can't get out, or the wall's in. */
-export function ModuleView({ module, view, size, cols, rows, cell, openFull, close, look }: Props) {
+export function ModuleView({ module, view, size, cols, rows, cell, settings, openFull, close, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   // The newest callbacks, without drawing the view again each time they change.
   const doors = useRef({ openFull, close });
   doors.current = { openFull, close };
+
+  // As text, so the view is only drawn again when a value really changes.
+  const values = JSON.stringify(fillSettings(settingsOf(module, view), settings));
 
   useEffect(() => {
     let gone = false;
@@ -39,6 +45,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, openFull, clo
 
     const frame: ViewFrame = {
       view, size, cols, rows, cell,
+      settings: JSON.parse(values),
       call: (path, body) => api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body),
       openFull: () => doors.current.openFull(),
       close: () => doors.current.close(),
@@ -70,7 +77,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, openFull, clo
         console.error(`module ${module.id}, view ${view}, closing:`, e);
       }
     };
-  }, [module.id, module.hash, view, size, cols, rows, cell, look]);
+  }, [module.id, module.hash, view, size, cols, rows, cell, look, values]);
 
   const problem = module.error ?? error;
   return (

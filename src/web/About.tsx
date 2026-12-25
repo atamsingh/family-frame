@@ -35,6 +35,7 @@ export function About({ module: m, theme, onBack }: { module: InstalledModule; t
       <section>
         {m.description && <p>{m.description}</p>}
         <p class="hint">Version {m.version}. {origin(m)}.</p>
+        {m.settings.length > 0 && <p class="hint">You can set these on each tile: {m.settings.map((s) => s.label.toLowerCase()).join(", ")}.</p>}
         {has("full") && <p class="hint">Also has a full page, on the bar.</p>}
       </section>
       <section>

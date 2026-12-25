@@ -8,6 +8,23 @@ export interface ViewDef {
   sizes: Size[];
 }
 
+/** One thing people can set on each tile. The rails draw the form and keep the answers. */
+export type SettingDef = {
+  id: string;
+  label: string;
+  /** A short explanation under it. */
+  hint?: string;
+  /** The views that have it; all of them without this. */
+  views?: string[];
+} & (
+  | { type: "text"; default: string }
+  | { type: "switch"; default: boolean }
+  | { type: "choice"; default: string; options: { value: string; label: string }[] }
+  /** Like "Asia/Kolkata"; "" is the screen's own. */
+  | { type: "timezone"; default: string }
+);
+export type SettingValues = Record<string, string | boolean>;
+
 export interface Manifest {
   id: string;
   name: string;
@@ -16,6 +33,8 @@ export interface Manifest {
   version: string;
   contract: 1;
   views: ViewDef[];
+  /** For each tile. What the whole module needs, such as an account, belongs in its setup screen. */
+  settings: SettingDef[];
   setup: boolean;
   keys: unknown[];
   /** Shared state types. */
@@ -79,6 +98,8 @@ export interface ViewFrame {
   rows: number;
   /** Cell size in pixels. Text already scales with it: 1em is 0.3 of a cell. */
   cell: number;
+  /** This tile's settings: every one its view has, defaults filled in. The view is drawn again when they change. */
+  settings: SettingValues;
   /** Asks this module's server: GET, or POST when there is a body. Returns the JSON answer. */
   call(path: string, body?: unknown): Promise<any>;
   openFull(): void;
@@ -100,6 +121,8 @@ export interface Tile {
   size: Size;
   x: number | null;
   y: number | null;
+  /** Only what differs from the module's defaults. */
+  settings: SettingValues;
 }
 
 /** What the builder changes, saved together. */
@@ -131,6 +154,7 @@ export interface InstalledModule {
   /** Which exact files are pinned; part of their address. */
   hash: string;
   views: ViewDef[];
+  settings: SettingDef[];
   hasIcon: boolean;
   /** Why its server half isn't running, if it isn't. */
   error: string | null;

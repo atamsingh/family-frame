@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { DENSITIES, type FrameState, type InstalledModule, type Layout, type Size, type Tile, type ViewDef } from "../contract.ts";
+import { DENSITIES, type FrameState, type InstalledModule, type Layout, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
 import { addView, arrange, boxOf, gridFor, isPlaced, parseSize, type Placed, settle, tileSizes } from "../layout.ts";
+import { fillSettings, settingsOf } from "../settings.ts";
 import type { Look } from "../themes.ts";
 import { api } from "./api.ts";
 import { Preview } from "./Preview.tsx";
+import { TileSettings } from "./TileSettings.tsx";
 
 const SHAPES = [{ name: "Portrait", w: 1080, h: 1920 }, { name: "Landscape", w: 1920, h: 1080 }];
 const GRID_NOTE = { 6: "Bigger tiles", 12: "Most screens", 24: "Smaller tiles" } as const;
@@ -30,8 +32,8 @@ function useSize() {
 }
 
 /** Every view of the given modules, as pictures to pick from. */
-function Library({ modules, look, shape, verb, onPick }: {
-  modules: InstalledModule[]; look: Look; shape: { cols: number; rows: number }; verb: string; onPick(module: InstalledModule, view: ViewDef): void;
+function Library({ modules, look, shape, verb, settings, onPick }: {
+  modules: InstalledModule[]; look: Look; shape: { cols: number; rows: number }; verb: string; settings?: SettingValues; onPick(module: InstalledModule, view: ViewDef): void;
 }) {
   return (
     <>
@@ -46,7 +48,7 @@ function Library({ modules, look, shape, verb, onPick }: {
                 const { w, h } = parseSize(size!)!;
                 return (
                   <button key={v.id} aria-label={`${verb} ${m.name}, view ${i + 1} of ${views.length}`} onClick={() => onPick(m, v)}>
-                    <Preview module={m} view={v.id} size={size!} cell={Math.floor(Math.min(190 / w, 96 / h))} look={look} index={i} />
+                    <Preview module={m} view={v.id} size={size!} cell={Math.floor(Math.min(190 / w, 96 / h))} look={look} settings={settings} index={i} />
                   </button>
                 );
               })}
@@ -67,6 +69,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
   const [message, setMessage] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
+  const lastChange = useRef<string | null>(null);
   const start = useRef<{ x: number; y: number; tile: Placed } | null>(null);
   const [room, roomSize] = useSize();
 
@@ -77,13 +80,16 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
   const shape = shapeOf(draft);
   const cell = Math.max(4, Math.floor(Math.min(roomSize.w / shape.cols, roomSize.h / (shape.rows + shape.barRows))));
 
-  const change = (next: Partial<Layout>) => {
-    setPast([...past, draft]);
+  /** Changes with the same `same` in a row, like typing a name, are undone together. */
+  const change = (next: Partial<Layout>, same: string | null = null) => {
+    if (!same || lastChange.current !== same) setPast([...past, draft]);
+    lastChange.current = same;
     setDraft({ ...draft, ...next });
     setMessage(null);
     setLeaving(false);
   };
   const undo = () => {
+    lastChange.current = null;
     setDraft(past.at(-1)!);
     setPast(past.slice(0, -1));
     setMessage(null);
@@ -106,6 +112,8 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
     change({ tiles });
     setPicked(id);
   };
+  const setSetting = (t: Tile, id: string, value: string | boolean) =>
+    change({ tiles: draft.tiles.map((x) => (x.id === t.id ? { ...x, settings: { ...x.settings, [id]: value } } : x)) }, `${t.id} ${id}`);
   const remove = (id: string) => {
     change({ tiles: draft.tiles.filter((t) => t.id !== id) });
     setPicked(null);
@@ -176,6 +184,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
   const tray = shown.filter((t) => !isPlaced(t));
   const pickedTile = draft.tiles.find((t): t is Placed => t.id === picked && isPlaced(t));
   const pickedModule = pickedTile && frame.modules.find((m) => m.id === pickedTile.module);
+  const pickedSettings = pickedTile && pickedModule ? settingsOf(pickedModule, pickedTile.view) : [];
   const screens = [...SHAPES, { name: "This screen", w: document.documentElement.clientWidth, h: document.documentElement.clientHeight }];
   const current = screens.find((s) => s.w === draft.screen.w && s.h === draft.screen.h);
 
@@ -217,7 +226,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
                   onPointerDown={(e) => down(e, t)} onPointerMove={(e) => move(e, "move")} onPointerUp={up} onPointerCancel={cancelDrag}
                   onFocus={() => setPicked(t.id)} onKeyDown={(e) => key(e, t)}
                 >
-                  <Preview module={m} view={t.view} size={t.size} cell={cell} look={look} index={i} />
+                  <Preview module={m} view={t.view} size={t.size} cell={cell} look={look} settings={t.settings} index={i} />
                   {picked === t.id && tileSizes(view(t)!).length > 1 && (
                     <i
                       class="corner" aria-hidden="true" onPointerDown={(e) => (e.stopPropagation(), down(e, t))}
@@ -239,6 +248,12 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
               <h2>{pickedModule.name}</h2>
               <button class="quiet" onClick={() => setPicked(null)}>Done</button>
             </div>
+            {pickedSettings.length > 0 && (
+              <section>
+                <h3>Settings</h3>
+                <TileSettings tile={pickedTile.id} defs={pickedSettings} values={fillSettings(pickedSettings, pickedTile.settings)} onChange={(id, v) => setSetting(pickedTile, id, v)} />
+              </section>
+            )}
             <section>
               <h3>Size</h3>
               <div class="tabs" role="group" aria-label="Size">
@@ -253,7 +268,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
               <section>
                 <Library
                   modules={[{ ...pickedModule, name: "Show another view", views: pickedModule.views.filter((v) => v.id !== pickedTile.view) }]}
-                  look={look} shape={shape} verb="Change to" onPick={(_, v) => swap(pickedTile, v)}
+                  look={look} shape={shape} verb="Change to" settings={pickedTile.settings} onPick={(_, v) => swap(pickedTile, v)}
                 />
               </section>
             )}
@@ -274,7 +289,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
                   {tray.map((t) => {
                     const m = frame.modules.find((x) => x.id === t.module)!;
                     // At its own size if that fits by now, otherwise at the first that does.
-                    const tiles = addView(draft.tiles.filter((x) => x.id !== t.id), t.module, { ...view(t)!, sizes: [t.size, ...view(t)!.sizes] }, t.id, shape);
+                    const tiles = addView(draft.tiles.filter((x) => x.id !== t.id), t.module, { ...view(t)!, sizes: [t.size, ...view(t)!.sizes] }, t.id, shape, t.settings);
                     return (
                       <li key={t.id}>
                         <div><b>{m.name}</b> <span class="hint">{t.size.replace("x", " × ")}</span></div>

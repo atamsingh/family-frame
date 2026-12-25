@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { InstalledModule, Manifest, ModuleServer, ServerRails, StreamEvent } from "../contract.ts";
+import type { InstalledModule, Manifest, ModuleServer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
 import { parseSize } from "../layout.ts";
+import { fits } from "../settings.ts";
 import type { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
@@ -72,8 +73,37 @@ export function parseManifest(text: string): Manifest {
   return {
     id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, setup: m.setup === true, keys,
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
+    settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
   };
+}
+
+const isText = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && v.length <= max;
+
+function parseSettings(list: unknown, views: Set<string>, bad: (what: string) => Problem): SettingDef[] {
+  if (!Array.isArray(list) || list.length > 30) throw bad('"settings" must be a list of at most 30');
+  const seen = new Set<string>();
+  return list.map((s): SettingDef => {
+    if (typeof s?.id !== "string" || !/^[a-z][A-Za-z0-9_-]{0,40}$/.test(s.id)) throw bad("every setting needs an id that starts with a lowercase letter");
+    const no = (what: string) => bad(`setting "${s.id}" ${what}`);
+    if (seen.has(s.id)) throw bad(`two settings have the id "${s.id}"`);
+    seen.add(s.id);
+    if (!isText(s.label, 60)) throw no("needs a label of at most 60 characters");
+    if (s.hint !== undefined && !isText(s.hint, 200)) throw no("has a hint that isn't text of at most 200 characters");
+    if (s.views !== undefined && !(Array.isArray(s.views) && s.views.length && s.views.every((v: unknown) => views.has(v as string)))) throw no("names a view that doesn't exist");
+    const base = { id: s.id, label: s.label, ...(s.hint && { hint: s.hint }), ...(s.views && { views: [...s.views] }) };
+    let def: SettingDef;
+    if (s.type === "text" || s.type === "timezone") def = { ...base, type: s.type, default: s.default ?? "" };
+    else if (s.type === "switch") def = { ...base, type: "switch", default: s.default ?? false };
+    else if (s.type === "choice") {
+      const options = s.options;
+      if (!Array.isArray(options) || !options.length || !options.every((o) => typeof o?.value === "string" && isText(o.label, 60)) || new Set(options.map((o) => o.value)).size < options.length)
+        throw no("needs options, each with its own value and a label");
+      def = { ...base, type: "choice", options: options.map((o) => ({ value: o.value, label: o.label })), default: s.default ?? options[0].value };
+    } else throw no(`has the type "${s.type}", which this frame doesn't know`);
+    if (!fits(def, def.default)) throw no("has a default that doesn't fit its type");
+    return def;
+  });
 }
 
 /** Modules that come with the frame. They install like any other, only from a folder in place of a web address. */
@@ -181,7 +211,7 @@ export class Modules {
     return [...this.modules].map(([id, m]) => ({
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
-      views: m.manifest.views, hasIcon: m.files["icon.svg"] !== undefined, error: m.error,
+      views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, error: m.error,
     }));
   }
 

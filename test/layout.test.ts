@@ -25,7 +25,7 @@ test("odd screens keep the chosen number of cells on the short side", () => {
     }
 });
 
-const tile = (id: string, size: string, x: number | null, y: number | null): Tile => ({ id, module: "m", view: "v", size, x, y });
+const tile = (id: string, size: string, x: number | null, y: number | null): Tile => ({ id, module: "m", view: "v", size, x, y, settings: {} });
 const wall = { cols: 12, rows: 10 };
 const at = (tiles: Tile[] | null) => tiles && Object.fromEntries(tiles.map((t) => [t.id, isPlaced(t) ? `${t.x},${t.y} ${t.size}` : "tray"]));
 const sound = (tiles: Tile[], shape: { cols: number; rows: number }) => {

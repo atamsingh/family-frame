@@ -1,6 +1,6 @@
 # Family Frame: rails and module contract
 
-Draft 5, 2026-12-24. The exact functions a module gets are in `src/contract.ts`.
+Draft 6, 2026-12-25. The exact functions a module gets are in `src/contract.ts`.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
 
@@ -145,6 +145,41 @@ Settings.
     can have one. The contract reserves this now; we build it later.
 - At most one `full` and one `away` per module, so one icon in each place.
 
+### Settings for each tile
+
+The same view can be on the wall more than once, set up differently: two clocks in two time zones.
+
+The module says what can be set, in `module.json`. The rails do the rest: they draw the form in the builder, keep the
+answers with the tile, and give them to the view.
+
+```json
+"settings": [
+  { "id": "timezone", "label": "Time zone", "type": "timezone" },
+  { "id": "name", "label": "Name", "type": "text", "hint": "Shown above the time." },
+  { "id": "hours", "label": "Hours", "type": "choice", "views": ["digital"],
+    "options": [{ "value": "12", "label": "12 hour" }, { "value": "24", "label": "24 hour" }] },
+  { "id": "date", "label": "Show the date", "type": "switch", "default": true }
+]
+```
+
+| Type | The view gets | Default if none is given |
+|---|---|---|
+| `text` | Text, at most 200 characters | Empty |
+| `switch` | `true` or `false` | `false` |
+| `choice` | The chosen option's `value` | The first option |
+| `timezone` | A name like `Asia/Kolkata`, or empty for the screen's own | Empty |
+
+- The view reads `frame.settings`. Every setting it has is there, so it never has to check for a missing one. It is
+  drawn again when one changes, and the builder shows changes live before anything is saved.
+- `views` limits a setting to some views. Without it, all of them have it. Switching a tile to another view keeps the
+  settings both have.
+- Only what differs from the defaults is saved. When an update changes a default, tiles that never touched it follow.
+- When an update drops a setting or an option, tiles fall back to the default instead of breaking.
+- These are for how one tile looks, and every signed-in screen can see them. What the whole module needs, such as an
+  account or a key, belongs in its setup. A full page isn't a tile, so it gets the defaults.
+- A list of choices that only the module's server knows, such as which calendars there are, isn't possible yet. We add
+  it with the first module that needs it.
+
 ### Setup
 
 After installing, the rails open the module's own setup screen. What's on it is up to the module. The rails only
@@ -240,6 +275,7 @@ Neither module knows the other exists. If the calendar is installed a month late
 | To a view | What it does |
 |---|---|
 | Its view id, its size in cells, and the cell size in pixels | Draw to fit |
+| `settings` | This tile's settings, defaults filled in |
 | `call` | Talk to its own server code |
 | `openFull`, `close` | Open or leave its full page |
 | `onRefresh` | Redraw when its server says so |
