@@ -9,7 +9,6 @@ These are planned, so don't rely on them:
 
 | | Today |
 |---|---|
-| `keys`: asking for an API key | A module that lists any can't be installed |
 | `setup`: a setup screen for the whole module | Accepted, but nothing opens it. Use settings, or your full page |
 | `away`: a page for phones | Accepted as a size, but not shown anywhere |
 
@@ -26,7 +25,8 @@ These are planned, so don't rely on them:
 | `settings` | What can be set on each tile. Optional, at most 30 |
 | `reads`, `writes` | The shared types it uses. Optional |
 | `emits`, `listens` | The events it uses. Optional |
-| `setup`, `keys` | Not built yet |
+| `models`, `keys` | The [AI and keys](#ai-and-keys) it asks for. Optional, at most 10 of each |
+| `setup` | Not built yet |
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
@@ -51,7 +51,7 @@ that have it (all of them without it).
 A `lookup` is a search box. With `"from": "places"`, the frame asks your server `GET /places?q=tor` as people type, and
 with an empty `q` at first. Answer with a list of `{ "value", "label" }`: people see the label, you use the value.
 
-Settings are visible to every signed-in screen, so never put a password or key in one.
+Settings are visible to every signed-in screen, so never ask for a password or key in one. Use [`keys`](#ai-and-keys).
 
 ## In a view
 
@@ -113,10 +113,55 @@ reach a module, so other services can't send it anything yet.
 | `rails.store.list()`, `rails.store.delete(key)` | Everything in it as `{ key, value }`, and removing one |
 | `rails.refresh()` | Tells your views on every screen to load again |
 | `rails.people()` | The family, each with an `id`, `name` and `color` |
+| `rails.model(id)`, `rails.key(id)` | AI and keys, below |
 | `rails.shared`, `rails.emit`, `rails.on` | Sharing, below |
 
 There's no scheduler: use `setInterval`, and catch up after a sleep. Keep nothing on disk, because cloud hosts wipe it.
 Reading is from memory and free; every write goes to the database.
+
+## AI and keys
+
+People save their keys once, in Settings under Keys. Your module says what it needs, and on its page they choose which
+key it may use. Until then it has none, so say in your view what to do, and keep working without it where you can.
+
+### AI
+
+List each job in `models`. People choose a key and a model for each one, so a small job can use a cheap model.
+
+| Field | |
+|---|---|
+| `id` | What your code calls it |
+| `for` | What it does and how often, for people deciding what to spend. At most 200 characters |
+| `size` | `small` when a cheap model is enough (the default), or `large` |
+| `needs` | `["json"]` if you use `ai.json`. Models that can't do it are marked |
+| `suggest` | A model that works well, for any of `anthropic`, `openai`, `gemini` and `openrouter`. Optional, but it saves people choosing |
+| `optional` | `true` if the module is useful without it. Otherwise Settings says it needs a key |
+
+With `const ai = rails.model("sorter")`:
+
+| | |
+|---|---|
+| `ai.ready` | Whether a key and a model have been chosen |
+| `ai.text(prompt, { system })` | Asks, and gives you the answer as text. `system` is optional: what the model should be or know |
+| `ai.json(prompt, schema, { system })` | Gives you an object in exactly the shape of `schema`, which is JSON Schema with `"type": "object"` |
+
+- **Both fail when there's no answer**: no key, no credit, a wrong shape, or a service that's down. The error's message
+  is written for people, so you can show it.
+- **Every property in the shape is always filled in.** For one that can be missing, allow `null` with `anyOf`. Stick to
+  `type`, `properties`, `items`, `enum`, `anyOf` and `description`, which every service understands.
+- **Ask as little as you can.** It costs people money. Save answers in `store`, ask about several things at once, and
+  never ask on a timer without a reason. More than 60 questions a minute are refused.
+- **What comes back is text from outside.** Check it, and show it with `textContent`.
+
+You get neither the key nor a say in which service is used, so don't rely on one. People see how much each module used.
+
+### Other keys
+
+For anything that isn't AI, like a weather service or a private calendar link, list it in `keys` with an `id`, what it's
+`for`, and `optional` if you can do without. `await rails.key("feed")` gives you the key, or `null`. Keep it in the
+server half: never send it to a view, log it or put it in shared state.
+
+Your server half is started again when someone changes any of these choices.
 
 ## Sharing
 

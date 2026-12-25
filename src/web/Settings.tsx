@@ -1,7 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 import type { FrameState, Newer } from "../contract.ts";
 import { api } from "./api.ts";
+import { type KeyList, KeysPage } from "./KeysPage.tsx";
 import { ModulePage } from "./ModulePage.tsx";
+import { isWaiting } from "./Needs.tsx";
 import { AddLink, Icon, ModuleIcon, Page, useWork } from "./parts.tsx";
 import { ThemesPage } from "./ThemesPage.tsx";
 
@@ -13,7 +15,7 @@ interface Props {
   onSignedOut(): void;
 }
 
-type Tab = "modules" | "themes" | "account";
+type Tab = "modules" | "themes" | "keys" | "account";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
 export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Props) {
@@ -21,6 +23,10 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
   /** The module whose page is open. */
   const [about, setAbout] = useState<string | null>(null);
   const [updates, setUpdates] = useState<Record<string, Newer>>({});
+  const [keys, setKeys] = useState<KeyList | null>(null);
+  const loadKeys = () => api("GET", "/api/keys").then(setKeys);
+  // Also after another screen changed one.
+  useEffect(() => void loadKeys().catch(() => {}), [frame]);
   const { busy, error, run } = useWork();
   const installed = frame.modules.map((m) => `${m.id} ${m.hash} ${m.link}`).join();
   useEffect(() => {
@@ -31,6 +37,8 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
     setTab(to);
     setAbout(null);
   };
+  /** Where adding a key started, to go back to. */
+  const asking = tab === "keys" ? frame.modules.find((m) => m.id === about) : undefined;
   const module = tab === "modules" ? frame.modules.find((m) => m.id === about) : undefined;
   const waiting = frame.modules.filter((m) => updates[m.id]).length;
 
@@ -41,11 +49,12 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
         <button onClick={onArrange}><Icon name="wall" /> Arrange the wall</button>
         <button aria-current={tab === "modules" ? "page" : undefined} onClick={() => go("modules")}><Icon name="modules" /> Modules {waiting > 0 && <span class="badge" aria-label={`${waiting} to update`}>{waiting}</span>}</button>
         <button aria-current={tab === "themes" ? "page" : undefined} onClick={() => go("themes")}><Icon name="themes" /> Themes</button>
+        <button aria-current={tab === "keys" ? "page" : undefined} onClick={() => go("keys")}><Icon name="key" /> Keys</button>
         <button aria-current={tab === "account" ? "page" : undefined} onClick={() => go("account")}><Icon name="person" /> Account</button>
       </nav>
       <main key={`${tab} ${module?.id}`}>
         {module ? (
-          <ModulePage module={module} frame={frame} newer={updates[module.id]} onBack={() => setAbout(null)} />
+          <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("keys")} onBack={() => setAbout(null)} />
         ) : tab === "modules" ? (
           <Page title="Modules">
             <ul class="rows">
@@ -54,7 +63,7 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
                   <button onClick={() => setAbout(m.id)}>
                     <ModuleIcon module={m} />
                     <span class="what"><b>{m.name}</b><small>{m.description}</small></span>
-                    {m.error ? <span class="error">Not running</span> : updates[m.id] && <span class="badge">Update</span>}
+                    {m.error ? <span class="error">Not running</span> : isWaiting(m) ? <span class="error">Needs a key</span> : updates[m.id] && <span class="badge">Update</span>}
                     <Icon name="next" />
                   </button>
                 </li>
@@ -71,6 +80,8 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
           </Page>
         ) : tab === "themes" ? (
           <ThemesPage frame={frame} />
+        ) : tab === "keys" ? (
+          <KeysPage list={keys} modules={frame.modules} back={asking?.name} onBack={asking && (() => setTab("modules"))} onChanged={loadKeys} />
         ) : (
           <Page title="Account">
             <p>Signed in as {person.name}.</p>

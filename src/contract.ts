@@ -1,3 +1,4 @@
+import type { Service } from "./ai.ts";
 import type { Look } from "./themes.ts";
 
 /** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
@@ -40,6 +41,27 @@ export interface Found {
 export type SettingValue = string | boolean | Found | null;
 export type SettingValues = Record<string, SettingValue>;
 
+/** An AI job a module has. People choose the key and the model for each one. */
+export interface ModelDef {
+  id: string;
+  /** Shown to people: what it does, and how often. */
+  for: string;
+  /** Whether the module is useful without it. */
+  optional: boolean;
+  /** "json" when it needs answers in an exact shape. */
+  needs: "json"[];
+  /** How good a model it takes, to help people choose by budget. */
+  size: "small" | "large";
+  /** A model that works well, by service. */
+  suggest: Partial<Record<Service, string>>;
+}
+/** A key for anything that isn't AI. The module gets it as it is. */
+export interface KeyDef {
+  id: string;
+  for: string;
+  optional: boolean;
+}
+
 export interface Manifest {
   id: string;
   name: string;
@@ -51,7 +73,8 @@ export interface Manifest {
   /** For each tile. What the whole module needs, such as an account, belongs in its setup screen. */
   settings: SettingDef[];
   setup: boolean;
-  keys: unknown[];
+  models: ModelDef[];
+  keys: KeyDef[];
   /** Shared state types. */
   reads: string[];
   writes: string[];
@@ -77,6 +100,15 @@ export interface StreamEvent<T = unknown> {
 }
 
 /** What server.js gets: `export default async function start(rails) { … return { fetch, stop } }`. */
+/** One of a module's AI jobs, with the key and model people chose for it. */
+export interface Model {
+  /** Whether a key and a model have been chosen. */
+  ready: boolean;
+  text(prompt: string, options?: { system?: string }): Promise<string>;
+  /** An answer in exactly this shape, given as JSON Schema. Every property is always filled in. */
+  json(prompt: string, schema: object, options?: { system?: string }): Promise<any>;
+}
+
 export interface ServerRails {
   store: {
     get(key: string): Promise<unknown>;
@@ -95,6 +127,10 @@ export interface ServerRails {
   /** Call during start, so events missed while stopped are delivered too. */
   on(type: string, handler: (event: StreamEvent<any>) => unknown): void;
   people(): Promise<{ id: string; name: string; color: string }[]>;
+  /** One of the AI jobs in "models". The module is started again when someone changes its key or model. */
+  model(id: string): Model;
+  /** The key chosen for one of "keys", or null. */
+  key(id: string): Promise<string | null>;
   /** Tells this module's open views to redraw. */
   refresh(): void;
 }
@@ -183,6 +219,24 @@ export interface Newer {
   version: string;
 }
 
+/** A key in Settings. The key itself never leaves the server. */
+export interface SavedKey {
+  id: string;
+  name: string;
+  service: Service | "other";
+  /** Its last few characters, to tell two apart. */
+  ending: string;
+  /** The model it uses unless a module has another. */
+  model: string | null;
+  /** The modules that use it, by id. */
+  modules: string[];
+}
+/** Something a module asks for, and what was chosen. */
+export type ModuleNeed = { id: string; for: string; optional: boolean; key: string | null } & (
+  | { kind: "key" }
+  | { kind: "model"; size: "small" | "large"; json: boolean; suggest: Partial<Record<Service, string>>; model: string | null; using: string | null }
+);
+
 export interface InstalledModule {
   id: string;
   name: string;
@@ -202,6 +256,9 @@ export interface InstalledModule {
   held: string | null;
   /** The version an update replaced, which people can go back to. */
   previous: string | null;
+  needs: ModuleNeed[];
+  /** How much AI it has used this month: questions, and tokens in and out. */
+  usage: { asked: number; in: number; out: number } | null;
   /** Why its server half isn't running, if it isn't. */
   error: string | null;
 }

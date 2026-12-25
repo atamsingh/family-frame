@@ -7,9 +7,11 @@ import type { FrameState } from "../contract.ts";
 import { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
+import { Keys } from "./keys.ts";
 import { Modules } from "./modules.ts";
 import { Stream } from "./stream.ts";
 import { Themes } from "./themes.ts";
+import { Vault } from "./vault.ts";
 import { Wall } from "./wall.ts";
 
 const COOKIE = "family_frame";
@@ -18,12 +20,13 @@ const YEAR = 365 * 24 * 3600;
 /** What open screens are told: load the frame again, or redraw one module's views. */
 type Notice = { what: "frame" } | { what: "refresh"; module: string };
 
-export async function createApp(db: Db, { off, build = "dev" }: { off?: (module: string) => boolean; build?: string } = {}) {
+export async function createApp(db: Db, { off, build = "dev", secret }: { off?: (module: string) => boolean; build?: string; secret?: string } = {}) {
   const screens = new EventEmitter().setMaxListeners(0);
   const tell = (n: Notice) => screens.emit("notice", n);
   const accounts = await Accounts.open(db);
   const stream = await Stream.open(db, (module, message) => console.error(`module ${module}:`, message));
-  const modules = await Modules.open(db, stream, accounts, {
+  const keys = await Keys.open(db, new Vault(secret));
+  const modules = await Modules.open(db, stream, accounts, keys, {
     changed: () => tell({ what: "frame" }),
     refresh: (module) => tell({ what: "refresh", module }),
   }, off);
@@ -132,6 +135,23 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
   });
   app.delete("/api/modules/:id", async (c) => {
     await modules.remove(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  // Keys go in and never come out.
+  const noticed = async (c: Context, ids: string[]) => {
+    await modules.restart(ids);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  };
+  app.get("/api/keys", (c) => c.json(keys.list()));
+  app.post("/api/keys", async (c) => c.json({ id: await keys.add(await body(c)) }));
+  app.put("/api/keys/:id", async (c) => noticed(c, await keys.change(c.req.param("id"), await body(c))));
+  app.delete("/api/keys/:id", async (c) => noticed(c, await keys.remove(c.req.param("id"))));
+  app.get("/api/keys/:id/models", async (c) => c.json(await keys.models(c.req.param("id"))));
+  app.put("/api/modules/:id/needs/:need", async (c) => {
+    await modules.pick(c.req.param("id"), c.req.param("need"), await body(c));
+    tell({ what: "frame" });
     return c.json({ ok: true });
   });
 

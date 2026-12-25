@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { SERVICES } from "../src/ai.ts";
 import { SHARED_TYPES } from "../src/server/stream.ts";
 import { COLORS, CONTRAST, STYLES, filesOf, parseTheme } from "../src/themes.ts";
 import { files, link, open, testDb } from "./helper.ts";
@@ -30,7 +31,9 @@ test("the reference names everything a module can use", () => {
   assert.ok(rails.includes("store.get") && rails.includes("refresh") && frame.includes("call") && frame.includes("example"));
   const settings = [...contract.matchAll(/\{ type: "(\w+)"/g)].map((m) => m[1]);
   assert.ok(settings.includes("lookup"));
+  const services = Object.keys(SERVICES);
   const missing = [
+    ...members("Model").map((m) => `\`ai.${m}`), ...members("ModelDef").map((m) => `\`${m}\``), ...services.map((m) => `\`${m}\``),
     ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").map((m) => `\`${m}(`),
     ...[...members("Manifest"), ...settings, ...Object.keys(SHARED_TYPES), ...COLORS, ...Object.keys(STYLES)].map((m) => `\`${m}\``),
   ].filter((name) => !reference.includes(name));
@@ -38,8 +41,8 @@ test("the reference names everything a module can use", () => {
 });
 
 test("the guide and the reference name nothing that's gone", () => {
-  const real = new Set([...members("ServerRails").flatMap((m) => [`rails.${m}`, `rails.${m.split(".")[0]}`]), ...members("ViewFrame").map((m) => `frame.${m}`)]);
-  const named = [...(guide + reference).matchAll(/\b(rails|frame)\.([a-z]\w*(?:\.(?:get|put|list|delete))?)/g)].map((m) => `${m[1]}.${m[2]}`);
+  const real = new Set([...members("ServerRails").flatMap((m) => [`rails.${m}`, `rails.${m.split(".")[0]}`]), ...members("ViewFrame").map((m) => `frame.${m}`), ...members("Model").map((m) => `ai.${m}`)]);
+  const named = [...(guide + reference).matchAll(/(?<![\w-])(rails|frame|ai)\.([a-z]\w*(?:\.(?:get|put|list|delete))?)/g)].map((m) => `${m[1]}.${m[2]}`);
   assert.ok(named.length > 20);
   assert.deepEqual([...new Set(named)].filter((n) => !real.has(n)), []);
   for (const [, to] of (read("README.md") + guide + reference + themes).matchAll(/\]\((?!http|#)([^)#]+)/g)) assert.ok(existsSync(new URL(to, folder)), `${to} doesn't exist`);

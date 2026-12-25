@@ -1,6 +1,6 @@
 # Family Frame: rails and module contract
 
-Draft 8, 2026-12-25. This is the design, including parts that aren't built yet. To build a module, start with
+Draft 9, 2026-12-25. This is the design, including parts that aren't built yet. To build a module, start with
 [contributions/](contributions/README.md), which covers what works today.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
@@ -15,9 +15,9 @@ The test for anything new: would a family with no chores still need it? If not, 
 | The rails own | The rails don't know about |
 |---|---|
 | The grid and the builder | Chores, calendars, weather, lists |
-| Accounts: create one, sign in | AI |
+| Accounts: create one, sign in | What a module asks an AI, or does with the answer |
 | Installing and removing modules, opening their setup | What a module draws |
-| Keys | Timers and scheduled jobs |
+| Keys, and talking to AI services with them | Timers and scheduled jobs |
 | Private save and load for each module | What a module saves |
 | Shared state | What a module does with shared state |
 | The event stream | What a module does with an event |
@@ -72,6 +72,9 @@ A theme is only data: colours, fonts, corners and a backdrop. The frame wears on
 - Five themes come with the rails, in the same format. Any theme can be removed except the one that's on, so there's
   always one. The ones that came with the frame can be added back.
 - A theme has nothing saved to lose, so updating one is adding its link again.
+- **Next: people's own changes on top of any theme**, kept when the theme changes. How see-through the tiles are, which
+  backdrop is behind them (any theme's), and whether it's always light, always dark or follows the time. Text has to stay
+  readable, so the rails measure that here too.
 
 | Variables | For |
 |---|---|
@@ -116,6 +119,7 @@ server.js      optional (runs in our container, JavaScript only)
     { "id": "d", "sizes": ["away"] }
   ],
   "setup": true,
+  "models": [],
   "keys": [],
   "reads": ["calendar.entry"],
   "writes": ["calendar.entry"],
@@ -193,7 +197,7 @@ and the server answers with a list of `{ "value", "label" }`. People see the lab
 - Only what differs from the defaults is saved. When an update changes a default, tiles that never touched it follow.
 - When an update drops a setting or an option, tiles fall back to the default instead of breaking.
 - These are for how one tile looks, and every signed-in screen can see them. What the whole module needs, such as an
-  account or a key, belongs in its setup.
+  account, belongs in its setup, and keys are chosen on its page.
 - A full page gets the settings of the tile that opened it. Opened from the bar, it gets those of the module's first
   tile on the wall, from the top left.
 - Where people are choosing between views, `frame.example` is true. A view that needs setting up first can show made-up
@@ -206,10 +210,27 @@ remember whether setup is finished.
 
 ### Keys
 
-- A module says "I need a key" and what it's for, such as "Reads your screenshots". It never names a saved key.
-- The rails show their own picker: choose a saved key, or quick add by pasting a new one there and then.
-- Picking a key is the approval. One saved key can be used by several modules.
-- Only the module's server code gets the key. It is stored encrypted and never sent to the browser.
+- People save keys in Settings, under **Keys**. AI keys are for Claude, OpenAI, Gemini or OpenRouter and can have a usual
+  model. Other keys are for anything else.
+- A module says what it needs and what for, such as "Reads your screenshots". It never names a saved key.
+- On the module's page people choose a key for each need. **Choosing is the approval.** One key can be used by several
+  modules, and a module can't use one that wasn't chosen for it.
+- Keys are encrypted in the database, and the secret that opens them is kept outside it. Browsers only ever get a key's
+  name and last four characters.
+- An AI key is tried when it's saved, so a wrong one is noticed right away.
+- Another key is handed to the module's server code as it is. An AI key never is: the module asks the rails.
+
+### AI
+
+Modules that need AI shouldn't each bring their own way to reach it. A module lists its AI jobs in `models`, with what
+each is for, how good a model it takes and models that work well. People choose the key and the model per job, by budget.
+
+- **The model used** is the first there is: the one chosen for that job, the key's usual one, the module's suggestion.
+- **A module gets text, or an object in exactly the shape it asked for.** The rails check the shape.
+- **LangChain is how the rails reach the services.** It stays inside the rails (`src/server/ai.ts`) and only the services
+  in use are loaded. Modules never see it, so it can be replaced without changing any of them.
+- **It costs money**, so the rails count each module's use per month, and stop one that asks more than 60 times a minute.
+- Pictures, sound and tools come when a module needs them.
 
 ## 5. Sharing between modules
 
@@ -274,7 +295,7 @@ Modules emit events and subscribe to event types. What a module does with an eve
 ### Example: AI screenshots
 
 1. You send an image to the module's web address.
-2. It reads the image with the key you picked, and writes a `calendar.entry`.
+2. It reads the image with the AI key you picked, and writes a `calendar.entry`.
 3. The rails put `calendar.entry.set` on the stream. The calendar hears it and redraws.
 
 Neither module knows the other exists. If the calendar is installed a month later, the entry is still there.
@@ -286,7 +307,8 @@ Neither module knows the other exists. If the calendar is installed a month late
 | `store` | Save, load, list and delete. Private to the module, removed when it is uninstalled. |
 | `shared` | Save, load, list and delete shared rows of the types it declared. They stay when it is uninstalled. |
 | `emit`, `on` | Use the event stream |
-| `key` | The key picked during setup |
+| `model` | Ask the AI model chosen for one of its jobs, for text or for an object of a given shape |
+| `key` | The key chosen for something that isn't AI |
 | `people` | Everyone in the family, with or without a login: id, name, colour |
 | `refresh` | Tell the module's open views to redraw |
 | A web address | `/modules/<id>/…` goes to the module. Signed-in people and screens only. |
@@ -312,7 +334,7 @@ A module promises:
 - To keep nothing on disk. Cloud hosts wipe it.
 
 **Known limit:** installing a module means trusting it. Server code shares one process, so a badly broken module could
-slow or stop the whole app. The rails need a way to start with a module switched off.
+slow or stop the whole app. A dishonest one could reach the others' data and keys. The rails need a way to start with a module switched off.
 
 ## 7. People and accounts
 
@@ -344,4 +366,4 @@ Each step is checked in a browser before the next one starts.
 
 ## Not in v1
 
-AI in the rails, access switches, sandboxing, a module directory, Google sign-in, password resets, billing.
+Access switches, sandboxing, a module directory, Google sign-in, password resets, billing.

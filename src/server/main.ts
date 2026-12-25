@@ -5,6 +5,8 @@
  *   HOST          default 127.0.0.1, this computer only; 0.0.0.0 to be reachable from others
  *   DATABASE_URL  any Postgres; without it, an embedded one
  *   DATA_DIR      where the embedded one keeps its files; default .data/db. In production one of these two must be set
+ *   KEYS_SECRET   random text that locks saved keys; without it, one is made in DATA_DIR. With DATABASE_URL, keys can only
+ *                 be saved when it's set. If it changes, saved keys have to be pasted in again
  *   MODULES_OFF   "all", or module ids with commas: start with those switched off, to get past one that breaks the app
  */
 import { createHash } from "node:crypto";
@@ -14,6 +16,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
+import { Vault } from "./vault.ts";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const port = Number(process.env.PORT ?? 4800);
@@ -25,10 +28,14 @@ if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL && !proce
   console.error("Set DATABASE_URL to a Postgres connection string (or DATA_DIR to a folder that is kept).");
   process.exit(1);
 }
-const db = await openDb({ url: process.env.DATABASE_URL, dir: process.env.DATA_DIR ?? here("../../.data/db") });
+const dir = process.env.DATA_DIR ?? here("../../.data/db");
+const db = await openDb({ url: process.env.DATABASE_URL, dir });
+const secret = process.env.KEYS_SECRET || (process.env.DATABASE_URL ? undefined : Vault.secretIn(`${dir.replace(/\/+$/, "")}-keys-secret`));
+// Modules run in this process, so don't leave it lying around.
+delete process.env.KEYS_SECRET;
 // The page names its scripts by their contents, so this changes with every new build.
 const build = createHash("sha256").update(readFileSync(here("../../dist/index.html"))).digest("hex").slice(0, 12);
-const { app, modules } = await createApp(db, { build, off: (id) => offList.includes("all") || offList.includes(id) });
+const { app, modules } = await createApp(db, { build, secret, off: (id) => offList.includes("all") || offList.includes(id) });
 
 app.use("*", async (c, next) => {
   await next();

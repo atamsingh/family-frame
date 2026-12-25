@@ -5,7 +5,7 @@ up its colours and fonts by itself.
 
 ## 1. Write theme.json
 
-You need Node 20.19 or newer, and a copy of this repo:
+You need Node 22 or newer, and a copy of this repo:
 
 ```bash
 git clone https://github.com/atamsingh/family-frame && cd family-frame && npm install

@@ -8,7 +8,7 @@ A new frame comes with one module, the clock. Its views, sizes and themes are sh
 
 ## Run it
 
-Needs Node 20.19 or newer.
+Needs Node 22 or newer.
 
 ```bash
 npm install
@@ -50,6 +50,18 @@ page. You can also change where a module comes from there, and keep its tiles an
 
 Nothing updates by itself. When a module has a newer version, Modules says so, and its page has an Update button. What it
 saved stays, and you can go back to the version you had.
+
+## Keys and AI
+
+Some modules use AI, or another service that needs a key. Save your keys in Settings, under Keys: Claude, OpenAI, Gemini
+and OpenRouter for AI, or anything else a module asks for. Then choose, on each module's page, which key it may use and
+with which model. A module that isn't given a key can't use one, and you can see how much AI each one used this month.
+
+Keys are encrypted in the database. What opens them is `KEYS_SECRET`, which Render makes for you. At home it's in the
+file `.data/db-keys-secret`; keep it with your backups. If it's lost, paste your keys in again.
+
+If Keys says a frame on Render can't keep keys yet, it was set up before keys existed: open its Blueprint in Render and
+sync it once.
 
 ## Arrange the wall
 

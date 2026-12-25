@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { InstalledModule, Manifest, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
+import { SERVICES } from "../ai.ts";
+import type { InstalledModule, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
 import { parseSize } from "../layout.ts";
 import { fits } from "../settings.ts";
 import type { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
 import { parseGitHub } from "./github.ts";
+import type { Keys } from "./keys.ts";
 import { type Source, download, findSource, inLine } from "./source.ts";
 import { type Stream, checkShape, mayName, plain } from "./stream.ts";
 
@@ -75,10 +77,9 @@ export function parseManifest(text: string): Manifest {
   const emits = strings("emits");
   for (const type of [...writes, ...emits])
     if (!mayName(m.id, type)) throw bad(`"${type}" isn't a shared type, so it must start with "${m.id}."`);
-  const keys = m.keys ?? [];
-  if (!Array.isArray(keys)) throw bad('"keys" must be a list');
+  const { models, keys } = parseNeeds(m, bad);
   return {
-    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, setup: m.setup === true, keys,
+    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, setup: m.setup === true, models, keys,
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
     settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
@@ -86,6 +87,31 @@ export function parseManifest(text: string): Manifest {
 }
 
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && v.length <= max;
+
+/** The AI jobs and other keys a module asks for. */
+function parseNeeds(m: any, bad: (what: string) => Problem): { models: ModelDef[]; keys: KeyDef[] } {
+  const seen = new Set<string>();
+  const list = (key: "models" | "keys") => {
+    const v = m[key] ?? [];
+    if (!Array.isArray(v) || v.length > 10) throw bad(`"${key}" must be a list of at most 10`);
+    return v.map((x: any) => {
+      if (typeof x?.id !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(x.id)) throw bad(`everything in "${key}" needs an id of lowercase letters, numbers and dashes`);
+      if (seen.has(x.id)) throw bad(`"${x.id}" is in "models" or "keys" twice`);
+      seen.add(x.id);
+      if (!isText(x.for, 200)) throw bad(`"${x.id}" needs "for": what it's used for, in at most 200 characters`);
+      return x;
+    });
+  };
+  const models = list("models").map((x): ModelDef => {
+    const { needs = [], size = "small", suggest = {} } = x;
+    if (!Array.isArray(needs) || needs.some((n) => n !== "json")) throw bad(`"${x.id}" can only need "json" so far`);
+    if (size !== "small" && size !== "large") throw bad(`"${x.id}" has a size that isn't "small" or "large"`);
+    if (!suggest || typeof suggest !== "object" || !Object.entries(suggest).every(([s, id]) => Object.hasOwn(SERVICES, s) && isText(id, 200)))
+      throw bad(`"${x.id}" suggests a model for a service that isn't ${Object.keys(SERVICES).join(", ")}`);
+    return { id: x.id, for: x.for.trim(), optional: x.optional === true, needs: [...needs], size, suggest: { ...suggest } };
+  });
+  return { models, keys: list("keys").map((x): KeyDef => ({ id: x.id, for: x.for.trim(), optional: x.optional === true })) };
+}
 
 function parseSettings(list: unknown, views: Set<string>, bad: (what: string) => Problem): SettingDef[] {
   if (!Array.isArray(list) || list.length > 30) throw bad('"settings" must be a list of at most 30');
@@ -149,7 +175,6 @@ async function collect(link: string, have?: string | null): Promise<Copy | null>
     if (!files["views.js"]) throw new Problem("There's no views.js at that link.", 404);
   } else files = await readShipped(shipped![1]);
   const manifest = parseManifest(files["module.json"]!);
-  if (manifest.keys.length) throw new Problem(`${manifest.name} needs a key, and keys aren't built yet.`);
   const hash = createHash("sha256").update(JSON.stringify(FILES.map((n) => files[n] ?? null))).digest("hex").slice(0, 16);
   return { link, commit: source?.commit ?? null, tag: source?.tag ?? null, hash, manifest, files };
 }
@@ -188,15 +213,16 @@ export class Modules {
     private db: Db,
     private stream: Stream,
     private accounts: Accounts,
+    private keys: Keys,
     private tell: { changed(): void; refresh(module: string): void },
     private off: (id: string) => boolean,
   ) {}
 
   static async open(
-    db: Db, stream: Stream, accounts: Accounts,
+    db: Db, stream: Stream, accounts: Accounts, keys: Keys,
     tell: { changed(): void; refresh(module: string): void }, off: (id: string) => boolean = () => false,
   ) {
-    const all = new Modules(db, stream, accounts, tell, off);
+    const all = new Modules(db, stream, accounts, keys, tell, off);
     all.shipped = await listShipped();
     const [mods, files, store] = await Promise.all([
       db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest; previous: Copy | null }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest, previous FROM modules ORDER BY installed_at"),
@@ -214,7 +240,8 @@ export class Modules {
     return [...this.modules].map(([id, m]) => ({
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
-      views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null, error: m.error,
+      views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null,
+      needs: this.keys.needs(id, m.manifest), usage: this.keys.usage(id), error: m.error,
     }));
   }
 
@@ -305,6 +332,27 @@ export class Modules {
     });
   }
 
+  /** Gives a module a key for something it needs, or takes it away. */
+  pick(id: string, need: string, body: Record<string, unknown>): Promise<void> {
+    return this.inTurn(async () => {
+      await this.keys.pick(id, this.get(id).manifest, need, body);
+      await this.again(id);
+    });
+  }
+
+  /** Starts modules again whose keys changed. */
+  restart(ids: string[]): Promise<void> {
+    return this.inTurn(async () => {
+      for (const id of ids) if (this.modules.has(id)) await this.again(id);
+    });
+  }
+
+  private async again(id: string) {
+    await this.stop(id);
+    await this.start(id);
+    this.tell.refresh(id);
+  }
+
   /** Moves a module to another link that has the same one, and to what's there now. Everything else is like an update. */
   source(id: string, link: string): Promise<void> {
     return this.inTurn(async () => {
@@ -350,6 +398,7 @@ export class Modules {
       await this.stop(id);
       await this.db.query("DELETE FROM modules WHERE id = $1", [id]);
       this.modules.delete(id);
+      this.keys.forget(id);
       this.tell.changed();
     });
   }
@@ -466,6 +515,16 @@ export class Modules {
         handlers.set(type, [...(handlers.get(type) ?? []), handler]);
       },
       people: async () => (alive(), this.accounts.list()),
+      model: (need) => {
+        alive();
+        if (!(m.manifest.models ?? []).some((x) => x.id === need)) throw new Error(`add "${need}" to "models" in module.json first`);
+        return this.keys.model(id, m.manifest, need);
+      },
+      key: async (need) => {
+        alive();
+        if (!(m.manifest.keys ?? []).some((x) => x.id === need)) throw new Error(`add "${need}" to "keys" in module.json first`);
+        return this.keys.key(id, need);
+      },
       refresh: () => {
         if (!life.over) this.tell.refresh(id);
       },

@@ -17,7 +17,7 @@ The frame looks after the grid, sign-in, themes, installing and saving. What a m
 
 ## 1. See the starter work
 
-You need Node 20.19 or newer. In this repo, run each of these in its own terminal:
+You need Node 22 or newer. In this repo, run each of these in its own terminal:
 
 ```bash
 npm install && npm run dev
@@ -98,15 +98,41 @@ Two habits matter in the cloud, where a free host sleeps when no screen is open:
 - **Catch up when you're asked.** Timers stop during sleep. Check how old your data is when a view asks for it.
 - **Don't save on a timer.** Keep what you can fetch again in memory. Regular writes would use up a free database.
 
-## 6. Share with other modules
+## 6. Use AI, or a key
+
+Say what for in `module.json`. People choose the key and the model on your module's page, so you never handle either:
+
+```json
+"models": [{
+  "id": "sorter", "for": "Picks an emoji for each new item. Once per item.", "needs": ["json"],
+  "suggest": { "anthropic": "claude-haiku-5-5" }
+}]
+```
+
+```js
+const ai = rails.model("sorter");
+const shape = { type: "object", properties: { emoji: { type: "string" } } };
+const { emoji } = await ai.json(`Pick an emoji for: ${item}`, shape);
+```
+
+Each answer costs people a little, so save it. Before anyone has chosen a key, `ai.ready` is `false`: say so in your
+view, and carry on without it if you can. For services that aren't AI, see [other keys](reference.md#other-keys).
+
+To try it without spending anything, start the frame with stand-ins for the AI services. The key is in the file:
+
+```bash
+npm run build && npx tsx --import ./test/pretend-ai.ts src/server/main.ts
+```
+
+## 7. Share with other modules
 
 Modules never call each other. They share through the frame, by naming what they share: one module writes a
 `calendar.entry`, and any module that reads those can show it. See [sharing](reference.md#sharing).
 
-## 7. Check it
+## 8. Check it
 
 - Every size, in every theme: open your module in Settings.
-- A new tile that isn't set up yet, and the server half failing. Both should say what to do.
+- A new tile that isn't set up yet, a key that hasn't been chosen, and the server half failing. Each should say what to do.
 - The full page, on a phone too.
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.
 
@@ -116,7 +142,7 @@ To make pictures of every size and theme for your README (needs Chrome):
 npm run pictures -- ../my-module
 ```
 
-## 8. Share it
+## 9. Share it
 
 1. Put the folder in a **public** GitHub repo, with `module.json` at the top. Name it `family-frame-module-<id>`, so
    people can tell what it is.

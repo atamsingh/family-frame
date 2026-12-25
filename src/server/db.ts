@@ -87,6 +87,32 @@ const MIGRATIONS = [
      body text NOT NULL,
      PRIMARY KEY (theme_id, name)
    );`,
+  // Keys, locked with a secret that isn't in here (vault.ts), and what each module may use them for.
+  `CREATE TABLE keys (
+     id uuid PRIMARY KEY,
+     name text NOT NULL,
+     service text NOT NULL,
+     secret text NOT NULL,
+     ending text NOT NULL,
+     model text,
+     workspace text,
+     created_at timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE module_keys (
+     module_id text NOT NULL REFERENCES modules ON DELETE CASCADE,
+     need text NOT NULL,
+     key_id uuid NOT NULL REFERENCES keys ON DELETE CASCADE,
+     model text,
+     PRIMARY KEY (module_id, need)
+   );
+   CREATE TABLE ai_use (
+     module_id text NOT NULL REFERENCES modules ON DELETE CASCADE,
+     month text NOT NULL,
+     asked int NOT NULL,
+     tokens_in bigint NOT NULL,
+     tokens_out bigint NOT NULL,
+     PRIMARY KEY (module_id, month)
+   );`,
 ];
 
 /**
