@@ -4,6 +4,8 @@ services:
     name: family-frame
     runtime: docker
     plan: free
+    # Next to the database: this matches Neon's US East (Ohio). It can't be changed once the app exists.
+    region: ohio
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL

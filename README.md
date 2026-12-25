@@ -29,7 +29,8 @@ To try the example modules, run `npm run examples` as well, then add these in Se
 
 You need two free accounts: [Neon](https://neon.com) for the database and [Render](https://render.com) for the app.
 
-1. In Neon, create a project and copy its connection string.
+1. In Neon, create a project in US East (Ohio) and copy its connection string. For another region, change `region` in
+   `render.yaml` to the nearest one before the next step.
 2. In Render, choose New, then Blueprint, and pick this repo. Paste the connection string where it asks for
    `DATABASE_URL`.
 3. Open the address Render gives you **straight away** and create your account. Until you do, anyone who finds the
