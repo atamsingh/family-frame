@@ -14,7 +14,10 @@ let people: Person[] = [];
 /** The last answer; null is someone who'd rather not say. */
 let last: { who: Who | null; until: number } | null = null;
 let asking: { promise: Promise<Who | null>; done(who: Who | null): void } | null = null;
-let show: (open: boolean) => void = () => {};
+let picking: ((id: string | null | undefined) => void) | null = null;
+/** What's asked: who is here, or something about a thing that's already there. */
+export type Question = { title: string; pick: boolean };
+let show: (question: Question | null) => void = () => {};
 let watcher: () => void = () => {};
 
 export const family = () => people;
@@ -51,7 +54,7 @@ export function setAlwaysHere(id: string | null) {
 }
 
 /** The part of the page that can ask. */
-export function onAsk(handler: (open: boolean) => void) {
+export function onAsk(handler: (question: Question | null) => void) {
   show = handler;
   return () => {
     show = () => {};
@@ -59,25 +62,46 @@ export function onAsk(handler: (open: boolean) => void) {
   };
 }
 
-function settle(who: Who | null) {
+/** Remembers `who`, and gives it as the answer unless there's another. */
+function settle(who: Who | null, said = who) {
   last = { who, until: Date.now() + KEEP };
-  asking?.done(who);
-  asking = null;
-  show(false);
+  if (asking) {
+    asking.done(said);
+    asking = null;
+    show(null);
+  }
   watcher();
 }
 /** Someone is at this screen. */
 export function saw(id: string, how: Who["how"]) {
   if (known(id)) settle({ id, how });
 }
-/** They'd rather not say, or walked off. */
+/** They'd rather not say, or walked off. Closing a second question leaves the answer to the first as it was. */
 export function skip() {
-  if (asking) settle(null);
+  choose(undefined);
+  if (asking) settle(fresh() ? last!.who : null, null);
+}
+
+/** Answers `pick`: a person, null for nobody, or undefined when it was closed. */
+export function choose(id: string | null | undefined) {
+  if (!picking) return;
+  picking(id);
+  picking = null;
+  show(null);
+}
+/** Asks about something that's already there. It says nothing about who is here now. */
+export async function pick(title = "Who was it?"): Promise<string | null | undefined> {
+  if (asking || picking || !people.length) return undefined;
+  return new Promise((ok) => {
+    picking = ok;
+    show({ title: String(title).slice(0, 60), pick: true });
+  });
 }
 
 export async function who(again = false): Promise<Who | null> {
   if (people.length < 2) return people[0] ? { id: people[0].id, how: "only" } : null;
   if (asking) return asking.promise;
+  if (picking) return null;
   if (!again) {
     const always = alwaysHere();
     if (always) return { id: always, how: "always" };
@@ -89,7 +113,7 @@ export async function who(again = false): Promise<Who | null> {
   let done!: (who: Who | null) => void;
   const promise = new Promise<Who | null>((ok) => (done = ok));
   asking = { promise, done };
-  show(true);
+  show({ title: "Who's this?", pick: false });
   return promise;
 }
 

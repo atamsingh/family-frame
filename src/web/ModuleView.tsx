@@ -4,7 +4,7 @@ import { fillSettings, settingsOf } from "../settings.ts";
 import type { Look } from "../themes.ts";
 import { api, onRefresh } from "./api.ts";
 import { isDark, onTheme } from "./theme.ts";
-import { face, who } from "./who.ts";
+import { face, family, pick, who } from "./who.ts";
 
 interface Props {
   module: InstalledModule;
@@ -62,6 +62,8 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
         if (!gone) offs.push(onRefresh(module.id, handler));
       },
       who: async (again) => (example ? null : who(again)),
+      pick: async (question) => (example ? undefined : pick(question)),
+      people: () => family().map(({ id, name, color }) => ({ id, name, color })),
       face,
       isDark: () => look?.dark ?? isDark(),
       onTheme: (handler) => {

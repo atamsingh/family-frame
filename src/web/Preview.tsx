@@ -20,7 +20,7 @@ interface Props {
 export function Preview({ module, view, size, cell, look, settings, example, index = 0 }: Props) {
   const { w, h } = parseSize(size)!;
   return (
-    <div class="tile" inert style={{ ...look.vars, "--cell": `${cell}px`, colorScheme: look.dark ? "dark" : "light", color: "var(--ink)", fontFamily: "var(--font)", width: `${w * cell}px`, height: `${h * cell}px`, margin: 0, ...tileVars(look, index) }}>
+    <div class="tile" inert style={{ ...look.vars, "--cell": `${cell}px`, colorScheme: look.dark ? "dark" : "light", color: "var(--ink)", fontFamily: "var(--font)", width: `${(w - 0.14) * cell}px`, height: `${(h - 0.14) * cell}px`, margin: 0, ...tileVars(look, index) }}>
       <ModuleView module={module} view={view} size={size} cols={w} rows={h} cell={cell} look={look} settings={settings} example={example} openFull={() => {}} close={() => {}} />
     </div>
   );

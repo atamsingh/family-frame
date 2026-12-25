@@ -15,7 +15,11 @@ import { Themes } from "./themes.ts";
 import { Vault } from "./vault.ts";
 import { Wall } from "./wall.ts";
 
-const COOKIE = "family_frame";
+/** Browsers share cookies between ports, so a second frame on one computer needs a name of its own. */
+const cookieFor = (c: Context) => {
+  const port = /:(\d+)$/.exec(c.req.header("host") ?? "")?.[1];
+  return port && port !== "4800" ? `family_frame_${port}` : "family_frame";
+};
 const YEAR = 365 * 24 * 3600;
 
 /** What open screens are told: load the frame again, or redraw one module's views. */
@@ -54,13 +58,13 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
   };
   const secure = (c: Context) => (c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol).startsWith("https");
   const letIn = (c: Context, token: string) => {
-    setCookie(c, COOKIE, token, { httpOnly: true, sameSite: "Lax", path: "/", maxAge: YEAR, secure: secure(c) });
+    setCookie(c, cookieFor(c), token, { httpOnly: true, sameSite: "Lax", path: "/", maxAge: YEAR, secure: secure(c) });
     return c.json({ ok: true });
   };
 
   // Open to anyone
   app.get("/api/health", (c) => c.json({ ok: true }));
-  app.get("/api/me", (c) => c.json({ isNew: accounts.isNew, person: accounts.personFor(getCookie(c, COOKIE)) ?? null }));
+  app.get("/api/me", (c) => c.json({ isNew: accounts.isNew, person: accounts.personFor(getCookie(c, cookieFor(c))) ?? null }));
   app.post("/api/sign-up", async (c) => {
     const want = await body(c);
     const token = await accounts.signUp(want);
@@ -74,7 +78,7 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
 
   // Everything else needs a signed-in person.
   const signedIn = async (c: Context, next: () => Promise<void>) => {
-    if (!accounts.personFor(getCookie(c, COOKIE))) throw new Problem("Sign in first.", 401);
+    if (!accounts.personFor(getCookie(c, cookieFor(c)))) throw new Problem("Sign in first.", 401);
     await next();
   };
   app.use("/api/*", signedIn);
@@ -83,8 +87,8 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
   app.use("/theme-files/*", signedIn);
 
   app.post("/api/sign-out", async (c) => {
-    await accounts.signOut(getCookie(c, COOKIE)!);
-    deleteCookie(c, COOKIE, { path: "/" });
+    await accounts.signOut(getCookie(c, cookieFor(c))!);
+    deleteCookie(c, cookieFor(c), { path: "/" });
     return c.json({ ok: true });
   });
   app.get("/api/frame", (c) => c.json({ ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), themes: themes.list(), availableThemes: themes.available() } satisfies FrameState));

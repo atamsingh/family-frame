@@ -73,6 +73,8 @@ phone, the keyboard opening can change the size.
 | `frame.call(path, body)` | Asks your server half, and gives you its JSON. A GET, or a POST when there's a body. Fails with the server's `error` message |
 | `frame.onRefresh(handler)` | Runs when your server half calls `rails.refresh()`, and after a lost connection comes back |
 | `frame.who()` | Who is using this screen. [More below](#people-and-days) |
+| `frame.pick(question)` | Choose someone, for something that's already there |
+| `frame.people()` | The family, each with an `id`, `name` and `color` |
 | `frame.face(id)` | Someone's initial on their colour, as an element to put in your view |
 | `frame.openFull(opened)` | Opens your full page, which gets the settings of this tile. What you give it, like `{ add: true }`, is `frame.opened` there |
 | `frame.opened` | In a full page: what the tile gave to `openFull`, or `null` |
@@ -152,9 +154,10 @@ every module the same answer until nobody has touched the screen for two minutes
 press when it's someone else's turn. On someone's own screen it doesn't ask.
 
 ```js
-// In the view, when they add something. There's no one when they'd rather not say.
+// In the view, when they add something. Save it first: nobody should lose a note because a question was open.
+const { id } = await frame.call("add", { text });
 const who = await frame.who();
-await frame.call("add", { text, by: who?.id ?? null });
+if (who) await frame.call("by", { id, by: who.id });
 ```
 
 ```js
@@ -168,12 +171,15 @@ const face = row.by && frame.face(row.by);
 if (face) line.append(face);
 ```
 
-- You get `{ id, how }`, or `null`. `how` is `tap`, `always` (the screen is theirs) or `only` (a family of one). More ways to
+- You get `{ id, how }`, or `null` when they skip it, tap next to it, or don't answer within a minute. `how` is `tap`, `always` (the screen is theirs) or `only` (a family of one). More ways to
   tell may come, like a phone nearby or a voice, and your module won't have to change.
 - **It's for showing, not for proving.** Anyone can tap any face, so don't keep something private with it.
 - Call `frame.who()` only when something is being added or done, never while drawing.
 - **For a change, keep the face of whoever added it.** Don't ask who's there just because a word was corrected.
-- `frame.who(true)` asks again, for when the wrong person was remembered. Let people press the face to change it.
+- **To correct something that's already there**, let people press the face, and ask with
+  `frame.pick("Who wrote this?")`. You get an id, `null` for nobody, or `undefined` when they close it.
+- `frame.who(true)` asks who's here again, and changes who every module remembers. The icon bar has a face for that too, so
+  you rarely need it. On `null`, leave things as they were.
 - A face is `1.5em` wide, so set its size with `font-size`.
 - When `frame.example` is `true`, `frame.who()` gives `null`. For made-up people, give a face a name and a colour:
   `frame.face({ name: "Sam", color: "#b4552d" })`.

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Person } from "../contract.ts";
-import { onAsk, onRemembered, remembered, saw, setAlwaysHere, skip, who } from "./who.ts";
+import { type Question, choose, onAsk, onRemembered, remembered, saw, setAlwaysHere, skip, who } from "./who.ts";
 
 /** Nobody answered: whoever it was has walked off. */
 const GIVE_UP = 60_000;
 
 /** Asks who's there, over whatever is open. */
 export function WhoDialog({ people }: { people: Person[] }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<Question | null>(null);
   const [always, setAlways] = useState(false);
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => onAsk(setOpen), []);
@@ -26,18 +26,18 @@ export function WhoDialog({ people }: { people: Person[] }) {
     <dialog ref={box} class="who" aria-labelledby="who" onCancel={() => skip()} onClick={(e) => e.target === box.current && skip()}>
       {open && (
         <div>
-          <h2 id="who">Who's this?</h2>
+          <h2 id="who">{open.title}</h2>
           <div class="faces">
             {people.map((p) => (
-              <button key={p.id} onClick={() => { if (always) setAlwaysHere(p.id); saw(p.id, "tap"); }}>
+              <button key={p.id} onClick={() => { if (open.pick) return choose(p.id); if (always) setAlwaysHere(p.id); saw(p.id, "tap"); }}>
                 <span class="face" style={{ background: p.color }} aria-hidden="true">{[...p.name][0]}</span>
                 {p.name}
               </button>
             ))}
           </div>
           <div class="foot">
-            <label><input type="checkbox" checked={always} onChange={(e) => setAlways(e.currentTarget.checked)} /> Always the same person on this screen</label>
-            <button class="quiet" onClick={() => skip()}>Skip</button>
+            {open.pick ? <button class="quiet" onClick={() => choose(null)}>Nobody</button> : <label><input type="checkbox" checked={always} onChange={(e) => setAlways(e.currentTarget.checked)} /> Always the same person on this screen</label>}
+            <button class="quiet" onClick={() => skip()}>{open.pick ? "Cancel" : "Skip"}</button>
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { KEEP, onAsk, remembered, saw, setFamily, skip, touched, who as ask } from "../src/web/who.ts";
+import { KEEP, choose, onAsk, pick, remembered, saw, setFamily, skip, touched, who as ask } from "../src/web/who.ts";
 
 const [pat, sam] = ["pat", "sam"].map((id) => ({ id, name: id, color: "#2f7d6b" }));
 const who = async (again?: boolean) => (await ask(again))?.id ?? null;
@@ -42,6 +42,23 @@ test("a shared screen asks once, for every module, until it's left alone", async
   const gone = who();
   answer("kit");
   assert.deepEqual([await gone, asked], ["kit", 4]);
+
+  // Closing a second question changes nothing, and asking about an old thing doesn't either.
+  setFamily([pat, sam]);
+  saw("sam", "tap");
+  const second = who(true);
+  answer(null);
+  assert.deepEqual([await second, await who(), asked], [null, "sam", 5]);
+  for (const [say, got] of [["pat", "pat"], [null, null], [undefined, undefined]] as const) {
+    const old = pick("Who wrote this?");
+    choose(say);
+    assert.equal(await old, got);
+  }
+  const old = pick();
+  saw("sam", "phone"); // someone walking by doesn't answer it
+  skip();
+  assert.deepEqual([await old, await who()], [undefined, "sam"]);
+  asked = 4;
 
   // Something else can tell too, before anyone is asked or while they are.
   setFamily([pat, sam]);

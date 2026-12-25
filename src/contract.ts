@@ -176,6 +176,13 @@ export interface ViewFrame {
    * remembers the answer for every module until the screen is left alone. Null when they skip it. `true` asks again.
    */
   who(again?: boolean): Promise<Who | null>;
+  /**
+   * Asks about something that's already there, like "Who wrote this?". A person's id, null for nobody, or undefined when
+   * they close it. It doesn't change who the frame thinks is here.
+   */
+  pick(question?: string): Promise<string | null | undefined>;
+  /** The family. `onRefresh` runs when it changes. */
+  people(): Person[];
   /** Someone's initial on their colour, 1.5em wide. Null for an id that isn't in the family any more. */
   face(person: string | { name: string; color: string }): HTMLElement | null;
   /**

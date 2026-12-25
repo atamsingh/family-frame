@@ -329,7 +329,8 @@ Neither module knows the other exists. If the calendar is installed a month late
 | `openFull`, `opened`, `close` | Open its full page with something to start from, or leave it |
 | `stayOpen` | Keep its full page open while nobody touches it |
 | `onRefresh` | Redraw when its server says so |
-| `who`, `face` | Who is using this screen, and how they look |
+| `who`, `pick` | Who is using this screen, or who something older belongs to |
+| `people`, `face` | The family, and how someone looks |
 | `isDark`, `onTheme` | Follow the theme without CSS |
 
 The rails promise:

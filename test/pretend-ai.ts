@@ -5,9 +5,33 @@
 export const GOOD_KEY = "test-key-that-works-1234";
 export interface Asked { service: string; model: string; url: string; key: string; workspace: string | null; body: any }
 export const asked: Asked[] = [];
+/** The JSON Schema in a request, wherever each service has it. */
+const shapeIn = (at: any): any => {
+  if (!at || typeof at !== "object") return undefined;
+  for (const [key, value] of Object.entries<any>(at)) {
+    if (/^(schema|parameters|input_schema|response(Json)?Schema)$/i.test(key) && value?.properties) return value;
+    const found = shapeIn(value);
+    if (found) return found;
+  }
+};
+const fill = (s: any): unknown => {
+  if (s.enum) return s.enum[0];
+  if (s.anyOf) return fill(s.anyOf[0]);
+  switch (String(Array.isArray(s.type) ? s.type[0] : s.type).toLowerCase()) {
+    case "object": return Object.fromEntries(Object.entries(s.properties ?? {}).map(([k, v]) => [k, fill(v)]));
+    case "array": return [fill(s.items ?? { type: "string" })];
+    case "integer": case "number": return 1;
+    case "boolean": return true;
+    case "null": return null;
+    default: return "Example";
+  }
+};
 export const pretend = {
-  /** What the AI says: text, or an object where a shape was asked for. */
-  answer: (_: Asked): unknown => "Hello",
+  /** What the AI says: text, or an object where a shape was asked for. Without a change, "Hello" or a made-up answer in that shape. */
+  answer: ({ body }: Asked): unknown => {
+    const shape = shapeIn(body);
+    return shape ? fill(shape) : "Hello";
+  },
   /** Set to make them fail. */
   status: 200,
 };

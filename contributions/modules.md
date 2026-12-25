@@ -41,8 +41,8 @@ npm run examples -- ../my-module
 
 It's now at `http://localhost:4801/<your id>`.
 
-If a port is taken, put `PORT=4900` in front. With a second frame on one computer, also give it its own `DATA_DIR=.data/two`,
-and open it as `http://127.0.0.1:4900`: a browser shares sign-ins between ports on `localhost`.
+If a port is taken, put `PORT=4900` in front of either. A second frame on one computer also needs its own
+`DATA_DIR=.data/two`.
 
 **To see a change, open the module in Settings and press Update.** A frame always runs the copy it installed, so editing
 the file isn't enough. The button is there whenever your files are different, and what the module saved stays.
@@ -154,7 +154,9 @@ const { emoji } = await ai.json(`Pick an emoji for: ${item}`, shape);
 Each answer costs people a little, so save it. Before anyone has chosen a key, `ai.ready` is `false`: say so in your
 view, and carry on without it if you can. For services that aren't AI, see [other keys](reference.md#other-keys).
 
-To try it without spending anything, start the frame with stand-ins for the AI services. The key is in the file:
+To try it without spending anything, start the frame with stand-ins for the AI services. The key is in the file. They answer
+"Hello", or something made up in the shape you asked for. For better answers, import a file of your own that sets
+`pretend.answer`:
 
 ```bash
 npm run build && npx tsx --import ./test/pretend-ai.ts src/server/main.ts

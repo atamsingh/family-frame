@@ -89,3 +89,10 @@ test("white text is easy to read on every person's colour", () => {
     assert.ok(contrast >= 4.5, `${name} is ${contrast.toFixed(2)}`);
   }
 });
+
+test("two frames on one computer don't sign each other out", async () => {
+  const f = await open(await testDb());
+  const name = async (host: string) => (await f.app.request("/api/sign-in", { method: "POST", headers: { host, "content-type": "application/json" }, body: JSON.stringify({ email: "pat@example.com", password: "x" }) })).headers.get("set-cookie")!.split("=")[0];
+  await f.enter();
+  assert.deepEqual([await name("localhost:4800"), await name("frame.example.com"), await name("127.0.0.1:4900")], ["family_frame", "family_frame", "family_frame_4900"]);
+});

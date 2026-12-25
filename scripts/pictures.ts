@@ -47,8 +47,9 @@ interface Shot { module: string; view: string; size: string; w: number; h: numbe
 
 const attr = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 const wear = (look: Look, cell: number) => attr(Object.entries({ ...look.vars, "--cell": `${cell}px`, "color-scheme": look.dark ? "dark" : "light" }).map(([k, v]) => `${k}:${v}`).join(";"));
+/** As big as on a wall, where a tile leaves a little room around it. */
 const tile = (s: Shot, cell: number, look: Look, i: number, caption = "") => `<figure><div class="tile" data-shot="${attr(JSON.stringify({ ...s, cell, dark: look.dark, settings: fillSettings(settingsOf(modules.get(s.module)!.manifest, s.view), {}) }))}"
-  style="width:${s.w * cell}px;height:${s.h * cell}px;${look.cards ? `--card:${look.cards[i % look.cards.length]}` : ""}"></div>${caption && `<figcaption>${caption}</figcaption>`}</figure>`;
+  style="width:${(s.w - 0.14) * cell}px;height:${(s.h - 0.14) * cell}px;${look.cards ? `--card:${look.cards[i % look.cards.length]}` : ""}"></div>${caption && `<figcaption>${caption}</figcaption>`}</figure>`;
 
 const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><style>${fonts}
   ${css}
@@ -56,10 +57,10 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
   .band { padding: 28px; background: var(--backdrop); color: var(--ink); font-family: var(--font); }
   .band h2 { display: inline-block; margin: 0 0 16px; padding: 4px 14px; border-radius: 8px; background: var(--card); font: 700 24px/1.3 var(--font-display); }
   .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; } .row + .row { margin-top: 28px; }
-  .tile { background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); overflow: hidden; font-size: calc(var(--cell) * .3); }
+  .tile { background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); overflow: hidden; font-size: calc(var(--cell) * .3); margin: calc(var(--cell) * .07); }
   .two { display: grid; grid-template-columns: 1fr 1fr; } .looks { display: flex; justify-content: space-between; margin-bottom: 20px; } .looks > div:last-child { width: 640px; display: grid; gap: 20px; align-content: start; }
   .screen { background: var(--backdrop); color: var(--ink); font-family: var(--font); display: grid; place-content: center; overflow: hidden; } .wall { position: relative; } .wall > div { position: absolute; }
-  .wall figure, .wall .tile { width: 100% !important; height: 100% !important; } .bar { height: 100%; background: var(--card); border: var(--card-border); border-radius: var(--radius); }
+  .wall figure, .wall .tile { width: 100% !important; height: 100% !important; margin: 0; } .bar { height: 100%; background: var(--card); border: var(--card-border); border-radius: var(--radius); }
   .colours { margin-top: 20px; padding: 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--card); border-radius: 12px; font-size: 20px; }
   .colours span { padding: 6px 14px; border-radius: 8px; } .colours i { border-top: 3px solid var(--line); flex-basis: 100%; font-style: normal; }
   figcaption { display: inline-block; margin-top: 6px; padding: 1px 9px; border-radius: 6px; background: var(--card); font-size: 16px; }
@@ -77,7 +78,7 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
     const nothing = () => {};
     const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.style.cssText = "flex:none;display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;color:#fff;vertical-align:middle;background:" + p.color; e.innerHTML = "<span style='font:700 .85em/1 var(--font);text-transform:uppercase'></span>"; e.firstChild.textContent = p.name[0]; return e; };
     try {
-      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, face, isDark: () => dark, onTheme: nothing });
+      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => [], face, isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
   document.title = String(Math.ceil(document.body.getBoundingClientRect().height));
