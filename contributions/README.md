@@ -15,6 +15,7 @@ Making a module? [reference.md](reference.md) lists everything it can use, and [
 | Theme | |
 |---|---|
 | [Sky](../themes/sky/), [Blocks](../themes/blocks/), [Chalkboard](../themes/chalkboard/), [Notebook](../themes/notebook/), [Midnight](../themes/midnight/) | Come with every frame |
+| [Christmas](https://github.com/atamsingh/family-frame-christmas) | Drawn pictures, and a look for day and evening |
 
 | Module | Shows how to |
 |---|---|
