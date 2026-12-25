@@ -163,8 +163,14 @@ await saved?.add(url); // the other site has to allow it, with access-control-al
 ```
 
 - **Start the name with `module:`, your id and a colon.** The frame throws it away when your module is removed.
-- **There's no `caches` on a plain `http` address**, like `http://192.168.1.20:4800`. Only `https` and `localhost` have it, so
-  keep working without it.
+- **There's no `caches` on a plain `http` address**, like `http://192.168.1.20:4800`. Only `https` and `localhost` have it.
+  IndexedDB works on both. Name the database the same way, `module:learn:cards`, and the frame throws that away too.
+- **Only a `put` that fails proves the disk is full.** `navigator.storage.estimate()` can say there's plenty when there isn't. Then carry
+  on without saving, and leave it for a day.
+- **Two windows can show the same wall.** Wait your turn with `navigator.locks` (not on plain `http`), so a file is downloaded once.
+- **Give a file that changes a new address**, like `cow.mp4?rev=2`, or the old copy stays forever.
+- **Arranging the wall on a laptop draws the real tiles**, not examples. Wait a minute before you download a lot, so a quick look
+  doesn't fetch everything. [Learn](https://github.com/atamsingh/family-frame-module-learn) does all of this.
 - The browser can throw it all away when it needs room. Remember what you kept in the cache itself, not in `store`.
 - **Tidy up yourself**, like after a week without anyone opening it.
 - A browser may refuse sound until someone has touched the page. Start it from a tap, and carry on without sound if

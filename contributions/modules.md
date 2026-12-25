@@ -68,6 +68,8 @@ export function mount(el, frame) {
 - **Keep text readable on a phone**, where `1em` in a tile is about 9px: `font-size: max(1em, 13px)` under
   `@media (pointer: coarse)`.
 - **Measure again when fonts arrive**, if you fit text by measuring it: `document.fonts` tells you with `loadingdone`.
+- **A tile stays there, hidden, while a full page is open.** Pause what nobody sees: `el.checkVisibility({ visibilityProperty: true })`
+  tells you.
 
 ### A full page
 
@@ -201,6 +203,8 @@ const send = (method, path, body) => fetch(`/api/${path}`, { method, headers: { 
 await send("POST", "people", { name: "Sam", color: "#b4552d" }); // one of the colours in src/people.ts
 await send("PUT", "timezone", { timezone: "Asia/Kolkata" });
 await send("POST", "modules", { link: "http://localhost:4801/my-module" }); // also puts its first view on the wall
+const { grid, screen, bar } = await fetch("/api/frame").then((r) => r.json());
+await send("PUT", "layout", { grid, screen, bar, tiles: [{ id: "one", module: "my-module", view: "tile", size: "6x4", x: 0, y: 0, settings: {} }] }); // the whole wall
 await send("PUT", "theme", { theme: "blocks" });
 await send("PUT", "style", { clear: 50, backdrop: null, mode: "dark" }); // see-through, 0 to 90; mode: auto, light or dark
 ```
