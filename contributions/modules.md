@@ -123,7 +123,13 @@ npm run pictures -- ../my-module
 3. People install it by pasting `you/your-repo`. They get the newest version tag, pinned to that exact commit.
 
 For a new version, change `version`, commit, and add a new tag. People see that there's an update when they open Modules,
-and nothing changes until they press Update. They can go back to the version before. So:
+and nothing changes until they press Update. Someone who added an exact version, like `@v1.0.0`, isn't offered new ones
+until they press Switch to the newest.
+
+If your module moves, such as from `localhost` to GitHub, people can press Change next to From on its page and paste the
+new link. It has to have the same `id`.
+
+Either way, their tiles and saved data stay, and they can go back to the version before. So:
 
 - Keep view and setting ids the same between versions, because saved walls point at them.
 - Your new code finds what the old one kept in `store`. If someone goes back, the old code finds what the new one kept.
