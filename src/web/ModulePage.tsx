@@ -3,6 +3,7 @@ import type { FrameState, InstalledModule, Newer } from "../contract.ts";
 import { parseSize, tileSizes } from "../layout.ts";
 import { dress } from "../themes.ts";
 import { api } from "./api.ts";
+import { HelperList } from "./HelperList.tsx";
 import type { KeyList } from "./KeysPage.tsx";
 import { Needs } from "./Needs.tsx";
 import { LinkForm, ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
@@ -61,6 +62,7 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onBack }: 
       )}
       {error && <p class="error" role="alert">{error}</p>}
       <Needs module={m} keys={keys} onAddKey={onAddKey} />
+      <HelperList module={m} />
 
       <div class="about">
         {view && (

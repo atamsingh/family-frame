@@ -200,6 +200,8 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .needs > li + li { border-top: 1px solid var(--line); }
 .needs > li > div:first-child { display: grid; gap: 0.2em; }
 .needs small { color: var(--dim); font-size: 0.9em; }
+.needs .state.connected { color: var(--accent); font-weight: 600; }
+.needs .state.away { color: var(--danger); }
 .needs .fields { gap: 0.6em; }
 .needs .fields > .chosen { display: flex; }
 @media (max-width: 860px) { .needs > li { grid-template-columns: minmax(0, 1fr); } }

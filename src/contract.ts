@@ -62,6 +62,15 @@ export interface KeyDef {
   optional: boolean;
 }
 
+/** A program people run somewhere else, like at home, that talks to this module's server half. */
+export interface HelperDef {
+  id: string;
+  /** Shown to people: what it's for, and where to run it. */
+  for: string;
+  /** Whether the module is useful without it. */
+  optional: boolean;
+}
+
 export interface Manifest {
   id: string;
   name: string;
@@ -75,6 +84,7 @@ export interface Manifest {
   setup: boolean;
   models: ModelDef[];
   keys: KeyDef[];
+  helpers: HelperDef[];
   /** Shared state types. */
   reads: string[];
   writes: string[];
@@ -109,6 +119,15 @@ export interface Model {
   json(prompt: string, schema: object, options?: { system?: string }): Promise<any>;
 }
 
+/** One of a module's helpers. Views get onRefresh when it connects or goes away. */
+export interface Helper {
+  readonly connected: boolean;
+  /** Asks it something, any JSON, and gives you its answer. Fails when it isn't there, doesn't answer, or says it can't. */
+  ask(body: unknown, options?: { seconds?: number }): Promise<any>;
+  /** Hears what it says by itself. What you return is its answer. */
+  on(handler: (body: any) => unknown): void;
+}
+
 export interface ServerRails {
   store: {
     get(key: string): Promise<unknown>;
@@ -133,6 +152,8 @@ export interface ServerRails {
   model(id: string): Model;
   /** The key chosen for one of "keys", or null. */
   key(id: string): Promise<string | null>;
+  /** One of "helpers": a program outside the frame that belongs to this module. */
+  helper(id: string): Helper;
   /** Tells this module's open views to redraw. */
   refresh(): void;
 }
@@ -291,6 +312,9 @@ export type ModuleNeed = { id: string; for: string; optional: boolean; key: stri
   | { kind: "model"; size: "small" | "large"; json: boolean; suggest: Partial<Record<Service, string>>; model: string | null; using: string | null }
 );
 
+/** "new": it has no connection code yet. "away": it has one, but it isn't connected now. */
+export type ModuleHelper = HelperDef & { state: "new" | "away" | "connected" };
+
 export interface InstalledModule {
   id: string;
   name: string;
@@ -311,6 +335,7 @@ export interface InstalledModule {
   /** The version an update replaced, which people can go back to. */
   previous: string | null;
   needs: ModuleNeed[];
+  helpers: ModuleHelper[];
   /** How much AI it has used this month: questions, and tokens in and out. */
   usage: { asked: number; in: number; out: number } | null;
   /** Why its server half isn't running, if it isn't. */

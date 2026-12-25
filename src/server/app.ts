@@ -7,6 +7,7 @@ import type { FrameState } from "../contract.ts";
 import { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
+import { Helpers } from "./helpers.ts";
 import { Keys } from "./keys.ts";
 import { Modules } from "./modules.ts";
 import { Stream } from "./stream.ts";
@@ -25,13 +26,15 @@ const YEAR = 365 * 24 * 3600;
 /** What open screens are told: load the frame again, or redraw one module's views. */
 type Notice = { what: "frame" } | { what: "refresh"; module: string };
 
-export async function createApp(db: Db, { off, build = "dev", secret }: { off?: (module: string) => boolean; build?: string; secret?: string } = {}) {
+export async function createApp(db: Db, { off, build = "dev", secret, times }: { off?: (module: string) => boolean; build?: string; secret?: string; times?: { wait: number; away: number } } = {}) {
   const screens = new EventEmitter().setMaxListeners(0);
   const tell = (n: Notice) => screens.emit("notice", n);
   const accounts = await Accounts.open(db);
   const stream = await Stream.open(db, (module, message) => console.error(`module ${module}:`, message));
   const keys = await Keys.open(db, new Vault(secret));
-  const modules = await Modules.open(db, stream, accounts, keys, {
+  // It shows on the module's page too, so screens load the frame again as well.
+  const helpers = await Helpers.open(db, (module) => (tell({ what: "frame" }), tell({ what: "refresh", module })), times);
+  const modules = await Modules.open(db, stream, accounts, keys, helpers, {
     changed: () => tell({ what: "frame" }),
     refresh: (module) => tell({ what: "refresh", module }),
   }, off);
@@ -75,6 +78,13 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     return letIn(c, token);
   });
   app.post("/api/sign-in", async (c) => letIn(c, await accounts.signIn(await body(c))));
+
+  // Helpers aren't people: each has a secret that opens only its own line.
+  app.get("/helpers/:module/:helper", async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await helpers.next(c.req.param("module"), c.req.param("helper"), c.req.header("authorization"), c.req.raw.signal));
+  });
+  app.post("/helpers/:module/:helper", async (c) => c.json(await helpers.say(c.req.param("module"), c.req.param("helper"), c.req.header("authorization"), () => c.req.text())));
 
   // Everything else needs a signed-in person.
   const signedIn = async (c: Context, next: () => Promise<void>) => {
@@ -183,6 +193,18 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     return c.json({ ok: true });
   });
 
+  /** All a helper needs, in one thing to paste: where to call, and its secret. What's after the # never leaves the helper. */
+  app.post("/api/modules/:id/helpers/:helper", async (c) => {
+    const { id, helper } = c.req.param();
+    const secret = await modules.invite(id, helper);
+    c.header("Cache-Control", "no-store");
+    return c.json({ code: `${secure(c) ? "https" : "http"}://${c.req.header("host") ?? new URL(c.req.url).host}/helpers/${id}/${helper}#${secret}` });
+  });
+  app.delete("/api/modules/:id/helpers/:helper", async (c) => {
+    await modules.dismiss(c.req.param("id"), c.req.param("helper"));
+    return c.json({ ok: true });
+  });
+
   app.get("/api/live", (c) =>
     streamSSE(c, async (s) => {
       const send = (n: Notice) => void s.writeSSE({ data: JSON.stringify(n) });
@@ -235,5 +257,5 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     return out;
   });
 
-  return { app, stream, modules, accounts };
+  return { app, stream, modules, accounts, helpers };
 }

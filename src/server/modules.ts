@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { SERVICES } from "../ai.ts";
-import type { InstalledModule, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
+import type { HelperDef, InstalledModule, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
 import { parseSize } from "../layout.ts";
 import { fits } from "../settings.ts";
 import type { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
 import { parseGitHub } from "./github.ts";
+import type { Helpers } from "./helpers.ts";
 import type { Keys } from "./keys.ts";
 import { type Source, download, findSource, inLine } from "./source.ts";
 import { type Stream, checkShape, mayName, plain } from "./stream.ts";
@@ -77,9 +78,9 @@ export function parseManifest(text: string): Manifest {
   const emits = strings("emits");
   for (const type of [...writes, ...emits])
     if (!mayName(m.id, type)) throw bad(`"${type}" isn't a shared type, so it must start with "${m.id}."`);
-  const { models, keys } = parseNeeds(m, bad);
+  const { models, keys, helpers } = parseNeeds(m, bad);
   return {
-    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, setup: m.setup === true, models, keys,
+    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, setup: m.setup === true, models, keys, helpers,
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
     settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
@@ -88,15 +89,15 @@ export function parseManifest(text: string): Manifest {
 
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && v.length <= max;
 
-/** The AI jobs and other keys a module asks for. */
-function parseNeeds(m: any, bad: (what: string) => Problem): { models: ModelDef[]; keys: KeyDef[] } {
+/** The AI jobs, other keys and helpers a module asks for. */
+function parseNeeds(m: any, bad: (what: string) => Problem): { models: ModelDef[]; keys: KeyDef[]; helpers: HelperDef[] } {
   const seen = new Set<string>();
-  const list = (key: "models" | "keys") => {
+  const list = (key: "models" | "keys" | "helpers") => {
     const v = m[key] ?? [];
     if (!Array.isArray(v) || v.length > 10) throw bad(`"${key}" must be a list of at most 10`);
     return v.map((x: any) => {
       if (typeof x?.id !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(x.id)) throw bad(`everything in "${key}" needs an id of lowercase letters, numbers and dashes`);
-      if (seen.has(x.id)) throw bad(`"${x.id}" is in "models" or "keys" twice`);
+      if (seen.has(x.id)) throw bad(`"${x.id}" is in "models", "keys" or "helpers" twice`);
       seen.add(x.id);
       if (!isText(x.for, 200)) throw bad(`"${x.id}" needs "for": what it's used for, in at most 200 characters`);
       return x;
@@ -110,7 +111,8 @@ function parseNeeds(m: any, bad: (what: string) => Problem): { models: ModelDef[
       throw bad(`"${x.id}" suggests a model for a service that isn't ${Object.keys(SERVICES).join(", ")}`);
     return { id: x.id, for: x.for.trim(), optional: x.optional === true, needs: [...needs], size, suggest: { ...suggest } };
   });
-  return { models, keys: list("keys").map((x): KeyDef => ({ id: x.id, for: x.for.trim(), optional: x.optional === true })) };
+  const plainly = (x: any) => ({ id: x.id as string, for: x.for.trim() as string, optional: x.optional === true });
+  return { models, keys: list("keys").map(plainly), helpers: list("helpers").map(plainly) };
 }
 
 function parseSettings(list: unknown, views: Set<string>, bad: (what: string) => Problem): SettingDef[] {
@@ -214,15 +216,16 @@ export class Modules {
     private stream: Stream,
     private accounts: Accounts,
     private keys: Keys,
+    private helpers: Helpers,
     private tell: { changed(): void; refresh(module: string): void },
     private off: (id: string) => boolean,
   ) {}
 
   static async open(
-    db: Db, stream: Stream, accounts: Accounts, keys: Keys,
+    db: Db, stream: Stream, accounts: Accounts, keys: Keys, helpers: Helpers,
     tell: { changed(): void; refresh(module: string): void }, off: (id: string) => boolean = () => false,
   ) {
-    const all = new Modules(db, stream, accounts, keys, tell, off);
+    const all = new Modules(db, stream, accounts, keys, helpers, tell, off);
     all.shipped = await listShipped();
     const [mods, files, store] = await Promise.all([
       db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest; previous: Copy | null }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest, previous FROM modules ORDER BY installed_at"),
@@ -241,7 +244,7 @@ export class Modules {
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
       views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null,
-      needs: this.keys.needs(id, m.manifest), usage: this.keys.usage(id), error: m.error,
+      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), usage: this.keys.usage(id), error: m.error,
     }));
   }
 
@@ -340,6 +343,19 @@ export class Modules {
     });
   }
 
+  /** Makes a secret for a helper. It's the only time anyone sees it. */
+  invite(id: string, helper: string): Promise<string> {
+    return this.inTurn(async () => (this.helps(id, helper), this.helpers.make(id, helper)));
+  }
+
+  dismiss(id: string, helper: string): Promise<void> {
+    return this.inTurn(async () => (this.helps(id, helper), this.helpers.remove(id, helper)));
+  }
+
+  private helps(id: string, helper: string) {
+    if (!(this.get(id).manifest.helpers ?? []).some((h) => h.id === helper)) throw new Problem(`${id} has no helper "${helper}". It belongs in "helpers" in module.json.`, 404);
+  }
+
   /** Starts modules again whose keys changed. */
   restart(ids: string[]): Promise<void> {
     return this.inTurn(async () => {
@@ -399,6 +415,7 @@ export class Modules {
       await this.db.query("DELETE FROM modules WHERE id = $1", [id]);
       this.modules.delete(id);
       this.keys.forget(id);
+      this.helpers.forget(id);
       this.tell.changed();
     });
   }
@@ -458,6 +475,7 @@ export class Modules {
   private async stop(id: string) {
     const m = this.modules.get(id)!;
     this.stream.unlisten(id);
+    this.helpers.silence(id);
     try {
       await within(START_MS, Promise.resolve(m.server?.stop?.()), "it took more than 10 seconds to stop");
     } catch (e) {
@@ -525,6 +543,11 @@ export class Modules {
         alive();
         if (!(m.manifest.keys ?? []).some((x) => x.id === need)) throw new Error(`add "${need}" to "keys" in module.json first`);
         return this.keys.key(id, need);
+      },
+      helper: (need) => {
+        alive();
+        this.helps(id, need);
+        return this.helpers.helper(id, need, m.manifest.name, alive);
       },
       refresh: () => {
         if (!life.over) this.tell.refresh(id);

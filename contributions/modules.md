@@ -169,6 +169,8 @@ To try it without spending anything, start the frame with stand-ins for the AI s
 npm run build && npx tsx --import ./test/pretend-ai.ts src/server/main.ts
 ```
 
+**Something at home**, like a camera? Your module can have a [helper](reference.md#helpers): a small program people run themselves.
+
 ## 7. Share with other modules
 
 Modules never call each other. They share through the frame, by naming what they share: one module writes a

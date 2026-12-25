@@ -33,7 +33,7 @@ test("the reference names everything a module can use", () => {
   assert.ok(settings.includes("lookup"));
   const services = Object.keys(SERVICES);
   const missing = [
-    ...members("Model").map((m) => `\`ai.${m}`), ...members("ModelDef").map((m) => `\`${m}\``), ...services.map((m) => `\`${m}\``),
+    ...members("Model").map((m) => `\`ai.${m}`), ...members("ModelDef").map((m) => `\`${m}\``), ...members("Helper").map((m) => `\`home.${m}`), ...services.map((m) => `\`${m}\``),
     ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").map((m) => `\`${m}(`),
     ...[...members("Manifest"), ...settings, ...Object.keys(SHARED_TYPES), ...COLORS, ...Object.keys(STYLES)].map((m) => `\`${m}\``),
   ].filter((name) => !reference.includes(name));

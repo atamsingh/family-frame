@@ -26,6 +26,7 @@ These are planned, so don't rely on them:
 | `reads`, `writes` | The shared types it uses. Optional |
 | `emits`, `listens` | The events it uses. Optional |
 | `models`, `keys` | The [AI and keys](#ai-and-keys) it asks for. Optional, at most 10 of each |
+| `helpers` | Programs of yours that people run somewhere else, like at home. [More below](#helpers) |
 | `setup` | Not built yet |
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
@@ -123,8 +124,8 @@ shape and takes its colour from the theme.
 | `fetch(request)` | Answers requests to `/modules/<your id>/…`. The path arrives without that part. Return a standard `Response` |
 | `stop()` | Runs when the module is updated or removed, or the app shuts down. Stop your timers |
 
-To report a problem, answer with a status like 400 and `{ "error": "What to do about it" }`. Only signed-in screens can
-reach a module, so other services can't send it anything yet.
+To report a problem, answer with a status like 400 and `{ "error": "What to do about it" }`. Only signed-in screens
+can reach a module, and its own [helpers](#helpers).
 
 | | |
 |---|---|
@@ -134,6 +135,7 @@ reach a module, so other services can't send it anything yet.
 | `rails.people()` | The family, each with an `id`, `name` and `color`. [More below](#people-and-days) |
 | `rails.timezone()` | The family's time zone, like `Asia/Kolkata` |
 | `rails.model(id)`, `rails.key(id)` | AI and keys, below |
+| `rails.helper(id)` | A program of yours that runs somewhere else. [More below](#helpers) |
 | `rails.shared`, `rails.emit`, `rails.on` | Sharing, below |
 
 There's no scheduler: use `setInterval`, and catch up after a sleep. Keep nothing on disk, because cloud hosts wipe it.
@@ -268,6 +270,64 @@ For anything that isn't AI, like a weather service or a private calendar link, l
 server half: never send it to a view, log it or put it in shared state.
 
 Your server half is started again when someone changes any of these choices.
+
+
+## Helpers
+
+A frame is usually in the cloud, so it can't reach anything at home: a camera, a printer, a folder. A helper is a small program
+that people run at home and that talks to your module. Use one only when there's no other way, because it's one more thing
+to install. List it in `module.json`:
+
+```json
+"helpers": [{ "id": "home", "for": "Reaches your cameras. Runs on a computer at home that's always on" }]
+```
+
+On your module's page, people press Make a connection code and paste it in your helper's settings. The code is one line, an
+address and a secret:
+
+```
+https://their-frame.example/helpers/cameras/home#kT3…
+```
+
+The helper always calls the frame, so nothing at home has to be opened. It asks for messages, and the frame answers when there
+is one, or with none after 50 seconds:
+
+```js
+const [address, secret] = code.split("#");
+const headers = { authorization: `Bearer ${secret}`, "content-type": "application/json" };
+const say = (body) => fetch(address, { method: "POST", redirect: "error", headers, body: JSON.stringify(body) }).then((r) => r.json());
+
+while (true) {
+  const r = await fetch(address, { headers, redirect: "error" });
+  if (!r.ok) { await wait(r.status === 401 || r.status === 409 ? 60_000 : 5_000); continue; }
+  for (const { id, body } of (await r.json()).messages) {
+    answer(body).then((body) => say({ answer: id, body }), (e) => say({ answer: id, error: e.message })); // don't wait for it
+  }
+}
+```
+
+`say({ body })` without `answer` tells your module something by itself, and gives you what your module returns as `body`.
+`401` means the code was replaced, and `409` that another helper is using it. Wait a minute after those two.
+
+In the server half, with `const home = rails.helper("home")`:
+
+| | |
+|---|---|
+| `home.connected` | Whether it's there now. Your views' `onRefresh` runs when that changes |
+| `home.ask(body, { seconds })` | Asks it something and gives you its answer. Fails when it isn't there, says it can't, or takes more than 15 seconds. The message is written for people |
+| `home.on(handler)` | Hears what it says by itself. What the handler returns goes back |
+
+- **Say hello again after a lost connection.** The frame may have started again and forgotten what you told it. Keep what the
+  views need in `store`, and only write it when it's different.
+- **Keep secrets at home.** Links to cameras and passwords belong in the helper's own settings. Send the frame only what a screen
+  has to show.
+- **Send little.** A message can be 256 kB, but everything counts towards the 5 GB a free host has each month. Never send
+  pictures or video this way. Let the screen and the helper connect to each other, like with WebRTC, and use messages only to
+  introduce them.
+- **Do only what you know.** Answer a short list of questions, and never run or open something just because a message says so.
+- A helper that's always on also keeps a free host awake.
+- Say in your README how to install it, in as few steps as you can. A folder with a `compose.yml` works on most computers.
+- `409`, the frame being away for a minute, a code that was replaced: try each, and say in the helper's log what to do.
 
 ## Sharing
 

@@ -113,6 +113,13 @@ const MIGRATIONS = [
      tokens_out bigint NOT NULL,
      PRIMARY KEY (module_id, month)
    );`,
+  // Programs outside the frame that may talk to a module. Only a hash: the secret itself is shown once.
+  `CREATE TABLE module_helpers (
+     module_id text NOT NULL REFERENCES modules ON DELETE CASCADE,
+     helper text NOT NULL,
+     secret_hash text NOT NULL,
+     PRIMARY KEY (module_id, helper)
+   );`,
 ];
 
 /**

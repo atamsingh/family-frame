@@ -67,7 +67,7 @@ export function Settings({ frame, look, person, onArrange, onClose, onSignedOut 
                   <button onClick={() => setAbout(m.id)}>
                     <ModuleIcon module={m} />
                     <span class="what"><b>{m.name}</b><small>{m.description}</small></span>
-                    {m.error ? <span class="error">Not running</span> : isWaiting(m) ? <span class="error">Needs a key</span> : updates[m.id] && <span class="badge">Update</span>}
+                    {m.error ? <span class="error">Not running</span> : isWaiting(m) ? <span class="error">Needs a key</span> : m.helpers.some((h) => h.state === "new" && !h.optional) ? <span class="error">Needs its helper</span> : updates[m.id] && <span class="badge">Update</span>}
                     <Icon name="next" />
                   </button>
                 </li>
