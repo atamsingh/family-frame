@@ -19,7 +19,9 @@ function Door({ isNew, onIn }: { isNew: boolean; onIn(): void }) {
     setBusy(true);
     setError(null);
     try {
-      await api("POST", isNew ? "/api/sign-up" : "/api/sign-in", fields);
+      // The wall starts out in the shape of the screen it's set up on.
+      const { clientWidth: w, clientHeight: h } = document.documentElement;
+      await api("POST", isNew ? "/api/sign-up" : "/api/sign-in", { ...fields, screen: { w, h } });
       onIn();
     } catch (err) {
       setError((err as Error).message);

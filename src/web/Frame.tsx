@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
-import { autoPlace, gridFor } from "../layout.ts";
+import { boxOf, gridFor, isPlaced } from "../layout.ts";
 import { ApiError, api, goLive } from "./api.ts";
+import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
 import { useTheme } from "./theme.ts";
@@ -26,7 +27,7 @@ const full = (views: { id: string; sizes: string[] }[]) => views.find((v) => v.s
 export function Frame({ person, onSignedOut }: { person: { name: string }; onSignedOut(): void }) {
   const [frame, setFrame] = useState<FrameState | null>(null);
   const [online, setOnline] = useState(true);
-  /** "settings", or the id of the module whose full page is open. */
+  /** "settings", "builder", or the id of the module whose full page is open. */
   const [open, setOpen] = useState<string | null>(null);
   const screen = useScreen();
   const look = useTheme(frame?.theme);
@@ -45,41 +46,53 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
     return goLive(load, setOnline);
   }, [load]);
 
-  const grid = useMemo(() => gridFor(screen.w, screen.h, frame?.grid ?? 12), [screen, frame?.grid]);
+  // The wall has the shape of its own screen. Any other screen shows that same wall, as big as fits.
+  const grid = useMemo(() => {
+    const g = gridFor(frame?.screen.w ?? screen.w, frame?.screen.h ?? screen.h, frame?.grid ?? 12);
+    return { ...g, cell: Math.max(1, Math.floor(Math.min(screen.w / g.cols, screen.h / g.rows))) };
+  }, [screen, frame?.screen.w, frame?.screen.h, frame?.grid]);
   const wallRows = grid.rows - grid.barRows;
-  const { tiles, tray } = useMemo(() => autoPlace(frame?.modules ?? [], grid.cols, wallRows), [frame, grid, wallRows]);
   // On the root as well, where the theme's own values that depend on the cell are worked out.
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
-  if (!frame) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
+  if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
+  if (open === "builder") return <Builder frame={frame} look={look} onDone={() => setOpen(null)} />;
 
   const { cell } = grid;
   const byId = new Map(frame.modules.map((m) => [m.id, m]));
   const opened = open ? byId.get(open) : undefined;
   const openedView = opened && full(opened.views);
   const close = () => setOpen(null);
+  const tiles = frame.tiles.filter(isPlaced).filter((t) => byId.get(t.module)?.views.some((v) => v.id === t.view));
 
   return (
     <div class="frame" style={{ "--cell": `${cell}px`, "--cols": grid.cols, "--rows": wallRows, "--bar": grid.barRows }}>
       <main class="wall" data-grid={`${grid.cols}x${grid.rows}`}>
         {tiles.map((t, i) => {
           const m = byId.get(t.module)!;
+          const { x, y, w, h } = boxOf(t);
           return (
             <section
-              key={`${t.module}/${t.view}`} class="tile" aria-label={m.name} data-size={t.size}
-              style={{ gridArea: `${t.y + 1} / ${t.x + 1} / span ${t.h} / span ${t.w}`, ...(look?.cards && { "--card": look.cards[i % look.cards.length] }) }}
+              key={t.id} class="tile" aria-label={m.name} data-size={t.size}
+              style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...(look.cards && { "--card": look.cards[i % look.cards.length] }) }}
             >
               <ModuleView
-                module={m} view={t.view} size={t.size} cols={t.w} rows={t.h} cell={cell}
+                module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell}
                 openFull={() => full(m.views) && setOpen(m.id)} close={close}
               />
             </section>
           );
         })}
-        {frame.modules.length === 0 && (
+        {tiles.length === 0 && (
           <div class="empty">
             <h1>Your wall is empty</h1>
-            <p>Install a module to put something on it.</p>
-            <button class="primary" onClick={() => setOpen("settings")}>Open settings</button>
+            {frame.modules.length ? (
+              <button class="primary" onClick={() => setOpen("builder")}>Arrange the wall</button>
+            ) : (
+              <>
+                <p>Install a module to put something on it.</p>
+                <button class="primary" onClick={() => setOpen("settings")}>Open settings</button>
+              </>
+            )}
           </div>
         )}
       </main>
@@ -92,7 +105,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
           />
         </div>
       )}
-      {open === "settings" && <Settings frame={frame} person={person} tray={tray} onClose={close} onSignedOut={onSignedOut} />}
+      {open === "settings" && <Settings frame={frame} person={person} onArrange={() => setOpen("builder")} onClose={close} onSignedOut={onSignedOut} />}
 
       <nav class="bar" aria-label="Pages">
         <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>

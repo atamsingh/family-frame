@@ -92,9 +92,26 @@ export interface ViewFrame {
   onTheme(handler: () => void): void;
 }
 
-/** What a signed-in screen loads. */
-export interface FrameState {
+/** One view on the wall. Without a place it's in the tray: kept, but not shown. */
+export interface Tile {
+  id: string;
+  module: string;
+  view: string;
+  size: Size;
+  x: number | null;
+  y: number | null;
+}
+
+/** What the builder changes, saved together. */
+export interface Layout {
   grid: Density;
+  /** The wall's screen in pixels. Any other screen shows the same wall, scaled to fit. */
+  screen: { w: number; h: number };
+  tiles: Tile[];
+}
+
+/** What a signed-in screen loads. */
+export interface FrameState extends Layout {
   theme: string;
   modules: InstalledModule[];
   /** Default modules that aren't installed. */

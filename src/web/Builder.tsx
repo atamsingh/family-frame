@@ -1,0 +1,313 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { DENSITIES, type FrameState, type InstalledModule, type Layout, type Size, type Tile, type ViewDef } from "../contract.ts";
+import { addView, arrange, boxOf, gridFor, isPlaced, parseSize, type Placed, settle, tileSizes } from "../layout.ts";
+import type { Look } from "../themes.ts";
+import { api } from "./api.ts";
+import { Preview } from "./Preview.tsx";
+
+const SHAPES = [{ name: "Portrait", w: 1080, h: 1920 }, { name: "Landscape", w: 1920, h: 1080 }];
+const GRID_NOTE = { 6: "Bigger tiles", 12: "Most screens", 24: "Smaller tiles" } as const;
+
+interface Drag {
+  id: string;
+  kind: "move" | "size";
+  /** How far the pointer has gone, in pixels. */
+  dx: number;
+  dy: number;
+  /** The wall if it were dropped here; null when it can't be. */
+  result: Tile[] | null;
+}
+
+function useSize() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const watch = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    watch.observe(ref.current!);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/** Every view of the given modules, as pictures to pick from. */
+function Library({ modules, look, shape, verb, onPick }: {
+  modules: InstalledModule[]; look: Look; shape: { cols: number; rows: number }; verb: string; onPick(module: InstalledModule, view: ViewDef): void;
+}) {
+  return (
+    <>
+      {modules.map((m) => {
+        const views = m.views.map((v) => ({ v, size: tileSizes(v).find((s) => parseSize(s)!.w <= shape.cols && parseSize(s)!.h <= shape.rows) })).filter((x) => x.size);
+        if (!views.length) return null;
+        return (
+          <div class="shelf" key={m.id}>
+            <h3>{m.name}</h3>
+            <div>
+              {views.map(({ v, size }, i) => {
+                const { w, h } = parseSize(size!)!;
+                return (
+                  <button key={v.id} aria-label={`${verb} ${m.name}, view ${i + 1} of ${views.length}`} onClick={() => onPick(m, v)}>
+                    <Preview module={m} view={v.id} size={size!} cell={Math.floor(Math.min(190 / w, 96 / h))} look={look} index={i} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look; onDone(): void }) {
+  const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
+  const [draft, setDraft] = useState<Layout>(() => ({ grid: frame.grid, screen: frame.screen, tiles: frame.tiles.filter(view) }));
+  const [past, setPast] = useState<Layout[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const start = useRef<{ x: number; y: number; tile: Placed } | null>(null);
+  const [room, roomSize] = useSize();
+
+  const shapeOf = (l: Pick<Layout, "grid" | "screen">) => {
+    const g = gridFor(l.screen.w, l.screen.h, l.grid);
+    return { cols: g.cols, rows: g.rows - g.barRows, barRows: g.barRows };
+  };
+  const shape = shapeOf(draft);
+  const cell = Math.max(4, Math.floor(Math.min(roomSize.w / shape.cols, roomSize.h / (shape.rows + shape.barRows))));
+
+  const change = (next: Partial<Layout>) => {
+    setPast([...past, draft]);
+    setDraft({ ...draft, ...next });
+    setMessage(null);
+    setLeaving(false);
+  };
+  const undo = () => {
+    setDraft(past.at(-1)!);
+    setPast(past.slice(0, -1));
+    setMessage(null);
+  };
+  const reshape = (next: Partial<Layout>) => {
+    const to = { ...draft, ...next };
+    change({ ...next, tiles: settle(draft.tiles, shapeOf(to)) });
+  };
+  /** Puts a tile somewhere, or says there's no room. */
+  const place = (want: Placed) => {
+    const tiles = arrange(draft.tiles, want, shape);
+    if (tiles) change({ tiles });
+    else setMessage("There isn't room for that. Remove something or make it smaller first.");
+    return !!tiles;
+  };
+  const add = (m: InstalledModule, v: ViewDef) => {
+    const id = crypto.randomUUID();
+    const tiles = addView(draft.tiles, m.id, v, id, shape);
+    if (!tiles) return setMessage("There isn't room for that. Remove something or make it smaller first.");
+    change({ tiles });
+    setPicked(id);
+  };
+  const remove = (id: string) => {
+    change({ tiles: draft.tiles.filter((t) => t.id !== id) });
+    setPicked(null);
+  };
+  /** Another view of the same module in the same place, at the nearest size it has. */
+  const swap = (t: Placed, v: ViewDef) => {
+    const now = boxOf(t);
+    const off = (s: Size) => Math.abs(parseSize(s)!.w - now.w) + Math.abs(parseSize(s)!.h - now.h);
+    const sizes = tileSizes(v).sort((a, b) => off(a) - off(b));
+    const size = sizes.find((s) => arrange(draft.tiles, { ...t, view: v.id, size: s }, shape));
+    if (size) place({ ...t, view: v.id, size });
+    else setMessage("None of that view's sizes fit there.");
+  };
+
+  const down = (e: PointerEvent, tile: Placed) => {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    start.current = { x: e.clientX, y: e.clientY, tile };
+    setPicked(tile.id);
+    setMessage(null);
+  };
+  const move = (e: PointerEvent, kind: Drag["kind"]) => {
+    if (!start.current) return;
+    const { tile } = start.current;
+    const [dx, dy] = [e.clientX - start.current.x, e.clientY - start.current.y];
+    if (!drag && Math.hypot(dx, dy) < 6) return;
+    let want: Placed;
+    if (kind === "move") want = { ...tile, x: Math.round(tile.x + dx / cell), y: Math.round(tile.y + dy / cell) };
+    else {
+      const box = boxOf(tile);
+      const off = (s: Size) => Math.abs(parseSize(s)!.w - box.w - dx / cell) + Math.abs(parseSize(s)!.h - box.h - dy / cell);
+      const fits = tileSizes(view(tile)!).filter((s) => parseSize(s)!.w <= shape.cols && parseSize(s)!.h <= shape.rows);
+      want = { ...tile, size: fits.reduce((a, b) => (off(b) < off(a) ? b : a), tile.size) };
+    }
+    setDrag({ id: tile.id, kind, dx, dy, result: arrange(draft.tiles, want, shape) });
+  };
+  const up = () => {
+    if (drag?.result && JSON.stringify(drag.result) !== JSON.stringify(draft.tiles)) change({ tiles: drag.result });
+    else if (drag && !drag.result) setMessage("There isn't room to drop it there.");
+    start.current = null;
+    setDrag(null);
+  };
+  const cancelDrag = () => {
+    start.current = null;
+    setDrag(null);
+  };
+  const key = (e: KeyboardEvent, t: Placed) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (step) place({ ...t, x: t.x + step[0], y: t.y + step[1] });
+    else if (e.key === "Delete" || e.key === "Backspace") remove(t.id);
+    else if (e.key === "Escape") setPicked(null);
+    else return;
+    e.preventDefault();
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api("PUT", "/api/layout", draft);
+      onDone();
+    } catch (e) {
+      setMessage((e as Error).message);
+      setSaving(false);
+    }
+  };
+
+  const shown = (drag?.result ?? draft.tiles).filter(view);
+  const tray = shown.filter((t) => !isPlaced(t));
+  const pickedTile = draft.tiles.find((t): t is Placed => t.id === picked && isPlaced(t));
+  const pickedModule = pickedTile && frame.modules.find((m) => m.id === pickedTile.module);
+  const screens = [...SHAPES, { name: "This screen", w: document.documentElement.clientWidth, h: document.documentElement.clientHeight }];
+  const current = screens.find((s) => s.w === draft.screen.w && s.h === draft.screen.h);
+
+  return (
+    <div class="builder">
+      <header>
+        {leaving ? (
+          <>
+            <button class="danger" onClick={onDone}>Discard changes</button>
+            <button class="quiet" onClick={() => setLeaving(false)}>Keep arranging</button>
+          </>
+        ) : (
+          <>
+            <button class="quiet" onClick={() => (past.length ? setLeaving(true) : onDone())}>Cancel</button>
+            <button class="quiet" disabled={!past.length} onClick={undo}>Undo</button>
+          </>
+        )}
+        <span class="gap" role="status">{message}</span>
+        <button class="primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save"}</button>
+      </header>
+
+      <div class="room" ref={room} onPointerDown={(e) => e.target === e.currentTarget && setPicked(null)}>
+        <div class="canvas" style={{ ...look.vars, "--cell": `${cell}px`, width: `${shape.cols * cell}px`, height: `${(shape.rows + shape.barRows) * cell}px`, colorScheme: look.dark ? "dark" : "light" }}>
+          <div class="cells" style={{ height: `${shape.rows * cell}px` }} onPointerDown={() => setPicked(null)} />
+          {shown.map((t, i) => {
+            if (!isPlaced(t)) return null;
+            const m = frame.modules.find((x) => x.id === t.module)!;
+            const held = drag?.id === t.id;
+            const box = boxOf(t);
+            const from = held && drag.kind === "move" ? boxOf(start.current!.tile) : box;
+            const [dx, dy] = held && drag.kind === "move" ? [drag.dx, drag.dy] : [0, 0];
+            return (
+              <div key={t.id}>
+                {held && <div class="landing" style={{ left: `${box.x * cell}px`, top: `${box.y * cell}px`, width: `${box.w * cell}px`, height: `${box.h * cell}px` }} hidden={!drag.result} />}
+                <div
+                  class={`spot ${held ? "held" : ""} ${held && !drag.result ? "stuck" : ""}`} role="button" tabIndex={0} aria-pressed={picked === t.id}
+                  aria-label={`${m.name}, ${box.w} by ${box.h}, column ${box.x + 1}, row ${box.y + 1}`}
+                  style={{ left: `${from.x * cell + dx}px`, top: `${from.y * cell + dy}px`, width: `${box.w * cell}px`, height: `${box.h * cell}px` }}
+                  onPointerDown={(e) => down(e, t)} onPointerMove={(e) => move(e, "move")} onPointerUp={up} onPointerCancel={cancelDrag}
+                  onFocus={() => setPicked(t.id)} onKeyDown={(e) => key(e, t)}
+                >
+                  <Preview module={m} view={t.view} size={t.size} cell={cell} look={look} index={i} />
+                  {picked === t.id && tileSizes(view(t)!).length > 1 && (
+                    <i
+                      class="corner" aria-hidden="true" onPointerDown={(e) => (e.stopPropagation(), down(e, t))}
+                      onPointerMove={(e) => (e.stopPropagation(), move(e, "size"))} onPointerUp={(e) => (e.stopPropagation(), up())} onPointerCancel={cancelDrag}
+                    />
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          <div class="bar-zone" style={{ height: `${shape.barRows * cell}px` }}><span>Icon bar</span></div>
+        </div>
+      </div>
+
+      <aside>
+        {pickedTile && pickedModule ? (
+          <>
+            <div class="picked">
+              <h2>{pickedModule.name}</h2>
+              <button class="quiet" onClick={() => setPicked(null)}>Done</button>
+            </div>
+            <section>
+              <h3>Size</h3>
+              <div class="tabs" role="group" aria-label="Size">
+                {tileSizes(view(pickedTile)!).map((s) => (
+                  <button key={s} aria-pressed={s === pickedTile.size} disabled={parseSize(s)!.w > shape.cols || parseSize(s)!.h > shape.rows} onClick={() => place({ ...pickedTile, size: s })}>
+                    {s.replace("x", " × ")}
+                  </button>
+                ))}
+              </div>
+            </section>
+            {pickedModule.views.filter((v) => tileSizes(v).length).length > 1 && (
+              <section>
+                <Library
+                  modules={[{ ...pickedModule, name: "Show another view", views: pickedModule.views.filter((v) => v.id !== pickedTile.view) }]}
+                  look={look} shape={shape} verb="Change to" onPick={(_, v) => swap(pickedTile, v)}
+                />
+              </section>
+            )}
+            <button class="danger" onClick={() => remove(pickedTile.id)}>Take off the wall</button>
+          </>
+        ) : (
+          <>
+            <section>
+              <h2>Add to the wall</h2>
+              <p class="hint">Press a view to add it. Drag tiles to move them, and press one to change it.</p>
+              <Library modules={frame.modules} look={look} shape={shape} verb="Add" onPick={add} />
+            </section>
+            {tray.length > 0 && (
+              <section>
+                <h2>Doesn't fit</h2>
+                <p class="hint">Kept here until there's room. Not shown on the wall.</p>
+                <ul class="modules">
+                  {tray.map((t) => {
+                    const m = frame.modules.find((x) => x.id === t.module)!;
+                    // At its own size if that fits by now, otherwise at the first that does.
+                    const tiles = addView(draft.tiles.filter((x) => x.id !== t.id), t.module, { ...view(t)!, sizes: [t.size, ...view(t)!.sizes] }, t.id, shape);
+                    return (
+                      <li key={t.id}>
+                        <div><b>{m.name}</b> <span class="hint">{t.size.replace("x", " × ")}</span></div>
+                        <span class="confirm">
+                          <button class="quiet" disabled={!tiles} onClick={() => change({ tiles: tiles! })}>{tiles ? "Put it up" : "No room"}</button>
+                          <button class="quiet" onClick={() => remove(t.id)}>Remove</button>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            <section>
+              <h2>Grid</h2>
+              <div class="choices" role="group" aria-label="Grid">
+                {DENSITIES.map((d) => (
+                  <button key={d} aria-pressed={draft.grid === d} onClick={() => draft.grid !== d && reshape({ grid: d })}><b>{d}</b><span>{GRID_NOTE[d]}</span></button>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h2>The wall's screen</h2>
+              <p class="hint">{draft.screen.w} × {draft.screen.h} pixels. Other screens show the same wall, scaled to fit.</p>
+              <div class="tabs" role="group" aria-label="The wall's screen">
+                {screens.map((s) => (
+                  <button key={s.name} aria-pressed={s === current} onClick={() => s !== current && reshape({ screen: { w: s.w, h: s.h } })}>{s.name}</button>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}

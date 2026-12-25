@@ -3,13 +3,13 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
-import { DENSITIES, type Density, type FrameState } from "../contract.ts";
-import { DEFAULT_THEME, THEMES } from "../themes.ts";
+import type { FrameState } from "../contract.ts";
 import { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
 import { Modules } from "./modules.ts";
 import { Stream } from "./stream.ts";
+import { Wall } from "./wall.ts";
 
 const COOKIE = "family_frame";
 const YEAR = 365 * 24 * 3600;
@@ -26,9 +26,8 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
     changed: () => tell({ what: "frame" }),
     refresh: (module) => tell({ what: "refresh", module }),
   }, off);
-  const settings: { grid: Density; theme: string } = { grid: 12, theme: DEFAULT_THEME };
-  for (const { key, value } of (await db.query<{ key: string; value: never }>("SELECT key, value FROM settings")).rows)
-    if (key in settings) settings[key as keyof typeof settings] = value;
+  const wall = await Wall.open(db, modules.list());
+  const showOnWall = (id: string) => wall.show(modules.list().find((m) => m.id === id)!);
 
   const app = new Hono();
   app.onError((e, c) => {
@@ -53,9 +52,11 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
   app.get("/api/health", (c) => c.json({ ok: true }));
   app.get("/api/me", (c) => c.json({ isNew: accounts.isNew, person: accounts.personFor(getCookie(c, COOKIE)) ?? null }));
   app.post("/api/sign-up", async (c) => {
-    const token = await accounts.signUp(await body(c));
+    const want = await body(c);
+    const token = await accounts.signUp(want);
     // The account exists now, whatever happens to the default modules.
-    await modules.installDefaults();
+    await wall.setScreen(want.screen);
+    for (const id of await modules.installDefaults()) await showOnWall(id);
     return letIn(c, token);
   });
   app.post("/api/sign-in", async (c) => letIn(c, await accounts.signIn(await body(c))));
@@ -74,23 +75,24 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
     deleteCookie(c, COOKIE, { path: "/" });
     return c.json({ ok: true });
   });
-  app.get("/api/frame", (c) => c.json({ ...settings, modules: modules.list(), available: modules.available() } satisfies FrameState));
-  app.put("/api/settings", async (c) => {
-    const want = await body(c);
-    if (want.grid !== undefined && !DENSITIES.includes(want.grid as Density)) throw new Problem("The grid can be 6, 12 or 24.");
-    if (want.theme !== undefined && !THEMES.some((t) => t.id === want.theme)) throw new Problem("There's no theme with that name.");
-    for (const key of ["grid", "theme"] as const) {
-      if (want[key] === undefined) continue;
-      await db.query("INSERT INTO settings (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [key, JSON.stringify(want[key])]);
-      settings[key] = want[key] as never;
-    }
+  app.get("/api/frame", (c) => c.json({ ...wall.state, modules: modules.list(), available: modules.available() } satisfies FrameState));
+  app.put("/api/theme", async (c) => {
+    await wall.setTheme((await body(c)).theme);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
+  app.put("/api/layout", async (c) => {
+    await wall.setLayout(await body(c), modules.list());
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
   app.post("/api/modules", async (c) => {
     const { link } = await body(c);
     if (typeof link !== "string" || !link.trim()) throw new Problem("Paste a module's link.");
-    return c.json({ id: await modules.install(link) });
+    const id = await modules.install(link);
+    await showOnWall(id);
+    tell({ what: "frame" });
+    return c.json({ id });
   });
   app.delete("/api/modules/:id", async (c) => {
     await modules.remove(c.req.param("id"));

@@ -74,19 +74,6 @@ test("a new frame starts with the clock, which can be removed for good and added
   assert.deepEqual(JSON.parse(readFileSync(new URL("../modules/defaults.json", import.meta.url), "utf8")).sort(), folders.sort());
 });
 
-test("theme and grid are remembered, and only real ones are accepted", async () => {
-  const db = await testDb();
-  let f = await open(db);
-  await f.enter();
-  assert.equal((await f.call("PUT", "/api/settings", { theme: "chalkboard" })).status, 200);
-  assert.equal((await f.call("PUT", "/api/settings", { grid: 24 })).status, 200);
-  assert.equal((await f.call("PUT", "/api/settings", { grid: 6, theme: "nope" })).status, 400);
-  f = await open(db);
-  await f.enter("/api/sign-in");
-  const { grid, theme } = (await f.call("GET", "/api/frame")).body;
-  assert.deepEqual({ grid, theme }, { grid: 24, theme: "chalkboard" });
-});
-
 test("installs from a GitHub repo, pinned to the commit behind its newest tag", async () => {
   const f = await open(await testDb());
   await f.enter();

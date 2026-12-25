@@ -1,6 +1,6 @@
 # Family Frame: rails and module contract
 
-Draft 4, 2026-12-24. The exact functions a module gets are in `src/contract.ts`.
+Draft 5, 2026-12-24. The exact functions a module gets are in `src/contract.ts`.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
 
@@ -25,7 +25,7 @@ The test for anything new: would a family with no chores still need it? If not, 
 
 ## 2. The grid
 
-- Cells are always square. The short side of the screen is **6, 12 or 24** cells, set per screen. The default is 12.
+- Cells are always square. The short side of the screen is **6, 12 or 24** cells. The default is 12.
 - The long side is however many whole cells fit. Leftover pixels become margin.
 - The icon bar takes the bottom row (two rows at 24).
 
@@ -40,6 +40,20 @@ The test for anything new: would a family with no chores still need it? If not, 
 - Changing the density keeps each tile's size in cells. Tiles that no longer fit go to a tray in the builder; nothing
   is deleted.
 - The builder only offers sizes that fit. A module that wants to work everywhere should offer something 6 wide or less.
+
+### The builder
+
+Opened from Settings, on any screen, by touch, mouse or arrow keys.
+
+- There is one wall. It has the shape of the screen it was set up on, which can be changed. Any other screen shows the
+  same wall, scaled to fit.
+- Press a view to add it. Drag a tile to move it, or its corner to resize it. A tile can also switch to another of its
+  module's views.
+- Tiles never overlap. One that's in the way swaps places if it can, or moves to the nearest free spot. If there's no
+  room, nothing changes and the builder says so.
+- Nothing reaches the wall until Save. Then every screen updates.
+- A newly installed module goes on the wall by itself if there's room. One that's removed and installed again goes back
+  where it was.
 
 ## 3. Themes
 
@@ -124,7 +138,7 @@ Settings.
 - A view is an id and the sizes it can draw. Several views can share a size, and one view can have several sizes.
 - The id is never shown. It keeps a saved wall pointing at the same view after the module updates.
 - Each module has a page in Settings with its description and every view at every size, live, in any theme. The builder
-  will use the same previews.
+  uses the same previews.
 - Two sizes are special:
   - **`full`** is a full page on the Frame. Having one puts the module's icon on the bar.
   - **`away`** is a full page on `/m`. Having one puts the module's icon on the mobile icons. Any number of modules
@@ -265,7 +279,7 @@ slow or stop the whole app. The rails need a way to start with a module switched
 1. **This spec.**
 2. **Cloud proof.** The container on Render with Neon, one account, a fixed grid at 6, 12 and 24, and two tiny modules
    installed from links: one writes shared state, the other hears the change and redraws.
-3. **Builder.** Add, move, resize and remove tiles, plus the bar.
+3. **Builder.** Add, move, resize and remove tiles. Built. Choosing the bar's icons and their order is still to come.
 4. **Onboarding.** Then the friend tries it.
 5. **Real modules**, one at a time, `away` included.
 6. **Home install.**

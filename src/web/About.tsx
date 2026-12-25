@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { InstalledModule } from "../contract.ts";
 import { parseSize } from "../layout.ts";
 import { THEMES, themeById } from "../themes.ts";
-import { ModuleView } from "./ModuleView.tsx";
+import { Preview } from "./Preview.tsx";
 
 /** Where a module came from, for people. */
 export const origin = (m: InstalledModule) =>
@@ -48,13 +48,7 @@ export function About({ module: m, theme, onBack }: { module: InstalledModule; t
               <div class="sizes" key={v.id}>
                 {v.sizes.map((s) => (
                   <figure key={s.size}>
-                    {/* Only to look at: nothing in it can be pressed. */}
-                    <div class="tile" inert style={{ width: `${s.w * cell * 0.98}px`, height: `${s.h * cell * 0.98}px`, ...(look.cards && { "--card": look.cards[i % look.cards.length] }) }}>
-                      <ModuleView
-                        key={shown} module={m} view={v.id} size={s.size} cols={s.w} rows={s.h} cell={cell} look={look}
-                        openFull={() => {}} close={() => {}}
-                      />
-                    </div>
+                    <Preview key={shown} module={m} view={v.id} size={s.size} cell={cell} look={look} index={i} />
                     <figcaption>{s.w} × {s.h}</figcaption>
                   </figure>
                 ))}

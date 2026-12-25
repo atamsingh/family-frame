@@ -1,4 +1,4 @@
-import type { Density, Size, ViewDef } from "./contract.ts";
+import type { Density, Size, Tile, ViewDef } from "./contract.ts";
 
 export interface Grid {
   cols: number;
@@ -22,45 +22,92 @@ export function parseSize(size: Size): { w: number; h: number } | null {
   return m ? { w: Number(m[1]), h: Number(m[2]) } : null;
 }
 
-export interface Tile {
-  module: string;
-  view: string;
-  size: Size;
+export interface Box {
   x: number;
   y: number;
   w: number;
   h: number;
 }
+/** A tile that's on the wall, not in the tray. */
+export type Placed = Tile & { x: number; y: number };
+interface Shape {
+  cols: number;
+  rows: number;
+}
+
+export const isPlaced = (t: Tile): t is Placed => t.x !== null && t.y !== null;
+export const boxOf = (t: Placed): Box => ({ x: t.x, y: t.y, ...parseSize(t.size)! });
+const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const inside = (b: Box, { cols, rows }: Shape) => b.x >= 0 && b.y >= 0 && b.x + b.w <= cols && b.y + b.h <= rows;
+const free = (b: Box, others: Box[], shape: Shape) => inside(b, shape) && !others.some((o) => overlap(b, o));
+
+/** The free spot nearest to `near`; the first one from the top left without it. */
+function spotFor(size: Size, others: Box[], shape: Shape, near: { x: number; y: number } = { x: 0, y: -1000 }): { x: number; y: number } | null {
+  const { w, h } = parseSize(size)!;
+  let best: { x: number; y: number; far: number } | null = null;
+  for (let y = 0; y + h <= shape.rows; y++)
+    for (let x = 0; x + w <= shape.cols; x++) {
+      const far = (x - near.x) ** 2 + (y - near.y) ** 2;
+      if ((!best || far < best.far) && free({ x, y, w, h }, others, shape)) best = { x, y, far };
+    }
+  return best && { x: best.x, y: best.y };
+}
 
 /**
- * The fixed wall used until there is a builder: each module's first view that has a tile size, at the first of its
- * sizes that fits, in the first free spot. Views with no spot go to the tray.
+ * Makes a set of tiles right for a shape, after the grid or screen changed: tiles stay where they are if they can, move
+ * if they must, and go to the tray if there's no room. Sizes never change and nothing is dropped.
  */
-export function autoPlace(modules: { id: string; views: ViewDef[] }[], cols: number, rows: number) {
-  const taken = Array.from({ length: Math.max(0, rows) }, () => new Array<boolean>(cols).fill(false));
-  const spot = (w: number, h: number) => {
-    for (let y = 0; y + h <= rows; y++)
-      for (let x = 0; x + w <= cols; x++)
-        if (taken.slice(y, y + h).every((row) => row.slice(x, x + w).every((t) => !t))) return { x, y };
-    return null;
+export function settle(tiles: Tile[], shape: Shape): Tile[] {
+  const done = new Map<Tile, Tile>();
+  const boxes: Box[] = [];
+  const keep = (t: Tile, at: { x: number; y: number }) => {
+    const placed = { ...t, ...at };
+    done.set(t, placed);
+    boxes.push(boxOf(placed));
   };
-  const tiles: Tile[] = [];
-  const tray: { module: string; view: string }[] = [];
-  for (const m of modules) {
-    const v = m.views.find((view) => view.sizes.some(parseSize));
-    if (!v) continue; // only full or away
-    const sizes = v.sizes.flatMap((size) => {
-      const p = parseSize(size);
-      return p ? [{ size, ...p }] : [];
-    });
-    const found = sizes.map((s) => ({ s, at: spot(s.w, s.h) })).find((f) => f.at);
-    if (!found) {
-      tray.push({ module: m.id, view: v.id });
-      continue;
-    }
-    const { s, at } = found;
-    for (let y = at!.y; y < at!.y + s.h; y++) taken[y].fill(true, at!.x, at!.x + s.w);
-    tiles.push({ module: m.id, view: v.id, size: s.size, ...at!, w: s.w, h: s.h });
+  for (const t of tiles) if (isPlaced(t) && free(boxOf(t), boxes, shape)) keep(t, t);
+  for (const t of tiles) {
+    if (done.has(t)) continue;
+    const at = spotFor(t.size, boxes, shape, isPlaced(t) ? t : undefined);
+    if (at) keep(t, at);
+    else done.set(t, { ...t, x: null, y: null });
   }
-  return { tiles, tray };
+  return tiles.map((t) => done.get(t)!);
+}
+
+/**
+ * Puts one tile where it's wanted, which can also mean at another size. Tiles in the way make room: into the space it
+ * left if they fit there, otherwise to the nearest free spot. Returns null if that can't be done.
+ */
+export function arrange(tiles: Tile[], want: Placed, shape: Shape): Tile[] | null {
+  const { w, h } = parseSize(want.size)!;
+  if (w > shape.cols || h > shape.rows) return null;
+  const moved: Placed = { ...want, x: Math.min(Math.max(0, want.x), shape.cols - w), y: Math.min(Math.max(0, want.y), shape.rows - h) };
+  const before = tiles.find((t) => t.id === want.id);
+  const target = boxOf(moved);
+  const others = tiles.filter((t): t is Placed => t.id !== want.id && isPlaced(t));
+  const inWay = others.filter((t) => overlap(boxOf(t), target));
+  const boxes = [target, ...others.filter((t) => !inWay.includes(t)).map(boxOf)];
+  const made = new Map<string, Tile>([[moved.id, moved]]);
+  // Biggest first, while there's the most room.
+  for (const t of inWay.sort((a, b) => boxOf(b).w * boxOf(b).h - boxOf(a).w * boxOf(a).h)) {
+    const swap = before && isPlaced(before) ? { ...boxOf(t), x: before.x, y: before.y } : null;
+    const at = swap && free(swap, boxes, shape) ? { x: swap.x, y: swap.y } : spotFor(t.size, boxes, shape, t);
+    if (!at) return null;
+    made.set(t.id, { ...t, ...at });
+    boxes.push(boxOf({ ...t, ...at }));
+  }
+  return before ? tiles.map((t) => made.get(t.id) ?? t) : [...tiles.map((t) => made.get(t.id) ?? t), moved];
+}
+
+export const tileSizes = (view: ViewDef) => view.sizes.filter((s) => parseSize(s));
+
+/** Adds a view in the first free spot, at the first of its sizes that has one. Returns null if none does. */
+export function addView(tiles: Tile[], module: string, view: ViewDef, id: string, shape: Shape): Tile[] | null {
+  const boxes = tiles.filter(isPlaced).map(boxOf);
+  for (const size of tileSizes(view)) {
+    const at = spotFor(size, boxes, shape);
+    if (at) return [...tiles, { id, module, view: view.id, size, ...at }];
+  }
+  return null;
 }

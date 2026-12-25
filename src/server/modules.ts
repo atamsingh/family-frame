@@ -186,8 +186,11 @@ export class Modules {
   }
 
   /** For a new frame. One that fails is left out, and can still be added from Settings. */
-  async installDefaults() {
-    for (const { id, link } of this.shipped) await this.install(link).catch((e) => console.error(`default module ${id}:`, messageOf(e)));
+  async installDefaults(): Promise<string[]> {
+    const done: string[] = [];
+    for (const { id, link } of this.shipped)
+      await this.install(link).then((d) => done.push(d), (e) => console.error(`default module ${id}:`, messageOf(e)));
+    return done;
   }
 
   /** Default modules that aren't installed. */

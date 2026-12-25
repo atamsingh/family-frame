@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoPlace, gridFor } from "../src/layout.ts";
+import type { Tile } from "../src/contract.ts";
+import { addView, arrange, boxOf, gridFor, isPlaced, type Placed, settle } from "../src/layout.ts";
 
 test("the grid matches the spec's table", () => {
   const shape = (w: number, h: number, d: 6 | 12 | 24) => {
@@ -24,18 +25,68 @@ test("odd screens keep the chosen number of cells on the short side", () => {
     }
 });
 
-test("each module gets one tile, tiles never overlap, and what doesn't fit goes to the tray", () => {
-  const modules = [
-    { id: "a", views: [{ id: "page", sizes: ["full"] }, { id: "one", sizes: ["12x4", "6x5"] }, { id: "two", sizes: ["1x1"] }] },
-    { id: "b", views: [{ id: "one", sizes: ["6x2"] }] },
-    { id: "c", views: [{ id: "page", sizes: ["full", "away"] }] },
-    { id: "d", views: [{ id: "one", sizes: ["9x9"] }] },
-  ];
-  const six = autoPlace(modules, 6, 9);
-  assert.deepEqual(six.tiles.map((t) => [t.module, t.view, t.size, t.x, t.y]), [["a", "one", "6x5", 0, 0], ["b", "one", "6x2", 0, 5]]);
-  assert.deepEqual(six.tray, [{ module: "d", view: "one" }]);
-  const twelve = autoPlace(modules, 12, 20);
-  assert.equal(twelve.tray.length, 0);
-  const cells = twelve.tiles.flatMap((t) => Array.from({ length: t.w * t.h }, (_, i) => `${t.x + (i % t.w)},${t.y + Math.floor(i / t.w)}`));
-  assert.equal(new Set(cells).size, cells.length);
+const tile = (id: string, size: string, x: number | null, y: number | null): Tile => ({ id, module: "m", view: "v", size, x, y });
+const wall = { cols: 12, rows: 10 };
+const at = (tiles: Tile[] | null) => tiles && Object.fromEntries(tiles.map((t) => [t.id, isPlaced(t) ? `${t.x},${t.y} ${t.size}` : "tray"]));
+const sound = (tiles: Tile[], shape: { cols: number; rows: number }) => {
+  const cells = tiles.filter(isPlaced).map(boxOf).flatMap((b) => {
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= shape.cols && b.y + b.h <= shape.rows, "off the wall");
+    return Array.from({ length: b.w * b.h }, (_, i) => `${b.x + (i % b.w)},${b.y + Math.floor(i / b.w)}`);
+  });
+  assert.equal(new Set(cells).size, cells.length, "overlap");
+};
+
+test("a view is added at the first of its sizes that has room", () => {
+  const view = { id: "v", sizes: ["full", "12x4", "6x3"] };
+  const one = addView([], "m", view, "a", wall)!;
+  const two = addView(one, "m", view, "b", wall)!;
+  assert.deepEqual(at(two), { a: "0,0 12x4", b: "0,4 12x4" });
+  assert.equal(addView(two, "m", view, "c", wall), null); // two rows left: neither size fits
+  assert.deepEqual(at(addView(two, "m", view, "c", { cols: 12, rows: 11 }))!.c, "0,8 6x3");
+  assert.equal(addView([], "m", { id: "p", sizes: ["full"] }, "x", wall), null);
+});
+
+test("dropping a tile on another swaps them, or moves the other to the nearest free spot", () => {
+  const tiles = [tile("a", "6x4", 0, 0), tile("b", "6x4", 6, 0), tile("c", "12x2", 0, 4)];
+  assert.deepEqual(at(arrange(tiles, { ...tiles[0], x: 6, y: 0 } as Placed, wall)), { a: "6,0 6x4", b: "0,0 6x4", c: "0,4 12x2" });
+  // Growing "a" pushes "b" down past "c".
+  assert.deepEqual(at(arrange(tiles, { ...tiles[0], size: "12x4" } as Placed, wall)), { a: "0,0 12x4", b: "6,6 6x4", c: "0,4 12x2" });
+  // Past the edge means against the edge.
+  assert.equal(at(arrange([tiles[0]], { ...tiles[0], x: 40, y: -3 } as Placed, wall))!.a, "6,0 6x4");
+  // No room for the one in the way.
+  assert.equal(arrange([tile("a", "12x5", 0, 0), tile("b", "12x5", 0, 5)], { ...tile("a", "12x6", 0, 0) } as Placed, wall), null);
+  assert.equal(arrange(tiles, { ...tiles[0], size: "13x1" } as Placed, wall), null);
+});
+
+test("changing the grid keeps every tile and its size, using the tray when there's no room", () => {
+  const tiles = [tile("a", "12x5", 0, 0), tile("b", "6x4", 6, 5), tile("c", "4x4", 0, 5)];
+  assert.deepEqual(at(settle(tiles, { cols: 6, rows: 9 })), { a: "tray", b: "0,1 6x4", c: "0,5 4x4" });
+  assert.deepEqual(at(settle(tiles, { cols: 24, rows: 40 })), at(tiles));
+  assert.deepEqual(at(settle([tile("a", "4x4", null, null)], wall)), { a: "0,0 4x4" }); // comes back from the tray
+});
+
+test("whatever is moved where, tiles stay on the wall and never overlap", () => {
+  let seed = 7;
+  const roll = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const sizes = ["12x3", "6x4", "6x2", "4x4", "3x3", "2x2", "4x2"];
+  for (const shape of [wall, { cols: 6, rows: 14 }, { cols: 21, rows: 11 }]) {
+    let tiles: Tile[] = [];
+    let moved = 0;
+    for (let i = 0; i < 1000; i++) {
+      const before = tiles.length;
+      if (roll(4) === 0 && tiles.length < 12) tiles = addView(tiles, "m", { id: "v", sizes: [sizes[roll(7)]] }, `t${i}`, shape) ?? tiles;
+      else if (tiles.length) {
+        const next = arrange(tiles, { ...tiles[roll(tiles.length)], size: sizes[roll(7)], x: roll(24) - 1, y: roll(16) - 1 } as Placed, shape);
+        if (next) (tiles = next), moved++;
+      }
+      assert.ok(tiles.length >= before, "lost a tile");
+      sound(tiles, shape);
+    }
+    assert.ok(moved > 150, `only ${moved} moves worked`);
+    for (const other of [{ cols: 6, rows: 9 }, { cols: 24, rows: 40 }]) {
+      const settled = settle(tiles, other);
+      sound(settled, other);
+      assert.deepEqual(settled.map((t) => t.size), tiles.map((t) => t.size));
+    }
+  }
 });

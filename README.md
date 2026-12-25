@@ -44,6 +44,11 @@ The same container runs anywhere Docker does: `docker build -t family-frame .`, 
 In Settings, paste a GitHub repo, like `atamsingh/family-frame-clock`, or a link. Add a tag to choose a version:
 `atamsingh/family-frame-clock@v1.1.0`. Press a module's name to see all its views in any theme.
 
+## Arrange the wall
+
+In Settings, press Arrange the wall. Press a view to add it, drag tiles to move them, and drag a tile's corner to resize
+it. Nothing changes on the wall until you save.
+
 ## Write a module
 
 Copy one of the folders in `examples/`. [Clock](https://github.com/atamsingh/family-frame-clock) is a fuller example, in

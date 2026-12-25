@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { DENSITIES, type FrameState, type InstalledModule } from "../contract.ts";
+import type { FrameState } from "../contract.ts";
 import { THEMES } from "../themes.ts";
 import { About, origin } from "./About.tsx";
 import { api } from "./api.ts";
@@ -7,14 +7,12 @@ import { api } from "./api.ts";
 interface Props {
   frame: FrameState;
   person: { name: string };
-  tray: { module: string; view: string }[];
+  onArrange(): void;
   onClose(): void;
   onSignedOut(): void;
 }
 
-const GRID_HELP = { 6: "Small screens", 12: "Most screens", 24: "Big or sharp screens" } as const;
-
-export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
+export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Props) {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,8 +36,6 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
   const shown = frame.modules.find((m) => m.id === about);
   if (shown) return <About module={shown} theme={frame.theme} onBack={() => setAbout(null)} />;
 
-  const noRoom = (m: InstalledModule) => tray.some((t) => t.module === m.id);
-
   return (
     <div class="page settings">
       <header>
@@ -50,12 +46,18 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
       {error && <p class="error" role="alert">{error}</p>}
 
       <section>
+        <h2>Wall</h2>
+        <p class="hint">Choose what's on it, where, and how big.</p>
+        <button class="primary" onClick={onArrange}>Arrange the wall</button>
+      </section>
+
+      <section>
         <h2>Theme</h2>
         <div class="themes" role="group" aria-label="Theme">
           {THEMES.map((t) => {
             const look = t.look(new Date().getHours());
             return (
-              <button aria-pressed={frame.theme === t.id} disabled={busy} onClick={() => run(() => api("PUT", "/api/settings", { theme: t.id }))}>
+              <button aria-pressed={frame.theme === t.id} disabled={busy} onClick={() => run(() => api("PUT", "/api/theme", { theme: t.id }))}>
                 <span class="sample" style={{ ...look.vars, background: "var(--backdrop)", "--cell": "2em" }} aria-hidden="true">
                   <span style={look.cards && { "--card": look.cards[0] }}>10:08</span>
                 </span>
@@ -68,19 +70,6 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
       </section>
 
       <section>
-        <h2>Grid</h2>
-        <p class="hint">Cells along the short side of the screen.</p>
-        <div class="choices" role="group" aria-label="Grid">
-          {DENSITIES.map((d) => (
-            <button aria-pressed={frame.grid === d} disabled={busy} onClick={() => run(() => api("PUT", "/api/settings", { grid: d }))}>
-              <b>{d}</b>
-              <span>{GRID_HELP[d]}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section>
         <h2>Modules</h2>
         <ul class="modules">
           {frame.modules.map((m) => (
@@ -89,7 +78,6 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
                 <button class="name" onClick={() => setAbout(m.id)} aria-label={`About ${m.name}`}>{m.name}</button> <span class="hint">{m.version}</span>
                 <small>{origin(m)}</small>
                 {m.error && <small class="error">Not running: {m.error}</small>}
-                {noRoom(m) && <small class="hint">Doesn't fit on the wall right now.</small>}
               </div>
               {removing === m.id ? (
                 <span class="confirm">
