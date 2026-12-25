@@ -1,5 +1,5 @@
-import { type Bar, DENSITIES, type Density, type InstalledModule, type Layout, SIDES, type Tile } from "../contract.ts";
-import { addView, isPlaced, settle, tileSizes, wallFor } from "../layout.ts";
+import { type Bar, DENSITIES, type Density, type InstalledModule, type Layout, SAVER_AFTER, type ScreensaverChoice, SIDES, type Tile } from "../contract.ts";
+import { type Saver, addView, isPlaced, settle, tileSizes, wallFor } from "../layout.ts";
 import { keepSettings, settingsOf } from "../settings.ts";
 import { AS_IT_IS, CLEAREST, MODES, type Style } from "../themes.ts";
 import type { Db } from "./db.ts";
@@ -11,6 +11,7 @@ const DEFAULT_THEME = "sky";
 export interface Settings extends Layout {
   theme: string;
   style: Style;
+  screensaver: ScreensaverChoice;
 }
 
 const isScreen = (s: any): s is Layout["screen"] => [s?.w, s?.h].every((n) => Number.isInteger(n) && n >= 200 && n <= 20_000);
@@ -24,7 +25,7 @@ export class Wall {
   private constructor(private db: Db, private now: Settings) {}
 
   static async open(db: Db, modules: InstalledModule[]) {
-    const now: Settings = { grid: 12, theme: DEFAULT_THEME, style: AS_IT_IS, screen: { w: 1080, h: 1920 }, tiles: [], bar: { side: "bottom", order: [], hidden: [] } };
+    const now: Settings = { grid: 12, theme: DEFAULT_THEME, style: AS_IT_IS, screen: { w: 1080, h: 1920 }, tiles: [], bar: { side: "bottom", order: [], hidden: [] }, screensaver: { chosen: null, after: 0, settings: {} } };
     const saved = await db.query<{ key: string; value: never }>("SELECT key, value FROM settings");
     for (const { key, value } of saved.rows) if (key in now) now[key as keyof Settings] = value;
     // Tiles from before they had settings.
@@ -63,6 +64,25 @@ export class Wall {
     if (backdrop !== null && (typeof backdrop !== "string" || !isBackdrop(backdrop))) throw new Problem("That background is gone.");
     if (!MODES.includes(mode as Style["mode"])) throw new Problem("Choose light, dark, or by the time.");
     await this.save({ style: { clear: clear as number, backdrop, mode: mode as Style["mode"] } });
+  }
+
+  /** `settings` are those of the chosen one. */
+  async setScreensaver({ chosen, after, settings }: Record<string, unknown>, all: Saver[]) {
+    if (!SAVER_AFTER.includes(after as number)) throw new Problem("Choose when it starts from the list.");
+    const next: ScreensaverChoice = { ...this.now.screensaver, chosen: null, after: after as number };
+    if (chosen !== null) {
+      const saver = all.find((s) => s.id === chosen);
+      if (!saver) throw new Problem("That screensaver isn't on this frame.");
+      next.chosen = saver.id;
+      next.settings = { ...next.settings, [saver.id]: keepSettings(settingsOf(saver.source, saver.view), settings) };
+    }
+    await this.save({ screensaver: next });
+  }
+
+  /** Someone who adds a module with a screensaver, and has none, gets that one. */
+  async offer(id: string, all: Saver[]) {
+    const { screensaver } = this.now;
+    if (all.some((s) => s.id === id) && !all.some((s) => s.id === screensaver.chosen)) await this.save({ screensaver: { ...screensaver, chosen: id } });
   }
 
   /** The screen the frame was set up on. Anything odd is ignored: it can be changed in the builder. */

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FrameState, InstalledModule, Newer } from "../contract.ts";
-import { parseSize, tileSizes } from "../layout.ts";
+import { parseSize, screensaverView, tileSizes } from "../layout.ts";
 import { dress } from "../themes.ts";
 import { api } from "./api.ts";
 import { HelperList } from "./HelperList.tsx";
@@ -11,7 +11,7 @@ import { Preview } from "./Preview.tsx";
 import { useHour } from "./theme.ts";
 
 /** One module: what it looks like, one view at a time, then the few things you can do with it. */
-export function ModulePage({ module: m, frame, newer, keys, onAddKey, onBack }: { module: InstalledModule; frame: FrameState; newer?: Newer; keys: KeyList | null; onAddKey(): void; onBack(): void }) {
+export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensaver, onBack }: { module: InstalledModule; frame: FrameState; newer?: Newer; keys: KeyList | null; onAddKey(): void; onScreensaver(): void; onBack(): void }) {
   const views = m.views.map((v) => ({ id: v.id, sizes: tileSizes(v) })).filter((v) => v.sizes.length);
   const [picked, setPicked] = useState({ view: views[0]?.id, size: views[0]?.sizes[0] });
   const [worn, setWorn] = useState(frame.theme);
@@ -97,8 +97,9 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onBack }: 
   
         <aside>
           <dl class="facts">
-            {m.settings.length > 0 && <div><dt>Each tile has its own</dt><dd>{m.settings.map((s) => s.label.toLowerCase()).join(", ")}</dd></div>}
+            {view && m.settings.length > 0 && <div><dt>Each tile has its own</dt><dd>{m.settings.map((s) => s.label.toLowerCase()).join(", ")}</dd></div>}
             {m.views.some((v) => v.sizes.includes("full")) && <div><dt>Full page</dt><dd>{frame.bar.hidden.includes(m.id) ? "Hidden from the bar" : "On the bar"} <ModuleIcon module={m} /></dd></div>}
+            {screensaverView(m) && <div><dt>Screensaver</dt><dd>{frame.screensaver.chosen === m.id ? "In use" : "Not in use"}</dd><button class="quiet small" onClick={onScreensaver}>Choose</button></div>}
             <div><dt>Version</dt><dd>{m.version}{m.commit && <small> ({m.commit.slice(0, 7)})</small>}</dd></div>
             <div><dt>From</dt><dd>{origin(m)}</dd>{!moving && <button class="quiet small" disabled={!!busy} onClick={() => setMoving(true)}>Change</button>}</div>
           </dl>

@@ -14,6 +14,7 @@ import { Stream } from "./stream.ts";
 import { PLAIN } from "../themes.ts";
 import { Themes } from "./themes.ts";
 import { Vault } from "./vault.ts";
+import { screensavers } from "../layout.ts";
 import { Wall } from "./wall.ts";
 
 /** Browsers share cookies between ports, so a second frame on one computer needs a name of its own. */
@@ -147,11 +148,17 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
+  app.put("/api/screensaver", async (c) => {
+    await wall.setScreensaver(await body(c), screensavers({ modules: modules.list(), themes: themes.list() }));
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
   app.post("/api/modules", async (c) => {
     const had = new Set(modules.list().map((m) => m.id));
     const id = await modules.install(linkIn(await body(c), "Paste a module's link."));
     const before = had.has(id);
     await (before ? wall.refit(installed(id)) : wall.show(installed(id)));
+    if (!before) await wall.offer(id, screensavers({ modules: modules.list(), themes: themes.list() }));
     tell({ what: "frame" });
     return c.json({ id });
   });
@@ -237,7 +244,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     const file = themes.file(id, hash, name);
     if (!file) throw new Problem("No such file.", 404);
     const kind = name.split(".").at(-1)!.toLowerCase();
-    const type = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", woff2: "font/woff2" }[kind]!;
+    const type = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", woff2: "font/woff2", js: "text/javascript; charset=utf-8" }[kind]!;
     return c.body(new Uint8Array(file), 200, {
       "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",

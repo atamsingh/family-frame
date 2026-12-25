@@ -7,6 +7,7 @@ import { type KeyList, KeysPage } from "./KeysPage.tsx";
 import { ModulePage } from "./ModulePage.tsx";
 import { isWaiting } from "./Needs.tsx";
 import { AddLink, Icon, ModuleIcon, Page, useWork } from "./parts.tsx";
+import { ScreensaverPage } from "./ScreensaverPage.tsx";
 import { ThemesPage } from "./ThemesPage.tsx";
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
   onSignedOut(): void;
 }
 
-type Tab = "modules" | "themes" | "keys" | "family";
+type Tab = "modules" | "themes" | "screensaver" | "keys" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
 export function Settings({ frame, look, person, onArrange, onClose, onSignedOut }: Props) {
@@ -53,12 +54,13 @@ export function Settings({ frame, look, person, onArrange, onClose, onSignedOut 
         <button onClick={onArrange}><Icon name="wall" /> Arrange the wall</button>
         <button aria-current={tab === "modules" ? "page" : undefined} onClick={() => go("modules")}><Icon name="modules" /> Modules {waiting > 0 && <span class="badge" aria-label={`${waiting} to update`}>{waiting}</span>}</button>
         <button aria-current={tab === "themes" ? "page" : undefined} onClick={() => go("themes")}><Icon name="themes" /> Themes</button>
+        <button aria-current={tab === "screensaver" ? "page" : undefined} onClick={() => go("screensaver")}><Icon name="moon" /> Screensaver</button>
         <button aria-current={tab === "keys" ? "page" : undefined} onClick={() => go("keys")}><Icon name="key" /> Keys</button>
         <button aria-current={tab === "family" ? "page" : undefined} onClick={() => go("family")}><Icon name="person" /> Family</button>
       </nav>
       <main key={`${tab} ${module?.id}`}>
         {module ? (
-          <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("keys")} onBack={() => setAbout(null)} />
+          <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("keys")} onScreensaver={() => go("screensaver")} onBack={() => setAbout(null)} />
         ) : tab === "modules" ? (
           <Page title="Modules">
             <ul class="rows">
@@ -84,6 +86,8 @@ export function Settings({ frame, look, person, onArrange, onClose, onSignedOut 
           </Page>
         ) : tab === "themes" ? (
           <ThemesPage frame={frame} />
+        ) : tab === "screensaver" ? (
+          <ScreensaverPage frame={frame} />
         ) : tab === "keys" ? (
           <KeysPage list={keys} modules={frame.modules} back={asking?.name} onBack={asking && (() => setTab("modules"))} onChanged={loadKeys} />
         ) : (

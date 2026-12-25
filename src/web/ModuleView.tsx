@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { InstalledModule, SettingValues, Size, ViewFrame } from "../contract.ts";
+import type { SettingValues, Size, ViewFrame } from "../contract.ts";
+import type { Source } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { FACE_CSS } from "../people.ts";
 import type { Look } from "../themes.ts";
@@ -8,7 +9,7 @@ import { isDark, onTheme } from "./theme.ts";
 import { face, family, pick, who } from "./who.ts";
 
 interface Props {
-  module: InstalledModule;
+  module: Source;
   view: string;
   size: Size;
   cols: number;
@@ -38,6 +39,8 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
   const doors = useRef({ openFull, close, stayOpen });
   doors.current = { openFull, close, stayOpen };
 
+  const alone = example || size === "screensaver";
+
   // As text, so the view is only drawn again when a value really changes.
   const values = JSON.stringify(fillSettings(settingsOf(module, view), settings));
 
@@ -57,7 +60,10 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
     const frame: ViewFrame = {
       view, size, cols, rows, cell,
       settings: JSON.parse(values), example,
-      call: (path, body) => api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body),
+      call: async (path, body) => {
+        if (module.script) throw new Error("A theme has no server.");
+        return api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body);
+      },
       openFull: (given) => doors.current.openFull(given),
       opened: opened ?? null,
       stayOpen: (stay) => {
@@ -67,8 +73,8 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
       onRefresh: (handler) => {
         if (!gone) offs.push(onRefresh(module.id, handler));
       },
-      who: async (again) => (example ? null : who(again)),
-      pick: async (question) => (example ? undefined : pick(question)),
+      who: async (again) => (alone ? null : who(again)),
+      pick: async (question) => (alone ? undefined : pick(question)),
       people: () => family().map(({ id, name, color }) => ({ id, name, color })),
       face,
       isDark: () => look?.dark ?? isDark(),
@@ -77,9 +83,9 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
       },
     };
     (async () => {
-      const code = await import(/* @vite-ignore */ `/module-files/${module.id}/${module.hash}/views.js`);
+      const code = await import(/* @vite-ignore */ module.script ?? `/module-files/${module.id}/${module.hash}/views.js`);
       if (gone) return;
-      if (typeof code.mount !== "function") throw new Error("views.js doesn't export mount");
+      if (typeof code.mount !== "function") throw new Error(`${module.script ? "The screensaver" : "views.js"} doesn't export mount`);
       cleanup = await code.mount(el, frame);
       if (gone && typeof cleanup === "function") cleanup();
     })().catch((e) => {

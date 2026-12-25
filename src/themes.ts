@@ -43,11 +43,14 @@ export interface Theme {
   /** In order. Each starts at its hour and lasts until the next one. */
   looks: (Look & { from: number })[];
   fonts: ThemeFont[];
+  /** A script next to theme.json that draws a screensaver. */
+  screensaver?: string;
 }
 
 export const lookAt = <T extends { from: number }>(theme: { looks: T[] }, hour: number): T => theme.looks.findLast((l) => l.from <= hour) ?? theme.looks.at(-1)!;
 
 const FILE = /^(?:[\w-]+\/)*[\w-]+\.(svg|png|jpe?g|webp|woff2)$/i;
+const SCRIPT = /^[\w-]+\.js$/;
 const URLS = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)/gi;
 
 /** Changes the address of every file a value names; data: addresses stay as they are. */
@@ -61,6 +64,7 @@ export const mapFiles = (value: string, to: (file: string) => string) =>
 export function filesOf(theme: Theme): string[] {
   const files = new Set(theme.fonts.map((f) => f.file));
   for (const look of theme.looks) for (const value of Object.values(look.vars)) mapFiles(value, (f) => (files.add(f), f));
+  if (theme.screensaver) files.add(theme.screensaver);
   return [...files];
 }
 
@@ -79,6 +83,8 @@ export function parseTheme(text: string): Theme {
   if (typeof t.version !== "string" || !t.version) throw bad('"version" is required');
   if (t.contract !== 1) throw bad('"contract" must be 1, the version these rails support');
   if (t.description !== undefined && (typeof t.description !== "string" || t.description.length > 100)) throw bad('"description" must be text of at most 100 characters');
+
+  if (t.screensaver !== undefined && (typeof t.screensaver !== "string" || !SCRIPT.test(t.screensaver))) throw bad('"screensaver" must be a .js file next to theme.json');
 
   const fonts = (t.fonts ?? []) as any[];
   if (!Array.isArray(fonts) || fonts.length > 8) throw bad('"fonts" must be a list of at most 8');
@@ -107,6 +113,7 @@ export function parseTheme(text: string): Theme {
   return {
     id: t.id, name: t.name.trim(), description: t.description?.trim() ?? "", version: t.version, looks,
     fonts: fonts.map((f) => ({ family: f.family, file: f.file, weight: f.weight ?? "400", style: f.style ?? "normal" })),
+    ...(t.screensaver && { screensaver: t.screensaver }),
   };
 }
 

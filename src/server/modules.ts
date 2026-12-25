@@ -62,18 +62,18 @@ export function parseManifest(text: string): Manifest {
   if (m.contract !== 1) throw bad('"contract" must be 1, the version these rails support');
   if (!Array.isArray(m.views) || !m.views.length) throw bad('"views" needs at least one view');
   const seen = new Set<string>();
-  const special = { full: 0, away: 0 };
+  const special = { full: 0, away: 0, screensaver: 0 };
   for (const v of m.views) {
     if (typeof v?.id !== "string" || !/^[\w-]+$/.test(v.id)) throw bad("every view needs an id");
     if (seen.has(v.id)) throw bad(`two views have the id "${v.id}"`);
     seen.add(v.id);
     if (!Array.isArray(v.sizes) || !v.sizes.length) throw bad(`view "${v.id}" needs sizes`);
     for (const s of v.sizes) {
-      if (s === "full" || s === "away") special[s as "full" | "away"]++;
-      else if (typeof s !== "string" || !parseSize(s)) throw bad(`view "${v.id}": "${s}" isn't a size like "6x4", "full" or "away"`);
+      if (typeof s === "string" && Object.hasOwn(special, s)) special[s as keyof typeof special]++;
+      else if (typeof s !== "string" || !parseSize(s)) throw bad(`view "${v.id}": "${s}" isn't a size like "6x4", "full", "screensaver" or "away"`);
     }
   }
-  if (special.full > 1 || special.away > 1) throw bad('only one view can be "full" and only one "away"');
+  for (const [size, n] of Object.entries(special)) if (n > 1) throw bad(`only one view can be "${size}"`);
   const writes = strings("writes");
   const emits = strings("emits");
   for (const type of [...writes, ...emits])

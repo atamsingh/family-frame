@@ -1,4 +1,4 @@
-import type { Bar, Density, InstalledModule, Layout, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
+import type { Bar, Density, FrameState, InstalledModule, Layout, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
 
 export interface Grid {
   cols: number;
@@ -25,6 +25,28 @@ export function wallFor({ grid, screen, bar }: Pick<Layout, "grid" | "screen" | 
 }
 
 export const fullView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("full"));
+
+export const screensaverView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("screensaver"));
+
+export interface Saver {
+  /** What the frame remembers it by. */
+  id: string;
+  name: string;
+  view: string;
+  /** What draws it. A theme's has no settings and no server, only a script. */
+  source: Source;
+}
+export type Source = Pick<InstalledModule, "id" | "name" | "hash" | "error" | "settings"> & { script?: string };
+
+/** Every screensaver there is to choose from: modules' and themes'. */
+export const screensavers = ({ modules, themes }: Pick<FrameState, "modules" | "themes">): Saver[] => [
+  ...modules.flatMap((m) => { const view = screensaverView(m); return view ? [{ id: m.id, name: m.name, view: view.id, source: m }] : []; }),
+  ...themes.flatMap((t) => (t.screensaver ? [{ id: `theme:${t.id}`, name: t.name, view: "screensaver", source: { id: `theme:${t.id}`, name: t.name, hash: t.hash, error: null, settings: [], script: t.screensaver } }] : [])),
+];
+/** The chosen one, while it's there. */
+export const screensaverOf = (frame: Pick<FrameState, "modules" | "themes" | "screensaver">) => screensavers(frame).find((s) => s.id === frame.screensaver.chosen) ?? null;
+/** How many whole cells the full screen has, without the bar. */
+export const screenGrid = (screen: Layout["screen"], cell: number) => ({ cols: Math.max(1, Math.floor(screen.w / cell)), rows: Math.max(1, Math.floor(screen.h / cell)) });
 
 /** The modules with an icon on the bar, in order. */
 export function onBar(modules: InstalledModule[], { order, hidden }: Bar): InstalledModule[] {

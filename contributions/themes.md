@@ -1,7 +1,7 @@
 # Make a theme
 
-A theme is one file, `theme.json`, plus any pictures and fonts it uses. There's no code. Every module on the wall picks
-up its colours and fonts by itself.
+A theme is one file, `theme.json`, plus any pictures and fonts it uses. Every module on the wall picks up its colours and
+fonts by itself. The only code a theme can have is [a screensaver](#a-screensaver).
 
 ## 1. Write theme.json
 
@@ -47,6 +47,7 @@ Make a folder next to it, like `../my-theme`, with this in it:
 | `cards` | Optional: up to 12 colours that tiles take in turn. `--card` is still needed: the icon bar uses it |
 | `looks` | Optional: [changing with the hour](#change-with-the-hour) |
 | `fonts` | Optional: [fonts of your own](#3-fonts), at most 8 |
+| `screensaver` | Optional: [a script that draws one](#a-screensaver) |
 
 ### Colours, all required
 
@@ -135,6 +136,21 @@ can also have its own `cards`.
 ```
 
 [Sky](../themes/sky/theme.json) has four. [Midnight](../themes/midnight/theme.json) is the simplest theme to start from.
+
+## A screensaver
+
+A theme can bring a screensaver, like falling snow. Put one script next to `theme.json` and name it:
+
+```json
+"screensaver": "snow.js"
+```
+
+The script works like a module's view: it exports `mount(el, frame)`. [What a screensaver can do](reference.md#screensavers)
+is the same, but it has no settings and no server.
+
+People choose their screensaver separately, so yours joins their list and can run with any theme on. Its colours, like
+`var(--accent)`, are those of the theme that's on, so write your own where it matters. Draw pictures inside the script, as SVG
+or on a canvas: it can't use the other files of your theme.
 
 ## What people can change
 

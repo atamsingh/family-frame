@@ -277,3 +277,20 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .found button { width: 100%; text-align: left; border-radius: 0; padding: 0.5em 0.7em; min-height: 44px; background: none; }
 .found button:hover, .found button:focus-visible { background: var(--field); }
 .found .hint { padding: 0.7em; }
+
+/* It starts black, so nothing flashes on a dark wall. */
+.screensaver { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: #000; color: #fff; font-size: calc(var(--cell) * 0.3); touch-action: none; user-select: none; -webkit-user-select: none; }
+.leave { position: absolute; top: 1.2em; left: 50%; translate: -50%; padding: 0; min-height: 0; display: grid; justify-items: center; gap: 0.5em; font-size: max(calc(var(--cell) * 0.24), 14px); color: #fff; text-shadow: 0 0 0.4em #000; opacity: 0; pointer-events: none; touch-action: none; transition: opacity 0.4s; }
+.leave[data-shown="true"] { opacity: 0.85; pointer-events: auto; }
+.leave svg { width: max(var(--cell), 64px); aspect-ratio: 1; border-radius: 50%; background: rgb(0 0 0 / 0.55); fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; }
+.leave circle { opacity: 0.35; }
+.leave .fill { opacity: 1; stroke-dasharray: 1; stroke-dashoffset: 1; rotate: -90deg; transform-origin: center; }
+.leave[data-holding="false"] .fill { visibility: hidden; }
+.leave[data-holding="true"] .fill { animation: fill var(--hold) linear forwards; }
+@keyframes fill { to { stroke-dashoffset: 0; } }
+.savers { display: flex; flex-wrap: wrap; gap: 1.2em; }
+.savers button { padding: 0; display: grid; justify-items: center; gap: 0.5em; border-radius: 0.6em; }
+.savers button[aria-pressed="true"] { font-weight: 600; }
+.saver { overflow: hidden; border-radius: 0.6em; background: #000; color: #fff; font-size: calc(var(--cell) * 0.3); font-weight: 400; line-height: normal; text-align: left; box-shadow: 0 0 0 1px var(--line); }
+.saver.none { background: none; }
+.savers button[aria-pressed="true"] .saver { box-shadow: 0 0 0 4px var(--accent); }

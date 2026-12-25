@@ -3,7 +3,7 @@ import type { Look, Style } from "./themes.ts";
 
 /** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
 
-/** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame; "away" is a page on /m. */
+/** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame, "screensaver" covers the whole screen, "away" is a page on /m. */
 export type Size = string;
 
 export interface ViewDef {
@@ -261,8 +261,19 @@ export interface Layout {
   bar: Bar;
 }
 
+/** Minutes without a touch before the screensaver starts by itself; 0 is never. */
+export const SAVER_AFTER = [0, 2, 5, 10, 15, 30, 60];
+export interface ScreensaverChoice {
+  /** A module's id, "theme:" and a theme's, or null for none. */
+  chosen: string | null;
+  after: number;
+  /** By screensaver, so one that was set up stays that way while another is chosen. */
+  settings: Record<string, SettingValues>;
+}
+
 /** What a signed-in screen loads. */
 export interface FrameState extends Layout {
+  screensaver: ScreensaverChoice;
   theme: string;
   style: Style;
   people: Member[];
@@ -287,6 +298,8 @@ export interface InstalledTheme {
   hash: string;
   looks: (Look & { from: number })[];
   fonts: { family: string; weight: string; style: string; url: string }[];
+  /** Where its screensaver's script is, if it has one. */
+  screensaver: string | null;
 }
 
 /** What's at a module's link now, when that isn't what is installed. */

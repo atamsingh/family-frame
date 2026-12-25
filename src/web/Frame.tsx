@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
-import { boxOf, fullView, gridFor, isPlaced, onBar, wallFor } from "../layout.ts";
+import { boxOf, fullView, gridFor, isPlaced, onBar, screensaverOf, wallFor } from "../layout.ts";
 import { ApiError, api, goLive, refreshAll } from "./api.ts";
 import { pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
+import { Screensaver } from "./Screensaver.tsx";
 import { Settings } from "./Settings.tsx";
 import { HOME, HOME_WRITING, idleFor, isWriting, stir } from "./idle.ts";
 import { forgetRemoved } from "./saved.ts";
 import { sameThemes, useFonts, useTheme } from "./theme.ts";
 import { alwaysHere, setFamily } from "./who.ts";
 import { WhoButton, WhoDialog } from "./WhoDialog.tsx";
+
+/** Not a module's id, which can't have a #. */
+const SAVER = "#screensaver";
 
 /**
  * The page's own size. Not innerWidth: a touch browser zooms out to fit anything too wide and then reports that wider
@@ -30,7 +34,7 @@ function useScreen() {
 export function Frame({ person, onSignedOut }: { person: { id: string; name: string }; onSignedOut(): void }) {
   const [frame, setFrame] = useState<FrameState | null>(null);
   const [online, setOnline] = useState(true);
-  /** "settings", "builder", or the id of the module whose full page is open. */
+  /** "settings", "builder", SAVER, or the id of the module whose full page is open. */
   const [open, setOpenOnly] = useState<string | null>(null);
   /** The tile that opened it, if one did, or "settings" for a builder opened from there. */
   const [opener, setOpener] = useState<string | null>(null);
@@ -78,7 +82,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   }, [frame?.timezone]);
 
   // A shared screen goes back to the wall by itself. On someone's own, a page stays until they close it.
-  const pageOpen = open !== null && open !== "settings" && open !== "builder";
+  const pageOpen = open !== null && open !== "settings" && open !== "builder" && open !== SAVER;
   useEffect(() => {
     if (!pageOpen) return;
     stir();
@@ -89,6 +93,15 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
     }, 5000);
     return () => clearInterval(timer);
   }, [open]);
+
+  // On a shared screen, the screensaver starts from the wall, where a page that's left open ends up too.
+  const saver = useMemo(() => frame && screensaverOf(frame), [frame]);
+  const after = saver ? frame!.screensaver.after * 60_000 : 0;
+  useEffect(() => {
+    if (!after || open !== null) return;
+    const timer = setInterval(() => !alwaysHere() && idleFor() > after && setOpen(SAVER), 5000);
+    return () => clearInterval(timer);
+  }, [after, open]);
 
   // The wall has the shape of its own screen. Any other screen shows that same wall, as big as fits.
   const grid = useMemo(() => {
@@ -107,13 +120,14 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   const opened = open ? byId.get(open) : undefined;
   const openedView = opened && fullView(opened);
   const close = () => setOpen(null);
+  const saving = open === SAVER && saver;
   const tiles = frame.tiles.filter(isPlaced).filter((t) => byId.get(t.module)?.views.some((v) => v.id === t.view));
   // Opened from the bar, a page shows what the module's first tile on the wall does.
   const from = opened && (tiles.find((t) => t.id === opener) ?? tiles.filter((t) => t.module === opened.id).sort((a, b) => a.y - b.y || a.x - b.x)[0]);
 
   return (
     <div class="frame" data-bar={frame.bar.side} style={{ "--cell": `${cell}px`, "--cols": cols, "--rows": rows, "--bar": bar }}>
-      <main class="wall" data-covered={!!openedView} data-grid={`${grid.cols}x${grid.rows}`}>
+      <main class="wall" data-covered={!!openedView || !!saving} data-grid={`${grid.cols}x${grid.rows}`}>
         {tiles.map((t, i) => {
           const m = byId.get(t.module)!;
           const { x, y, w, h } = boxOf(t);
@@ -153,7 +167,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
         </div>
       )}
 
-      <nav class="bar" aria-label="Pages" style={tileVars({ ...look, cards: undefined })}>
+      <nav class="bar" aria-label="Pages" inert={!!saving} style={tileVars({ ...look, cards: undefined })}>
         <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>
           <svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></svg>
         </button>
@@ -164,10 +178,16 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
         ))}
         <span class="gap">{!online && <span class="offline" role="status">Reconnecting…</span>}</span>
         <WhoButton people={frame.people} />
+        {saver && (
+          <button aria-label="Screensaver" onClick={() => setOpen(SAVER)}>
+            <svg viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+          </button>
+        )}
         <button aria-label="Settings" onClick={() => setOpen("settings")}>
           <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         </button>
       </nav>
+      {saving && <Screensaver key={saving.id} saver={saving} settings={frame.screensaver.settings[saving.id]} screen={screen} cell={cell} onClose={close} />}
       <WhoDialog people={frame.people} />
     </div>
   );

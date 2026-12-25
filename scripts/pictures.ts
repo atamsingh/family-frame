@@ -1,8 +1,8 @@
 /**
  * Makes the pictures for a README, in the folder's own docs folder.
  *
- *   npm run pictures -- ../family-frame-module-clock   a module: views.png, themes.png and, with a full page, page.png
- *   npm run pictures -- ../my-theme               a theme: theme.png, a tall wall, a wide one and a full page in each of its looks
+ *   npm run pictures -- ../family-frame-module-clock   a module: views.png, themes.png and, with one, page.png and screensaver.png
+ *   npm run pictures -- ../my-theme               a theme: theme.png, a tall wall, a wide one and a full page in each of its looks, and its screensaver.png
  *
  * Checks module.json or theme.json first, the same way a frame does. Draws modules by themselves, with no server behind
  * them, so views that need theirs show example data or an error. Uses the Chrome on this computer; set CHROME to use
@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { Manifest } from "../src/contract.ts";
-import { gridFor, parseSize } from "../src/layout.ts";
+import { gridFor, parseSize, screensaverView } from "../src/layout.ts";
 import { FACE_CSS } from "../src/people.ts";
 import { parseManifest } from "../src/server/modules.ts";
 import { fillSettings, settingsOf } from "../src/settings.ts";
@@ -113,7 +113,14 @@ async function drawModule(): Promise<[string, string][]> {
     const look = onPage(lookAt(shipped[0], hour));
     return `<div class="band" style="${wear(look, 45)}">${tile({ module: manifest.id, view: pageView.id, size: "full", w: 12, h: 20 }, 45, look, 0)}</div>`;
   }).join("")}</div>`;
-  return [["views", page(all)], ["themes", page(themes)], ...(pages ? [["page", page(pages)] as [string, string]] : [])];
+  const saver = screensaverView(manifest);
+  return [...(all.includes("data-shot") ? [["views", page(all)], ["themes", page(themes)]] as [string, string][] : []), ...(saver ? [drawSaver(manifest.id, saver.id, day)] : []), ...(pages ? [["page", page(pages)] as [string, string]] : [])];
+}
+
+/** On a tall screen and a wide one. */
+function drawSaver(module: string, view: string, look: Look): [string, string] {
+  const shot = (w: number, h: number, cell: number) => `<div style="${wear(look, cell)};width:${w * cell}px;height:${h * cell}px;background:#000;color:#fff;font-family:${attr(look.vars["--font"])}">${tile({ module, view, size: "screensaver", w, h }, cell, look, 0).replace(/width:[^;]+;height:[^;]+;/, `width:${w * cell}px;height:${h * cell}px;margin:0;border:0;border-radius:0;box-shadow:none;background:none;`)}</div>`;
+  return ["screensaver", page(`<div style="display:flex;gap:24px;align-items:flex-start">${shot(12, 21, 28)}${shot(21, 12, 40)}</div>`)];
 }
 
 /** Every look on a tall wall and a wide one, with the frame's own margins, then a full page and the colours by themselves. */
@@ -137,7 +144,9 @@ async function drawTheme(): Promise<[string, string][]> {
     <div class="band" style="${wear(onPage(look), cell)}">${tile({ module: "tally", view: "page", size: "full", w: 14, h: 8 }, cell, onPage(look), 0)}
       <div class="colours">${["--ink", "--dim", "--accent", "--danger"].map((c) => `<b style="color:var(${c})">${c}</b>`).join("")}<span style="background:var(--field)">--field</span><span style="background:var(--accent);color:var(--on-accent)">--on-accent</span><i>--line</i></div></div>
   </div></div>`).join("");
-  return [["theme", page(body, theme.css)]];
+  if (!theme.screensaver) return [["theme", page(body, theme.css)]];
+  modules.set("saver", { manifest: { id: "saver", settings: [] as Manifest["settings"] } as Manifest, code: await readFile(join(folder, theme.screensaver), "utf8") });
+  return [["theme", page(body, theme.css)], drawSaver("saver", "screensaver", theme.looks[0])];
 }
 
 const isTheme = await access(join(folder, "theme.json")).then(() => true, () => false);

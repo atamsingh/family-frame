@@ -79,6 +79,7 @@ export class Themes {
         id, name: theme.name, description: theme.description, version: theme.version, link, commit, tag, hash,
         looks: theme.looks.map((l) => ({ ...l, vars: Object.fromEntries(Object.entries(l.vars).map(([k, v]) => [k, mapFiles(v, at)])) as typeof l.vars })),
         fonts: theme.fonts.map(({ file, ...f }) => ({ ...f, url: at(file) })),
+        screensaver: theme.screensaver ? at(theme.screensaver) : null,
       };
     });
   }

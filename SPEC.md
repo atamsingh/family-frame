@@ -61,9 +61,18 @@ full pages, are for touch.
 - A newly installed module goes on the wall by itself if there's room. One that's removed and installed again goes back
   where it was.
 
+### The screensaver
+
+- It covers the whole screen, icon bar and all. It comes from a module's `screensaver` view or from a theme, and people choose
+  one in Settings, or none. The choice doesn't depend on the theme that's on.
+- With one chosen, its button is on the icon bar next to Settings. It can also start by itself, 2 to 60 minutes after the last
+  touch. That's off at first, only happens from the wall, and never on a screen that's always one person's.
+- The rails close it, the same way for all of them: touch the screen, then hold the X at the top for three seconds. A child's
+  tap doesn't. Escape works too. Other touches go to the screensaver.
+
 ## 3. Themes
 
-A theme is only data: colours, fonts, corners and a backdrop. The frame wears one, chosen in Settings. A theme is a
+A theme is data: colours, fonts, corners and a backdrop. The frame wears one, chosen in Settings. A theme is a
 `theme.json` with any pictures and fonts it uses, added from a repo or link the same way as a module, and pinned like one.
 
 - **The rails pass the theme on to every view** as CSS variables, plus whether it is light or dark. Views redraw by
@@ -71,7 +80,8 @@ A theme is only data: colours, fonts, corners and a backdrop. The frame wears on
 - **Following it is optional.** A module can use all of it, some of it or none, and look however it likes inside its tile.
 - A module's `icon.svg` is used as a shape. The theme gives it its colour, so it shows on light and dark.
 - Every theme must keep text readable. The rails measure it, and refuse one that's too faint.
-- A theme can't load anything from other sites, and has no code, so adding one is safe.
+- A theme's own values can't load anything from other sites. Its only code is a screensaver, if it brings one. That runs like a
+  module's view, so people are told to only add themes they trust.
 - Five themes come with the rails, in the same format. Any theme can be removed except the one that's on, so there's
   always one. The ones that came with the frame can be added back.
 - A theme has nothing saved to lose, so updating one is adding its link again.

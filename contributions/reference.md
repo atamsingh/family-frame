@@ -31,7 +31,7 @@ These are planned, so don't rely on them:
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
-bar; a module can have one. People can hide that icon and move the bar to any side, so open the page from your tiles too,
+bar; a module can have one. `screensaver` covers the whole screen. [More below](#screensavers). People can hide the icon and move the bar to any side, so open the page from your tiles too,
 and don't count on its shape. A view's id is never shown, but saved walls point at it.
 
 **Limits:** each file is one file of at most 5 MB. `views.js` and `server.js` can't import other files of yours.
@@ -271,6 +271,30 @@ server half: never send it to a view, log it or put it in shared state.
 
 Your server half is started again when someone changes any of these choices.
 
+
+## Screensavers
+
+A view with the size `screensaver` covers the whole screen, icon bar and all. People choose one in Settings under
+Screensaver, or none. It can start by itself, or with its button on the bar. A module can have one, next to its other
+views or as its only view. [A theme can bring one too](themes.md#a-screensaver).
+
+```json
+"views": [{ "id": "fish", "sizes": ["screensaver"] }]
+```
+
+It's mounted when it starts and tidied up when it closes. `frame.cols` and `frame.rows` are the whole cells that fit on the
+screen. The screen can be a little bigger, so fill `el` with `100%`.
+
+- **Closing is the frame's job.** A touch shows an X at the top for five seconds, and holding it for three seconds closes the
+  screensaver. `frame.close` and `frame.openFull` do nothing, and `frame.who` and `frame.pick` give nobody.
+- **Touches reach you**, so something can happen when a child taps it. Leave the top middle free of things to press.
+- **Keep everything moving, and mostly dark.** The same bright picture in one place for hours can stay visible on a
+  screen forever. It starts black, with white text. Move clocks and words too.
+- **It runs for hours on a slow tablet.** Move things with CSS `transform` and `opacity`, or draw on one canvas at 30 frames
+  a second at most. Stop when `document.hidden`, and don't let anything grow.
+- The wall stays on underneath, hidden.
+- It also shows live and small in Settings, with `frame.example` on. Size everything from `--cell` or in `%`.
+- Settings work like a tile's. Use `views` in a setting for those that only the screensaver has.
 
 ## Helpers
 

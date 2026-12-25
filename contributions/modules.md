@@ -96,6 +96,10 @@ It's a big tile, so lay it out on the grid too:
 }
 ```
 
+### A screensaver
+
+Add a view with the size `screensaver`. It covers the whole screen while nobody's using it. [What to know](reference.md#screensavers)
+
 ## 4. Let people set it up
 
 List what can be set in `module.json`:
