@@ -9,6 +9,22 @@ const server = (says: string) => `export default (rails) => ({
   },
 })`;
 
+test("a module that came with the frame is updated when the frame brings a newer one", async () => {
+  const db = await testDb();
+  let f = await open(db);
+  await f.enter();
+  const { version } = (await f.call("GET", "/api/frame")).body.modules[0];
+  assert.deepEqual((await f.call("GET", "/api/updates")).body, {});
+  // As if it was installed with an older frame.
+  await db.query("UPDATE modules SET hash = 'older', manifest = jsonb_set(manifest, '{version}', '\"0.9.0\"') WHERE id = 'clock'");
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  assert.deepEqual((await f.call("GET", "/api/updates")).body, { clock: { version } });
+  assert.equal((await f.call("POST", "/api/modules/clock/update")).status, 200);
+  const clock = (await f.call("GET", "/api/frame")).body.modules[0];
+  assert.deepEqual([clock.version, clock.previous], [version, "0.9.0"]);
+});
+
 test("an update waits to be asked for, keeps what was saved, and can be undone", async () => {
   const db = await testDb();
   let f = await open(db);

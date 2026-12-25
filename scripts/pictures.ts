@@ -2,7 +2,7 @@
  * Makes the pictures for a README, in the folder's own docs folder.
  *
  *   npm run pictures -- ../family-frame-clock     a module: views.png, themes.png and, with a full page, page.png
- *   npm run pictures -- ../my-theme               a theme: theme.png, a wall and a full page in each of its looks
+ *   npm run pictures -- ../my-theme               a theme: theme.png, a tall wall, a wide one and a full page in each of its looks
  *
  * Checks module.json or theme.json first, the same way a frame does. Draws modules by themselves, with no server behind
  * them, so views that need theirs show example data or an error. Uses the Chrome on this computer; set CHROME to use
@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { Manifest } from "../src/contract.ts";
-import { parseSize } from "../src/layout.ts";
+import { gridFor, parseSize } from "../src/layout.ts";
 import { parseManifest } from "../src/server/modules.ts";
 import { fillSettings, settingsOf } from "../src/settings.ts";
 import { type Look, type Theme, lookAt, mapFiles, parseTheme } from "../src/themes.ts";
@@ -57,8 +57,9 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
   .band h2 { display: inline-block; margin: 0 0 16px; padding: 4px 14px; border-radius: 8px; background: var(--card); font: 700 24px/1.3 var(--font-display); }
   .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; } .row + .row { margin-top: 28px; }
   .tile { background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); overflow: hidden; font-size: calc(var(--cell) * .3); }
-  .two { display: grid; grid-template-columns: 1fr 1fr; } .wall { position: relative; height: 690px; } .wall > div { position: absolute; padding: 3px; }
-  .wall .tile { zoom: .985; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; } .looks { display: flex; justify-content: space-between; margin-bottom: 20px; } .looks > div:last-child { width: 640px; display: grid; gap: 20px; align-content: start; }
+  .screen { background: var(--backdrop); color: var(--ink); font-family: var(--font); display: grid; place-content: center; overflow: hidden; } .wall { position: relative; } .wall > div { position: absolute; }
+  .wall figure, .wall .tile { width: 100% !important; height: 100% !important; } .bar { height: 100%; background: var(--card); border: var(--card-border); border-radius: var(--radius); }
   .colours { margin-top: 20px; padding: 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--card); border-radius: 12px; font-size: 20px; }
   .colours span { padding: 6px 14px; border-radius: 8px; } .colours i { border-top: 3px solid var(--line); flex-basis: 100%; font-style: normal; }
   figcaption { display: inline-block; margin-top: 6px; padding: 1px 9px; border-radius: 6px; background: var(--card); font-size: 16px; }
@@ -111,17 +112,27 @@ async function drawModule(): Promise<[string, string][]> {
   return [["views", page(all)], ["themes", page(themes)], ...(pages ? [["page", page(pages)] as [string, string]] : [])];
 }
 
-/** A wall and a full page in every look, with the modules in this repo. */
+/** Every look on a tall wall and a wide one, with the frame's own margins, then a full page and the colours by themselves. */
 async function drawTheme(): Promise<[string, string][]> {
   const theme = await readTheme(folder);
   await Promise.all([addModule(here("../modules/clock")), addModule(here("../contributions/starter"))]);
-  const wall = [["clock", "digital", "12x5", 0, 0], ["clock", "date", "4x4", 0, 5], ["clock", "face", "4x4", 4, 5], ["tally", "count", "4x3", 8, 5], ["clock", "words", "6x4", 0, 9], ["tally", "count", "6x4", 6, 9], ["clock", "day", "12x2", 0, 13]] as const;
-  const cell = 45;
-  const body = theme.looks.map((look) => `<div class="two">
-    <div class="band" style="${wear(look, cell)}"><div class="wall">${wall.map(([module, view, size, x, y], i) => `<div style="left:${x * cell}px;top:${y * cell}px">${tile({ module, view, size, ...parseSize(size)! }, cell, look, i)}</div>`).join("")}</div></div>
-    <div class="band" style="${wear(onPage(look), cell)}">${tile({ module: "tally", view: "page", size: "full", w: 12, h: 9 }, cell, onPage(look), 0)}
+  type Spot = readonly [module: string, view: string, size: string, x: number, y: number];
+  const tall: Spot[] = [["clock", "digital", "12x5", 0, 0], ["clock", "date", "4x4", 0, 5], ["clock", "face", "4x4", 4, 5], ["tally", "count", "4x3", 8, 5], ["clock", "words", "6x4", 0, 9], ["tally", "count", "6x4", 6, 9], ["clock", "day", "12x2", 0, 14]];
+  const wide: Spot[] = [["clock", "digital", "12x5", 0, 0], ["clock", "face", "6x6", 13, 0], ["clock", "words", "6x4", 0, 6], ["tally", "count", "6x4", 6, 6], ["clock", "date", "4x4", 13, 7]];
+  /** A screen of w by h real pixels, drawn at `scale`. */
+  const wall = (look: Look, w: number, h: number, scale: number, spots: Spot[]) => {
+    const { cols, rows, barRows } = gridFor(w, h, 12);
+    const cell = Math.floor(Math.min(w / cols, h / rows)) * scale;
+    const at = (x: number, y: number, tw: number, th: number, inside: string) => `<div style="left:${x * cell}px;top:${y * cell}px;width:${tw * cell}px;height:${th * cell}px;padding:${cell * 0.07}px">${inside}</div>`;
+    const tiles = spots.map(([module, view, size, x, y], i) => at(x, y, parseSize(size)!.w, parseSize(size)!.h, tile({ module, view, size, ...parseSize(size)! }, cell, look, i))).join("");
+    return `<div class="screen" style="${wear(look, cell)};width:${w * scale}px;height:${h * scale}px"><div class="wall" style="width:${cols * cell}px;height:${rows * cell}px">${tiles}${at(0, rows - barRows, cols, barRows, '<div class="bar"></div>')}</div></div>`;
+  };
+  const cell = 40;
+  const body = theme.looks.map((look) => `<div class="looks">${wall(look, 1080, 1920, 0.5, tall)}<div>
+    ${wall(look, 1920, 1080, 1 / 3, wide)}
+    <div class="band" style="${wear(onPage(look), cell)}">${tile({ module: "tally", view: "page", size: "full", w: 14, h: 8 }, cell, onPage(look), 0)}
       <div class="colours">${["--ink", "--dim", "--accent", "--danger"].map((c) => `<b style="color:var(${c})">${c}</b>`).join("")}<span style="background:var(--field)">--field</span><span style="background:var(--accent);color:var(--on-accent)">--on-accent</span><i>--line</i></div></div>
-  </div>`).join("");
+  </div></div>`).join("");
   return [["theme", page(body, theme.css)]];
 }
 

@@ -5,7 +5,13 @@ up its colours and fonts by itself.
 
 ## 1. Write theme.json
 
-Make a folder next to this repo, like `../my-theme`, with this in it:
+You need Node 20.19 or newer, and a copy of this repo:
+
+```bash
+git clone https://github.com/atamsingh/family-frame && cd family-frame && npm install
+```
+
+Make a folder next to it, like `../my-theme`, with this in it:
 
 ```json
 {
@@ -38,9 +44,9 @@ Make a folder next to this repo, like `../my-theme`, with this in it:
 | `version`, `contract` | Like `1.0.0`, and `1` |
 | `dark` | `true` when text is light on dark |
 | `vars` | The variables below |
-| `cards` | Optional: a list of colours that tiles take in turn, in place of `--card` |
+| `cards` | Optional: up to 12 colours that tiles take in turn. `--card` is still needed: the icon bar uses it |
 | `looks` | Optional: [changing with the hour](#change-with-the-hour) |
-| `fonts` | Optional: [fonts of your own](#fonts) |
+| `fonts` | Optional: [fonts of your own](#3-fonts), at most 8 |
 
 ### Colours, all required
 
@@ -64,7 +70,7 @@ anything could be behind it.
 
 ### Styles, all optional
 
-These take any CSS that fits.
+These take any CSS value that fits, but not `;`, `{ }`, `@`, `\`, `//` or `image-set`.
 
 | Variable | For | Without it |
 |---|---|---|
@@ -78,11 +84,19 @@ These take any CSS that fits.
 ## 2. The picture behind the wall
 
 Put pictures next to `theme.json` and name them in `--backdrop`, like `url(waves.svg)`. SVG is best: it's small, and
-sharp on any screen. PNG, JPG and WebP work too, up to 3 MB each. Pictures can't come from other sites.
+sharp on any screen. PNG, JPG and WebP work too, up to 3 MB each. Pictures can't come from other sites. File names can have letters, numbers,
+dashes and underscores, and a theme can have 20 files, fonts included.
 
-- **Tiles cover most of it.** On a full wall you mostly see the edges, the gaps and the bottom. Make shapes big and calm.
-- **It has to work tall, wide and on a phone.** Anchor pictures to an edge, like `bottom / 100% 30% no-repeat`. For an SVG
-  that should stretch to that size, add `preserveAspectRatio="none"` to it.
+- **Tiles cover most of it.** They go almost to the edges: a 1080 by 1920 wall has about 20 pixels above them, and 6
+  at the sides. You see the backdrop between tiles, where there are none, and at the bottom. Make shapes big and
+  calm, and don't count on a border along an edge.
+- **It has to work tall, wide and on a phone.** There are two good ways to place a picture:
+
+  | | For | In the SVG |
+  |---|---|---|
+  | `bottom / 100% 30% no-repeat` | One that may stretch, like hills | `preserveAspectRatio="none"` |
+  | `bottom / auto 24% repeat-x` | One that must keep its shape, like trees | Leave that out, or it gets squashed |
+
 - **Keep it still.** The wall is on all day.
 
 ## 3. Fonts
@@ -110,7 +124,8 @@ them.
 ## Change with the hour
 
 A theme can have several `looks`. Each starts at its hour and lasts until the next one. It only needs what's different;
-everything else comes from the top of the file.
+everything else comes from the top of the file. Before the first hour, the last look carries on from the evening. A look
+can also have its own `cards`.
 
 ```json
 "looks": [
@@ -123,7 +138,8 @@ everything else comes from the top of the file.
 
 ## 4. Look at it
 
-This checks your theme the way a frame does, then draws a wall in each of its looks (needs Chrome):
+This checks your theme the way a frame does, then draws a tall wall and a wide one in each of its looks, so you can see
+the evening at noon. It needs Chrome.
 
 ```bash
 npm run pictures -- ../my-theme
@@ -132,18 +148,18 @@ npm run pictures -- ../my-theme
 Open `docs/theme.png` in your folder. Is everything easy to read from a few steps back? Do the tiles stand out from the
 backdrop?
 
-To see it on a real wall, run each of these in its own terminal:
+To see it on a real wall, run each of these in its own terminal. If a port is taken, put `PORT=4900` in front.
 
 ```bash
-npm install && npm run dev
+npm run dev
 ```
 
 ```bash
 npm run examples -- ../my-theme
 ```
 
-Open `http://localhost:4800`, then Settings, Themes, Add a theme, and paste `http://localhost:4801/<your id>`. After a
-change, add the same link again.
+Open `http://localhost:4800`. The first time, it asks you to create an account, which stays on your computer. Then go to
+Settings, Themes, Add a theme, and paste `http://localhost:4801/<your id>`. After a change, add the same link again.
 
 ## 5. Share it
 
