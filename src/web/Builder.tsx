@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { DENSITIES, type FrameState, type InstalledModule, type Layout, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
+import { DENSITIES, type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
 import { addView, arrange, boxOf, gridFor, isPlaced, parseSize, type Placed, settle, tileSizes } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import type { Look } from "../themes.ts";
@@ -48,7 +48,7 @@ function Library({ modules, look, shape, verb, settings, onPick }: {
                 const { w, h } = parseSize(size!)!;
                 return (
                   <button key={v.id} aria-label={`${verb} ${m.name}, view ${i + 1} of ${views.length}`} onClick={() => onPick(m, v)}>
-                    <Preview module={m} view={v.id} size={size!} cell={Math.floor(Math.min(190 / w, 96 / h))} look={look} settings={settings} index={i} />
+                    <Preview module={m} view={v.id} size={size!} cell={Math.floor(Math.min(190 / w, 96 / h))} look={look} settings={settings} index={i} example />
                   </button>
                 );
               })}
@@ -112,7 +112,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
     change({ tiles });
     setPicked(id);
   };
-  const setSetting = (t: Tile, id: string, value: string | boolean) =>
+  const setSetting = (t: Tile, id: string, value: SettingValue) =>
     change({ tiles: draft.tiles.map((x) => (x.id === t.id ? { ...x, settings: { ...x.settings, [id]: value } } : x)) }, `${t.id} ${id}`);
   const remove = (id: string) => {
     change({ tiles: draft.tiles.filter((t) => t.id !== id) });
@@ -251,7 +251,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
             {pickedSettings.length > 0 && (
               <section>
                 <h3>Settings</h3>
-                <TileSettings tile={pickedTile.id} defs={pickedSettings} values={fillSettings(pickedSettings, pickedTile.settings)} onChange={(id, v) => setSetting(pickedTile, id, v)} />
+                <TileSettings key={pickedTile.id} module={pickedModule.id} tile={pickedTile.id} defs={pickedSettings} values={fillSettings(pickedSettings, pickedTile.settings)} onChange={(id, v) => setSetting(pickedTile, id, v)} />
               </section>
             )}
             <section>

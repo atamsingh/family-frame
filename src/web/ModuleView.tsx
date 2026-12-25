@@ -14,6 +14,8 @@ interface Props {
   cell: number;
   /** The tile's own; without them it shows its defaults. */
   settings?: SettingValues;
+  /** Not a tile of theirs, only what one would look like. */
+  example?: boolean;
   openFull(): void;
   close(): void;
   /** The theme it's shown in, when that isn't the frame's own. */
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** One view, drawn by its module inside a shadow root so its styles can't get out, or the wall's in. */
-export function ModuleView({ module, view, size, cols, rows, cell, settings, openFull, close, look }: Props) {
+export function ModuleView({ module, view, size, cols, rows, cell, settings, example = false, openFull, close, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   // The newest callbacks, without drawing the view again each time they change.
@@ -45,7 +47,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, ope
 
     const frame: ViewFrame = {
       view, size, cols, rows, cell,
-      settings: JSON.parse(values),
+      settings: JSON.parse(values), example,
       call: (path, body) => api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body),
       openFull: () => doors.current.openFull(),
       close: () => doors.current.close(),
@@ -77,7 +79,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, ope
         console.error(`module ${module.id}, view ${view}, closing:`, e);
       }
     };
-  }, [module.id, module.hash, view, size, cols, rows, cell, look, values]);
+  }, [module.id, module.hash, view, size, cols, rows, cell, look, values, example]);
 
   const problem = module.error ?? error;
   return (

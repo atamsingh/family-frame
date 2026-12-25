@@ -28,7 +28,13 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
   const [frame, setFrame] = useState<FrameState | null>(null);
   const [online, setOnline] = useState(true);
   /** "settings", "builder", or the id of the module whose full page is open. */
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpenOnly] = useState<string | null>(null);
+  /** The tile that opened it, if one did. */
+  const [opener, setOpener] = useState<string | null>(null);
+  const setOpen = (page: string | null, tile: string | null = null) => {
+    setOpenOnly(page);
+    setOpener(tile);
+  };
   const screen = useScreen();
   const look = useTheme(frame?.theme);
 
@@ -63,6 +69,8 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
   const openedView = opened && full(opened.views);
   const close = () => setOpen(null);
   const tiles = frame.tiles.filter(isPlaced).filter((t) => byId.get(t.module)?.views.some((v) => v.id === t.view));
+  // Opened from the bar, a page shows what the module's first tile on the wall does.
+  const from = opened && (tiles.find((t) => t.id === opener) ?? tiles.filter((t) => t.module === opened.id).sort((a, b) => a.y - b.y || a.x - b.x)[0]);
 
   return (
     <div class="frame" style={{ "--cell": `${cell}px`, "--cols": grid.cols, "--rows": wallRows, "--bar": grid.barRows }}>
@@ -77,7 +85,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
             >
               <ModuleView
                 module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings}
-                openFull={() => full(m.views) && setOpen(m.id)} close={close}
+                openFull={() => full(m.views) && setOpen(m.id, t.id)} close={close}
               />
             </section>
           );
@@ -100,7 +108,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
       {openedView && (
         <div class="page">
           <ModuleView
-            key={opened.id} module={opened} view={openedView.id} size="full" cols={grid.cols} rows={wallRows} cell={cell}
+            key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={grid.cols} rows={wallRows} cell={cell} settings={from?.settings}
             openFull={() => {}} close={close}
           />
         </div>

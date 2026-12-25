@@ -1,6 +1,6 @@
 # Family Frame: rails and module contract
 
-Draft 6, 2026-12-25. The exact functions a module gets are in `src/contract.ts`.
+Draft 7, 2026-12-25. The exact functions a module gets are in `src/contract.ts`.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
 
@@ -168,6 +168,11 @@ answers with the tile, and give them to the view.
 | `switch` | `true` or `false` | `false` |
 | `choice` | The chosen option's `value` | The first option |
 | `timezone` | A name like `Asia/Kolkata`, or empty for the screen's own | Empty |
+| `lookup` | What was picked, as `{ "value", "label" }`, or `null` | `null` |
+
+A `lookup` is a search box, for lists only the module knows: places, calendars, playlists. It names an address on the
+module's own server, like `"from": "places"`. The rails ask `places?q=…` with what was typed, which is empty at first,
+and the server answers with a list of `{ "value", "label" }`. People see the label; the module uses the value.
 
 - The view reads `frame.settings`. Every setting it has is there, so it never has to check for a missing one. It is
   drawn again when one changes, and the builder shows changes live before anything is saved.
@@ -176,9 +181,11 @@ answers with the tile, and give them to the view.
 - Only what differs from the defaults is saved. When an update changes a default, tiles that never touched it follow.
 - When an update drops a setting or an option, tiles fall back to the default instead of breaking.
 - These are for how one tile looks, and every signed-in screen can see them. What the whole module needs, such as an
-  account or a key, belongs in its setup. A full page isn't a tile, so it gets the defaults.
-- A list of choices that only the module's server knows, such as which calendars there are, isn't possible yet. We add
-  it with the first module that needs it.
+  account or a key, belongs in its setup.
+- A full page gets the settings of the tile that opened it. Opened from the bar, it gets those of the module's first
+  tile on the wall, from the top left.
+- Where people are choosing between views, `frame.example` is true. A view that needs setting up first can show made-up
+  data there. It must never do that on the wall.
 
 ### Setup
 
@@ -277,6 +284,7 @@ Neither module knows the other exists. If the calendar is installed a month late
 | Its view id, its size in cells, and the cell size in pixels | Draw to fit |
 | `settings` | This tile's settings, defaults filled in |
 | `call` | Talk to its own server code |
+| `example` | Whether it's only being looked at, before it's on the wall |
 | `openFull`, `close` | Open or leave its full page |
 | `onRefresh` | Redraw when its server says so |
 | `isDark`, `onTheme` | Follow the theme without CSS |

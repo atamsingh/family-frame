@@ -49,7 +49,7 @@ export function About({ module: m, theme, onBack }: { module: InstalledModule; t
               <div class="sizes" key={v.id}>
                 {v.sizes.map((s) => (
                   <figure key={s.size}>
-                    <Preview key={shown} module={m} view={v.id} size={s.size} cell={cell} look={look} index={i} />
+                    <Preview key={shown} module={m} view={v.id} size={s.size} cell={cell} look={look} index={i} example />
                     <figcaption>{s.w} × {s.h}</figcaption>
                   </figure>
                 ))}

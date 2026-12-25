@@ -1,4 +1,4 @@
-import type { SettingDef, SettingValues } from "./contract.ts";
+import type { Found, SettingDef, SettingValue, SettingValues } from "./contract.ts";
 
 /** "" is a time zone too: the screen's own. */
 export function isTimeZone(zone: string) {
@@ -13,11 +13,14 @@ export function isTimeZone(zone: string) {
 
 export const MAX_TEXT = 200;
 
-export function fits(def: SettingDef, value: unknown): value is string | boolean {
+export const isFound = (v: any): v is Found => [v?.value, v?.label].every((s) => typeof s === "string" && s && s.length <= MAX_TEXT);
+
+export function fits(def: SettingDef, value: unknown): value is SettingValue {
   switch (def.type) {
     case "switch": return typeof value === "boolean";
     case "text": return typeof value === "string" && value.length <= MAX_TEXT;
     case "choice": return def.options.some((o) => o.value === value);
+    case "lookup": return value === null || isFound(value);
     case "timezone": return typeof value === "string" && value.length <= 60 && isTimeZone(value);
   }
 }
@@ -33,7 +36,8 @@ export function keepSettings(defs: SettingDef[], values: unknown): SettingValues
   const given = (values && typeof values === "object" ? values : {}) as Record<string, unknown>;
   return Object.fromEntries(defs.flatMap((d) => {
     const v = Object.hasOwn(given, d.id) ? given[d.id] : undefined;
-    return fits(d, v) && v !== d.default ? [[d.id, v]] : [];
+    if (!fits(d, v) || v === d.default) return [];
+    return [[d.id, isFound(v) ? { value: v.value, label: v.label } : v]];
   }));
 }
 

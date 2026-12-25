@@ -1,6 +1,7 @@
-import { useMemo } from "preact/hooks";
-import type { SettingDef, SettingValues } from "../contract.ts";
-import { MAX_TEXT } from "../settings.ts";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { Found, SettingDef, SettingValue, SettingValues } from "../contract.ts";
+import { MAX_TEXT, isFound } from "../settings.ts";
+import { api } from "./api.ts";
 
 /** Browsers still list these places under old names. Both names work everywhere. */
 const RENAMED: Record<string, string> = {
@@ -38,14 +39,79 @@ function TimeZones({ id, value, onChange }: { id: string; value: string; onChang
   );
 }
 
+/** A search box whose answers come from the module's server. */
+function Lookup({ id, address, value, onChange }: { id: string; address: string; value: Found | null; onChange(value: Found | null): void }) {
+  /** What's being typed; null when they aren't searching. */
+  const [query, setQuery] = useState<string | null>(null);
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (query === null) return;
+    let gone = false;
+    const timer = setTimeout(async () => {
+      try {
+        const answer = await api<unknown>("GET", `${address}?q=${encodeURIComponent(query.trim())}`);
+        if (gone) return;
+        setFound(Array.isArray(answer) ? answer.filter(isFound).slice(0, 50) : []);
+        setError(null);
+      } catch (e) {
+        if (!gone) setError((e as Error).message);
+      }
+    }, query ? 300 : 0);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [query, address]);
+
+  const stop = () => {
+    setQuery(null);
+    setFound(null);
+    setError(null);
+  };
+  const pick = (f: Found | null) => {
+    onChange(f);
+    stop();
+  };
+  return (
+    <>
+      <div class="search">
+        <input
+          id={id} type="search" autocomplete="off" spellcheck={false} placeholder="Search" value={query ?? value?.label ?? ""}
+          onFocus={(e) => {
+            e.currentTarget.select();
+            if (query === null) setQuery("");
+          }}
+          onInput={(e) => setQuery(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && found?.length) pick(found[0]);
+            else if (e.key === "Escape") stop();
+          }}
+        />
+        {value && <button class="quiet" onClick={() => pick(null)}>Clear</button>}
+      </div>
+      {error && <p class="error" role="alert">{error}</p>}
+      {!error && found && (found.length > 0 || query?.trim()) && (
+        <ul class="found" aria-label="Found">
+          {found.map((f) => <li key={f.value + f.label}><button onClick={() => pick(f)}>{f.label}</button></li>)}
+          {!found.length && <li class="hint">Nothing found.</li>}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /** The form for one tile's settings, drawn from what its module says it has. */
-export function TileSettings({ tile, defs, values, onChange }: { tile: string; defs: SettingDef[]; values: SettingValues; onChange(id: string, value: string | boolean): void }) {
+export function TileSettings({ module, tile, defs, values, onChange }: {
+  module: string; tile: string; defs: SettingDef[]; values: SettingValues; onChange(id: string, value: SettingValue): void;
+}) {
   return (
     <div class="fields">
       {defs.map((d) => {
         const id = `setting-${tile}-${d.id}`;
         const value = values[d.id];
-        const set = (v: string | boolean) => onChange(d.id, v);
+        const set = (v: SettingValue) => onChange(d.id, v);
         return (
           <div key={id} class={d.type}>
             <label for={id}>{d.label}</label>
@@ -57,6 +123,7 @@ export function TileSettings({ tile, defs, values, onChange }: { tile: string; d
               </select>
             )}
             {d.type === "timezone" && <TimeZones id={id} value={value as string} onChange={set} />}
+            {d.type === "lookup" && <Lookup id={id} address={`/modules/${module}/${d.from}`} value={value as Found | null} onChange={set} />}
             {d.hint && <small>{d.hint}</small>}
           </div>
         );

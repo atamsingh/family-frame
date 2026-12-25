@@ -55,7 +55,8 @@ different time zones.
 ## Write a module
 
 Copy one of the folders in `examples/`. [Clock](https://github.com/atamsingh/family-frame-clock) is a fuller example, in
-a repo of its own. The exact functions a module gets are in `src/contract.ts`.
+a repo of its own, and [Weather](https://github.com/atamsingh/family-frame-weather) also has a server half, with a
+schedule and a search. The exact functions a module gets are in `src/contract.ts`.
 
 - `views.js` exports `mount(el, frame)`. It draws into `el` and may return a cleanup function. `1em` is 0.3 of a cell.
   The theme arrives as CSS variables, listed in SPEC.md section 3. Use them or don't.

@@ -22,8 +22,21 @@ export type SettingDef = {
   | { type: "choice"; default: string; options: { value: string; label: string }[] }
   /** Like "Asia/Kolkata"; "" is the screen's own. */
   | { type: "timezone"; default: string }
+  /**
+   * Found by searching. The rails ask this module's server: GET <from>?q=<what was typed>, which is empty at first, and
+   * it answers with a list of Found.
+   */
+  | { type: "lookup"; default: null; from: string }
 );
-export type SettingValues = Record<string, string | boolean>;
+export interface Found {
+  /** For the module. */
+  value: string;
+  /** For people. */
+  label: string;
+}
+/** A lookup nobody has filled in yet is null. */
+export type SettingValue = string | boolean | Found | null;
+export type SettingValues = Record<string, SettingValue>;
 
 export interface Manifest {
   id: string;
@@ -100,8 +113,14 @@ export interface ViewFrame {
   cell: number;
   /** This tile's settings: every one its view has, defaults filled in. The view is drawn again when they change. */
   settings: SettingValues;
+  /**
+   * True where people are looking at what a view is like, not at a tile of their own. A view that would be empty until
+   * it's set up can show made-up data then.
+   */
+  example: boolean;
   /** Asks this module's server: GET, or POST when there is a body. Returns the JSON answer. */
   call(path: string, body?: unknown): Promise<any>;
+  /** Opens this module's full page, which gets the settings of the tile that opened it. */
   openFull(): void;
   close(): void;
   onRefresh(handler: () => void): void;

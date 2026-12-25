@@ -39,6 +39,8 @@ test("a manifest with settings that don't add up says what's wrong", () => {
     [[{ id: "a", label: "A", type: "choice" }], /needs options/],
     [[{ id: "a", label: "A", type: "choice", options: [{ value: "x", label: "X" }], default: "y" }], /default that doesn't fit/],
     [[{ id: "a", label: "A", type: "timezone", default: "Mars/Olympus" }], /default that doesn't fit/],
+    [[{ id: "a", label: "A", type: "lookup" }], /needs "from"/],
+    [[{ id: "a", label: "A", type: "lookup", from: "../../api/frame" }], /needs "from"/],
     [[{ id: "a", label: "A", type: "text", views: ["zzz"] }], /view that doesn't exist/],
   ];
   for (const [settings, why] of bad) assert.throws(() => manifest(settings), why);
@@ -82,4 +84,21 @@ test("walls and modules from before there were settings still work", async () =>
   const frame = (await f.call("GET", "/api/frame")).body as FrameState;
   assert.deepEqual([frame.tiles.map((t) => t.settings), frame.modules.map((m) => m.settings)], [[{}, {}], [[], []]]);
   assert.equal((await f.call("PUT", "/api/layout", frame)).status, 200);
+});
+
+test("a lookup keeps what was found, and nothing else", () => {
+  const defs = manifest([{ id: "place", label: "Place", type: "lookup", from: "places" }]).settings;
+  assert.deepEqual(fillSettings(defs, {}), { place: null });
+  assert.deepEqual(keepSettings(defs, { place: { value: "1,2", label: "Here", extra: 1 } }), { place: { value: "1,2", label: "Here" } });
+  for (const place of [null, "1,2", {}, { value: "1,2" }, { value: "", label: "Here" }, { value: "x".repeat(201), label: "Here" }]) assert.deepEqual(keepSettings(defs, { place }), {});
+});
+
+test("a lookup's search reaches the module's own server", async () => {
+  const f = await open(await testDb());
+  await f.enter();
+  publish("finder", "export default () => ({ fetch: (r) => Response.json([{ value: '1', label: 'You typed ' + new URL(r.url).searchParams.get('q') }]) })", {
+    settings: [{ id: "thing", label: "Thing", type: "lookup", from: "things" }],
+  });
+  await f.call("POST", "/api/modules", { link: link("finder") });
+  assert.deepEqual((await f.call("GET", "/modules/finder/things?q=caf%C3%A9")).body, [{ value: "1", label: "You typed café" }]);
 });

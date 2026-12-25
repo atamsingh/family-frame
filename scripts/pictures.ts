@@ -1,7 +1,8 @@
 /**
- * Makes the pictures for a module's README: every view at every size, and one tile of each view in every theme.
+ * Makes the pictures for a module's README: every view at every size, one tile of each view in every theme,
+ * and the full page if it has one.
  *
- *   npm run pictures -- ../family-frame-clock      (writes views.png and themes.png into its docs folder)
+ *   npm run pictures -- ../family-frame-clock      (writes views.png, themes.png and, with a full page, page.png in docs)
  *
  * Draws the module by itself, with no server behind it, so views that need theirs will show an error. Uses the Chrome
  * on this computer; set CHROME to use another.
@@ -52,7 +53,7 @@ const page = (body: string) => `<!doctype html><meta charset="utf-8"><style>${fo
     root.innerHTML = "<style>:host{display:block}*{box-sizing:border-box}.module{height:100%}</style><div class=module></div>";
     const nothing = () => {};
     try {
-      await mount(root.lastChild, { view, size, cols: w, rows: h, cell, settings, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, close: nothing, onRefresh: nothing, isDark: () => dark, onTheme: nothing });
+      await mount(root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, close: nothing, onRefresh: nothing, isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
   document.title = String(Math.ceil(document.body.getBoundingClientRect().height));
@@ -70,11 +71,19 @@ const small = Math.floor((WIDTH - 56 - 16 * (picks.length - 1)) / across);
 const looks = THEMES.flatMap((t) => (t.look(12) === t.look(23) ? [{ name: t.name, look: t.look(12) }] : [{ name: `${t.name}, by day`, look: t.look(12) }, { name: `${t.name}, at night`, look: t.look(23) }]));
 const themes = looks.map(({ name, look }) => `<div class="band" style="${wear(look, small)}"><h2>${name}</h2><div class="row">${picks.map((s, i) => tile(s, small, look, i)).join("")}</div></div>`).join("");
 
+// The full page, by day and at night. It sits on the page colour, not on a card.
+const pageView = manifest.views.find((v) => v.sizes.includes("full"));
+const pages = pageView && `<div style="display:grid;grid-template-columns:1fr 1fr">${[12, 23].map((hour) => {
+  const { dark, vars } = THEMES[0].look(hour);
+  const look: Look = { dark, vars: { ...vars, "--card": vars["--bg"] } };
+  return `<div class="band" style="${wear(look, 45)}">${tile({ view: pageView.id, size: "full", w: 12, h: 20 }, 45, look, 0)}</div>`;
+}).join("")}</div>`;
+
 const run = promisify(execFile);
 const work = await mkdtemp(join(tmpdir(), "family-frame-pictures-"));
 try {
   await mkdir(join(folder, "docs"), { recursive: true });
-  await Promise.all([["views", all], ["themes", themes]].map(async ([name, body]) => {
+  await Promise.all([["views", all], ["themes", themes], ...(pages ? [["page", pages]] : [])].map(async ([name, body]) => {
     const file = join(work, `${name}.html`);
     await writeFile(file, page(body));
     const chrome = (...args: string[]) =>
