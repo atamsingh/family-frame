@@ -40,7 +40,7 @@ export function ModulePage({ module: m, frame, newer, onBack }: { module: Instal
       {m.error && <p class="error" role="alert">Not running: {m.error}</p>}
       {newer && (
         <div class="notice">
-          <span><b>Version {newer.version} is ready.</b> Your tiles and what it saved stay.</span>
+          <span><b>Version {newer.version} is ready</b> {m.link.startsWith("builtin:") ? "with this frame" : `at ${m.link.replace(/^https?:\/\//, "")}`}. Your tiles and what it saved stay.</span>
           <button class="primary" disabled={!!busy} onClick={() => run("update", () => api("POST", `${link}/update`))}>{busy === "update" ? "Updating…" : "Update"}</button>
         </div>
       )}
