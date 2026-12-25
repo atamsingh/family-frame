@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { FrameState, Newer } from "../contract.ts";
 import { api } from "./api.ts";
+import { FamilyPage } from "./FamilyPage.tsx";
 import { type KeyList, KeysPage } from "./KeysPage.tsx";
 import { ModulePage } from "./ModulePage.tsx";
 import { isWaiting } from "./Needs.tsx";
@@ -9,13 +10,13 @@ import { ThemesPage } from "./ThemesPage.tsx";
 
 interface Props {
   frame: FrameState;
-  person: { name: string };
+  person: { id: string; name: string };
   onArrange(): void;
   onClose(): void;
   onSignedOut(): void;
 }
 
-type Tab = "modules" | "themes" | "keys" | "account";
+type Tab = "modules" | "themes" | "keys" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
 export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Props) {
@@ -50,7 +51,7 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
         <button aria-current={tab === "modules" ? "page" : undefined} onClick={() => go("modules")}><Icon name="modules" /> Modules {waiting > 0 && <span class="badge" aria-label={`${waiting} to update`}>{waiting}</span>}</button>
         <button aria-current={tab === "themes" ? "page" : undefined} onClick={() => go("themes")}><Icon name="themes" /> Themes</button>
         <button aria-current={tab === "keys" ? "page" : undefined} onClick={() => go("keys")}><Icon name="key" /> Keys</button>
-        <button aria-current={tab === "account" ? "page" : undefined} onClick={() => go("account")}><Icon name="person" /> Account</button>
+        <button aria-current={tab === "family" ? "page" : undefined} onClick={() => go("family")}><Icon name="person" /> Family</button>
       </nav>
       <main key={`${tab} ${module?.id}`}>
         {module ? (
@@ -83,11 +84,7 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
         ) : tab === "keys" ? (
           <KeysPage list={keys} modules={frame.modules} back={asking?.name} onBack={asking && (() => setTab("modules"))} onChanged={loadKeys} />
         ) : (
-          <Page title="Account">
-            <p>Signed in as {person.name}.</p>
-            {error && <p class="error" role="alert">{error}</p>}
-            <div class="last"><button class="quiet" disabled={!!busy} onClick={async () => (await run("out", () => api("POST", "/api/sign-out"))) && onSignedOut()}>Sign out</button></div>
-          </Page>
+          <FamilyPage frame={frame} person={person} onSignedOut={onSignedOut} />
         )}
       </main>
     </div>

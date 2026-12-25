@@ -316,6 +316,7 @@ Neither module knows the other exists. If the calendar is installed a month late
 | `model` | Ask the AI model chosen for one of its jobs, for text or for an object of a given shape |
 | `key` | The key chosen for something that isn't AI |
 | `people` | Everyone in the family, with or without a login: id, name, colour |
+| `timezone` | The family's time zone, so every module agrees on when a day starts |
 | `refresh` | Tell the module's open views to redraw |
 | A web address | `/modules/<id>/…` goes to the module. Signed-in people and screens only. |
 
@@ -346,7 +347,10 @@ slow or stop the whole app. A dishonest one could reach the others' data and key
 
 - Someone can be in the family without a login, like a baby or a grandparent. An account is a person who also has a
   password.
-- The first visit creates the first account, then open sign-up closes. That account adds everyone else.
+- The first visit creates the first account, then open sign-up closes. That account adds everyone else, in Settings under
+  Family. They're people without a login for now. Someone with a login can't be removed.
+- The family has one time zone. It starts as the first screen's, and is changed under Family. When people or the time zone
+  change, every module's open views redraw.
 - Email and password. No email checks, resets or password rules yet. Ten wrong passwords in a row means a ten-minute wait.
 
 ## 8. Where it runs

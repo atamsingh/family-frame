@@ -126,7 +126,9 @@ export interface ServerRails {
   emit(type: string, data: unknown): Promise<void>;
   /** Call during start, so events missed while stopped are delivered too. */
   on(type: string, handler: (event: StreamEvent<any>) => unknown): void;
-  people(): Promise<{ id: string; name: string; color: string }[]>;
+  people(): Promise<Person[]>;
+  /** The family's time zone, like "Asia/Kolkata". What day it is depends on it, not on where the server runs. */
+  timezone(): Promise<string>;
   /** One of the AI jobs in "models". The module is started again when someone changes its key or model. */
   model(id: string): Model;
   /** The key chosen for one of "keys", or null. */
@@ -170,6 +172,15 @@ export interface ViewFrame {
   onTheme(handler: () => void): void;
 }
 
+/** Someone in the family. */
+export interface Person {
+  id: string;
+  name: string;
+  /** One of PERSON_COLORS. */
+  color: string;
+}
+export type Member = Person & { signsIn: boolean };
+
 /** One view on the wall. Without a place it's in the tray: kept, but not shown. */
 export interface Tile {
   id: string;
@@ -203,6 +214,9 @@ export interface Layout {
 export interface FrameState extends Layout {
   theme: string;
   style: Style;
+  people: Member[];
+  /** Null until a screen has said where it is. */
+  timezone: string | null;
   modules: InstalledModule[];
   /** Default modules that aren't installed. */
   available: { name: string; link: string }[];

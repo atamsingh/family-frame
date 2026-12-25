@@ -21,7 +21,7 @@ function Door({ isNew, onIn }: { isNew: boolean; onIn(): void }) {
     try {
       // The wall starts out in the shape of the screen it's set up on.
       const { clientWidth: w, clientHeight: h } = document.documentElement;
-      await api("POST", isNew ? "/api/sign-up" : "/api/sign-in", { ...fields, screen: { w, h } });
+      await api("POST", isNew ? "/api/sign-up" : "/api/sign-in", { ...fields, screen: { w, h }, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       onIn();
     } catch (err) {
       setError((err as Error).message);

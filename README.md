@@ -54,6 +54,11 @@ saved stays, and you can go back to the version you had.
 Under Themes you can also make the tiles see-through, put another theme's background behind them, and keep the wall
 always light or always dark. Text stays readable whatever you pick.
 
+## Your family
+
+Under Family, add everyone that modules should know about, with a colour each. They don't need to sign in. The time zone
+there decides when a new day starts.
+
 ## Keys and AI
 
 Some modules use AI, or another service that needs a key. Save your keys in Settings, under Keys: Claude, OpenAI, Gemini

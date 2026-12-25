@@ -17,7 +17,8 @@ function offsetNow(zone: string) {
   return name.replace("GMT", "") || "+0";
 }
 
-function TimeZones({ id, value, onChange }: { id: string; value: string; onChange(value: string): void }) {
+/** `empty` is what no choice is called; without it, there has to be one. */
+export function TimeZones({ id, label, value, empty, onChange }: { id: string; label?: string; value: string; empty?: string; onChange(value: string): void }) {
   const groups = useMemo(() => {
     const all = new Set(Intl.supportedValuesOf("timeZone").map(current));
     if (value) all.add(current(value));
@@ -30,8 +31,8 @@ function TimeZones({ id, value, onChange }: { id: string; value: string; onChang
     return [...by].sort(([a], [b]) => a.localeCompare(b));
   }, [value]);
   return (
-    <select id={id} value={current(value)} onChange={(e) => onChange(e.currentTarget.value)}>
-      <option value="">Same as this screen</option>
+    <select id={id} aria-label={label} value={current(value)} onChange={(e) => onChange(e.currentTarget.value)}>
+      {empty && <option value="">{empty}</option>}
       {groups.map(([area, zones]) => (
         <optgroup key={area} label={area}>{zones.map((z) => <option key={z.zone} value={z.zone}>{z.label}</option>)}</optgroup>
       ))}
@@ -122,7 +123,7 @@ export function TileSettings({ module, tile, defs, values, onChange }: {
                 {d.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             )}
-            {d.type === "timezone" && <TimeZones id={id} value={value as string} onChange={set} />}
+            {d.type === "timezone" && <TimeZones id={id} empty="Same as this screen" value={value as string} onChange={set} />}
             {d.type === "lookup" && <Lookup id={id} address={`/modules/${module}/${d.from}`} value={value as Found | null} onChange={set} />}
             {d.hint && <small>{d.hint}</small>}
           </div>

@@ -515,6 +515,7 @@ export class Modules {
         handlers.set(type, [...(handlers.get(type) ?? []), handler]);
       },
       people: async () => (alive(), this.accounts.list()),
+      timezone: async () => (alive(), this.accounts.timezone ?? "UTC"),
       model: (need) => {
         alive();
         if (!(m.manifest.models ?? []).some((x) => x.id === need)) throw new Error(`add "${need}" to "models" in module.json first`);

@@ -117,12 +117,25 @@ reach a module, so other services can't send it anything yet.
 | `rails.store.get(key)`, `rails.store.put(key, value)` | Private storage for any JSON. Kept through updates, deleted when the module is removed |
 | `rails.store.list()`, `rails.store.delete(key)` | Everything in it as `{ key, value }`, and removing one |
 | `rails.refresh()` | Tells your views on every screen to load again |
-| `rails.people()` | The family, each with an `id`, `name` and `color` |
+| `rails.people()` | The family, each with an `id`, `name` and `color`. [More below](#people-and-days) |
+| `rails.timezone()` | The family's time zone, like `Asia/Kolkata` |
 | `rails.model(id)`, `rails.key(id)` | AI and keys, below |
 | `rails.shared`, `rails.emit`, `rails.on` | Sharing, below |
 
 There's no scheduler: use `setInterval`, and catch up after a sleep. Keep nothing on disk, because cloud hosts wipe it.
 Reading is from memory and free; every write goes to the database.
+
+### People and days
+
+People add their family in Settings, under Family. Not everyone there can sign in, and anyone can be renamed or removed.
+
+- **Save a person's `id`, never their name.** Skip ids that aren't in `rails.people()` any more.
+- `color` is dark enough for white text on top. Use it behind an initial or as a dot, not as the colour of text.
+- **Work out what day it is on your server, with `rails.timezone()`.** The server itself runs in another time zone, and
+  so can a screen: `new Date().toLocaleDateString("en-CA", { timeZone: await rails.timezone() })` gives `2027-01-12`.
+- Ask for both each time you need them. When either changes, your views' `onRefresh` runs, so there's nothing to watch.
+
+`rails.people()` and `rails.timezone()` both return a promise.
 
 ## AI and keys
 

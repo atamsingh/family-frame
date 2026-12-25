@@ -23,7 +23,7 @@ function useScreen() {
   return screen;
 }
 
-export function Frame({ person, onSignedOut }: { person: { name: string }; onSignedOut(): void }) {
+export function Frame({ person, onSignedOut }: { person: { id: string; name: string }; onSignedOut(): void }) {
   const [frame, setFrame] = useState<FrameState | null>(null);
   const [online, setOnline] = useState(true);
   /** "settings", "builder", or the id of the module whose full page is open. */
@@ -52,6 +52,11 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
     void load();
     return goLive(load, setOnline);
   }, [load]);
+
+  // A frame from before the family had a time zone gets this screen's.
+  useEffect(() => {
+    if (frame?.timezone === null) void api("PUT", "/api/timezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, first: true }).catch(() => {});
+  }, [frame?.timezone]);
 
   // The wall has the shape of its own screen. Any other screen shows that same wall, as big as fits.
   const grid = useMemo(() => {

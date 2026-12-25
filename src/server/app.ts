@@ -66,6 +66,7 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     const token = await accounts.signUp(want);
     // The account exists now, whatever happens to the default modules.
     await wall.setScreen(want.screen);
+    await accounts.setTimezone(want.timezone).catch(() => {}); // the first wall to open says it instead
     for (const id of await modules.installDefaults()) await wall.show(installed(id));
     return letIn(c, token);
   });
@@ -86,7 +87,23 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     deleteCookie(c, COOKIE, { path: "/" });
     return c.json({ ok: true });
   });
-  app.get("/api/frame", (c) => c.json({ ...wall.state, modules: modules.list(), available: modules.available(), themes: themes.list(), availableThemes: themes.available() } satisfies FrameState));
+  app.get("/api/frame", (c) => c.json({ ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), themes: themes.list(), availableThemes: themes.available() } satisfies FrameState));
+  /** Any module may show people or go by the day, so all of them draw again. */
+  const familyChanged = (c: Context) => {
+    tell({ what: "frame" });
+    for (const m of modules.list()) tell({ what: "refresh", module: m.id });
+    return c.json({ ok: true });
+  };
+  app.post("/api/people", async (c) => (await accounts.add(await body(c)), familyChanged(c)));
+  app.put("/api/people/:id", async (c) => (await accounts.change(c.req.param("id"), await body(c)), familyChanged(c)));
+  app.delete("/api/people/:id", async (c) => (await accounts.remove(c.req.param("id")), familyChanged(c)));
+  app.put("/api/timezone", async (c) => {
+    const { timezone, first } = await body(c);
+    // A screen's guess, for a frame from before it had one. Never replaces what someone chose.
+    if (first && accounts.timezone) return c.json({ ok: true });
+    await accounts.setTimezone(timezone);
+    return familyChanged(c);
+  });
   app.put("/api/theme", async (c) => {
     const { theme } = await body(c);
     if (!themes.has(theme)) throw new Problem("There's no theme with that name.");
