@@ -138,6 +138,35 @@ reach a module, so other services can't send it anything yet.
 There's no scheduler: use `setInterval`, and catch up after a sleep. Keep nothing on disk, because cloud hosts wipe it.
 Reading is from memory and free; every write goes to the database.
 
+### Pictures, sound and video
+
+Keep big files out of your module and away from the frame. A free host sends about 5 GB a month and wipes its disk, so a few
+videos would use it up. Put them somewhere public, like GitHub Pages, and let **the view** get them from there. Never fetch
+them in your server half: then they'd go through the frame after all.
+
+To keep them on the screen, so they're only downloaded once, use the browser's cache:
+
+```js
+const saved = globalThis.caches && (await caches.open("module:learn:videos")); // module:<your id>:<anything>
+const get = async (url) => {
+  const kept = await saved?.match(url);
+  if (kept) return URL.createObjectURL(await kept.blob()); // revoke it when you're done
+  return url; // not saved yet: play it from where it is
+};
+await saved?.add(url); // the other site has to allow it, with access-control-allow-origin
+```
+
+- **Start the name with `module:`, your id and a colon.** The frame throws it away when your module is removed.
+- **There's no `caches` on a plain `http` address**, like `http://192.168.1.20:4800`. Only `https` and `localhost` have it, so
+  keep working without it.
+- The browser can throw it all away when it needs room. Remember what you kept in the cache itself, not in `store`.
+- **Tidy up yourself**, like after a week without anyone opening it.
+- A browser may refuse sound until someone has touched the page. Start it from a tap, and carry on without sound if
+  `play()` fails.
+- **Use one `<video>` and change its `src`.** Small screens can only have one or two at a time. Before you're done with it,
+  `pause()`, `removeAttribute("src")` and `load()`.
+- `frame.stayOpen(true)` while something plays, and `false` after it.
+
 ### People and days
 
 People add their family in Settings, under Family. Not everyone there can sign in, and anyone can be renamed or removed.

@@ -7,6 +7,7 @@ import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
 import { HOME, HOME_WRITING, idleFor, isWriting, stir } from "./idle.ts";
+import { forgetRemoved } from "./saved.ts";
 import { sameThemes, useFonts, useTheme } from "./theme.ts";
 import { alwaysHere, setFamily } from "./who.ts";
 import { WhoButton, WhoDialog } from "./WhoDialog.tsx";
@@ -65,6 +66,11 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
     void load();
     return goLive(load, setOnline);
   }, [load]);
+
+  const installed = frame?.modules.map((m) => m.id).join();
+  useEffect(() => {
+    if (installed !== undefined) void forgetRemoved(installed.split(",")).catch(() => {});
+  }, [installed]);
 
   // A frame from before the family had a time zone gets this screen's.
   useEffect(() => {
