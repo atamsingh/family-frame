@@ -27,5 +27,6 @@ Making a module? [reference.md](reference.md) lists everything it can use, and [
 | [Chores](https://github.com/atamsingh/family-frame-module-chores) | Work with days and turns, notice midnight, and make changes on a full page |
 | [Learn](https://github.com/atamsingh/family-frame-module-learn) | Play videos and sound, and keep big files on the screen instead of fetching them again |
 | [Screensaver](https://github.com/atamsingh/family-frame-module-screensaver) | Cover the whole screen, draw on a canvas for hours, and answer to several fingers |
+| [Cameras](https://github.com/atamsingh/family-frame-module-cameras) | Reach things at home with a helper, and send live video straight to the screen |
 | [Quick entry](../examples/quick-entry/) | Take input, and write shared state |
 | [Next up](../examples/next-up/) | Show shared state, and hear when it changes |

@@ -362,7 +362,13 @@ In the server half, with `const home = rails.helper("home")`:
   pictures or video this way. Let the screen and the helper connect to each other, like with WebRTC, and use messages only to
   introduce them.
 - **Do only what you know.** Answer a short list of questions, and never run or open something just because a message says so.
-- A helper that's always on also keeps a free host awake.
+- **When the code in the settings changes, stop the request that's waiting** before you start with the new one.
+- **Log line by line, without links or codes.** Half a link at the end of a chunk slips past a filter.
+- **`connected` can be 15 seconds late** when a helper just disappears. Handle an `ask` that fails.
+- In Docker, keep what it saves on a named volume, and don't run it as root.
+- **Do less when something stays away.** Each try costs the frame a few kB: every 30 seconds is 500 MB a month. After ten minutes, once
+  in five minutes is enough, or when someone touches the screen.
+- A helper that's always on also keeps a free host awake. [Cameras](https://github.com/atamsingh/family-frame-module-cameras) has a complete one.
 - Say in your README how to install it, in as few steps as you can. A folder with a `compose.yml` works on most computers.
 - `409`, the frame being away for a minute, a code that was replaced: try each, and say in the helper's log what to do.
 

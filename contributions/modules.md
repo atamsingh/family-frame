@@ -68,6 +68,8 @@ export function mount(el, frame) {
 - **Keep text readable on a phone**, where `1em` in a tile is about 9px: `font-size: max(1em, 13px)` under
   `@media (pointer: coarse)`.
 - **Measure again when fonts arrive**, if you fit text by measuring it: `document.fonts` tells you with `loadingdone`.
+- **Turning or resizing the screen mounts a view again**, also when a phone's keyboard opens. Keep what's half written, but never
+  a password or a link with one.
 - **A tile stays there, hidden, while a full page is open.** Pause what nobody sees: `el.checkVisibility({ visibilityProperty: true })`
   tells you.
 
