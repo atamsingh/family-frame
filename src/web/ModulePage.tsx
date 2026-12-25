@@ -3,7 +3,7 @@ import type { FrameState, InstalledModule, Newer } from "../contract.ts";
 import { parseSize, tileSizes } from "../layout.ts";
 import { lookAt } from "../themes.ts";
 import { api } from "./api.ts";
-import { ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
+import { LinkForm, ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { useHour } from "./theme.ts";
 
@@ -13,6 +13,8 @@ export function ModulePage({ module: m, frame, newer, onBack }: { module: Instal
   const [picked, setPicked] = useState({ view: views[0]?.id, size: views[0]?.sizes[0] });
   const [worn, setWorn] = useState(frame.theme);
   const [width, setWidth] = useState(0);
+  /** Whether they're giving it another link. */
+  const [moving, setMoving] = useState(false);
   const { busy, error, run } = useWork();
   const hour = useHour();
   const box = useRef<HTMLDivElement>(null);
@@ -33,6 +35,7 @@ export function ModulePage({ module: m, frame, newer, onBack }: { module: Instal
   const cell = Math.floor((width * 0.92) / Math.max(12, ...boxes.map((b) => b.w)));
   const wear = { ...look.vars, colorScheme: look.dark ? "dark" : "light" };
   const link = `/api/modules/${m.id}`;
+  const source = (to: string) => api("PUT", `${link}/source`, { link: to });
 
   return (
     <Page title={m.name} back="Modules" onBack={onBack}>
@@ -43,6 +46,16 @@ export function ModulePage({ module: m, frame, newer, onBack }: { module: Instal
           <span><b>Version {newer.version} is ready</b> {m.link.startsWith("builtin:") ? "with this frame" : `at ${m.link.replace(/^https?:\/\//, "")}`}. Your tiles and what it saved stay.</span>
           <button class="primary" disabled={!!busy} onClick={() => run("update", () => api("POST", `${link}/update`))}>{busy === "update" ? "Updating…" : "Update"}</button>
         </div>
+      )}
+      {m.held && (
+        <div class="notice plain">
+          <span><b>Staying on {m.version}.</b> It was added as that exact version, so it isn't offered new ones.</span>
+          <button class="quiet" disabled={!!busy} onClick={() => run("newest", () => source(m.held!))}>{busy === "newest" ? "Changing…" : "Switch to the newest"}</button>
+        </div>
+      )}
+      {moving && (
+        <LinkForm action={["Change", "Changing…"]} hint="It has to be the same module. You get the version that's there. Your tiles and what it saved stay."
+          from={m.link.startsWith("builtin:") ? "" : m.link} onLink={source} onClose={() => setMoving(false)} />
       )}
       {error && <p class="error" role="alert">{error}</p>}
 
@@ -82,7 +95,7 @@ export function ModulePage({ module: m, frame, newer, onBack }: { module: Instal
             {m.settings.length > 0 && <div><dt>Each tile has its own</dt><dd>{m.settings.map((s) => s.label.toLowerCase()).join(", ")}</dd></div>}
             {m.views.some((v) => v.sizes.includes("full")) && <div><dt>Full page</dt><dd>On the bar <ModuleIcon module={m} /></dd></div>}
             <div><dt>Version</dt><dd>{m.version}{m.commit && <small> ({m.commit.slice(0, 7)})</small>}</dd></div>
-            <div><dt>From</dt><dd>{origin(m)}</dd></div>
+            <div><dt>From</dt><dd>{origin(m)}</dd>{!moving && <button class="quiet small" disabled={!!busy} onClick={() => setMoving(true)}>Change</button>}</div>
           </dl>
           <div class="last">
             {m.previous && <button class="quiet" disabled={!!busy} onClick={() => run("undo", () => api("POST", `${link}/undo`))}>{busy === "undo" ? "Changing…" : `Go back to ${m.previous}`}</button>}

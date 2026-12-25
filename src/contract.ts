@@ -198,6 +198,8 @@ export interface InstalledModule {
   views: ViewDef[];
   settings: SettingDef[];
   hasIcon: boolean;
+  /** The link without its version tag, when it was added as one version, like "@v1.2.0". It isn't offered updates then. */
+  held: string | null;
   /** The version an update replaced, which people can go back to. */
   previous: string | null;
   /** Why its server half isn't running, if it isn't. */

@@ -22,7 +22,7 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
   const [about, setAbout] = useState<string | null>(null);
   const [updates, setUpdates] = useState<Record<string, Newer>>({});
   const { busy, error, run } = useWork();
-  const installed = frame.modules.map((m) => `${m.id} ${m.hash}`).join();
+  const installed = frame.modules.map((m) => `${m.id} ${m.hash} ${m.link}`).join();
   useEffect(() => {
     // Not being able to check only means there's nothing to show.
     api("GET", "/api/updates").then(setUpdates, () => {});

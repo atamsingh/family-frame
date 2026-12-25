@@ -20,6 +20,7 @@ const CHECK_MS = 10 * 60_000;
 
 /** One exact copy of a module. */
 interface Copy {
+  link: string;
   commit: string | null;
   tag: string | null;
   hash: string;
@@ -28,7 +29,6 @@ interface Copy {
 }
 
 interface Module extends Copy {
-  link: string;
   /** What the last update replaced. */
   previous: Copy | null;
   store: Map<string, unknown>;
@@ -151,7 +151,7 @@ async function collect(link: string, have?: string | null): Promise<Copy | null>
   const manifest = parseManifest(files["module.json"]!);
   if (manifest.keys.length) throw new Problem(`${manifest.name} needs a key, and keys aren't built yet.`);
   const hash = createHash("sha256").update(JSON.stringify(FILES.map((n) => files[n] ?? null))).digest("hex").slice(0, 16);
-  return { commit: source?.commit ?? null, tag: source?.tag ?? null, hash, manifest, files };
+  return { link, commit: source?.commit ?? null, tag: source?.tag ?? null, hash, manifest, files };
 }
 
 const within = <T>(ms: number, run: Promise<T>, message: string) => {
@@ -159,6 +159,12 @@ const within = <T>(ms: number, run: Promise<T>, message: string) => {
   const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Error(message)), ms)));
   return Promise.race([run, late]).finally(() => clearTimeout(timer));
 };
+
+/** The link of one that was added with its version tag, without the tag. */
+function heldLink({ link, tag }: Module) {
+  const at = parseGitHub(link);
+  return at && tag && at.ref === tag ? [at.owner, at.repo, at.path].filter(Boolean).join("/") : null;
+}
 
 let loads = 0;
 /**
@@ -208,7 +214,7 @@ export class Modules {
     return [...this.modules].map(([id, m]) => ({
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
-      views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, previous: m.previous?.manifest.version ?? null, error: m.error,
+      views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null, error: m.error,
     }));
   }
 
@@ -247,7 +253,7 @@ export class Modules {
          INSERT INTO module_files (module_id, name, body) SELECT m.id, f.name, f.body FROM m, unnest($5::text[], $6::text[]) AS f(name, body)`,
         [id, link, copy.hash, JSON.stringify(copy.manifest), names, names.map((n) => copy.files[n]), copy.commit, copy.tag],
       );
-      this.modules.set(id, { link, ...copy, previous: null, store: new Map(), server: null, error: null });
+      this.modules.set(id, { ...copy, previous: null, store: new Map(), server: null, error: null });
       await this.start(id);
       this.tell.changed();
       return id;
@@ -262,8 +268,8 @@ export class Modules {
     const all = await Promise.all([...this.modules].map(async ([id, m]) => {
       const known = this.checked.get(id);
       if (known?.hash === m.hash && Date.now() - known.at < CHECK_MS) return [id, known.newer] as const;
+      if (heldLink(m)) return [id, null] as const;
       const github = parseGitHub(m.link);
-      if (github?.ref && github.ref === m.tag) return [id, null] as const;
       try {
         const copy = await collect(m.link, m.commit);
         const newer = copy && copy.manifest.id === id && copy.hash !== m.hash ? { version: copy.manifest.version } : null;
@@ -292,9 +298,25 @@ export class Modules {
   /** Goes back to what the last update replaced. Doing it twice goes forward again. */
   undo(id: string): Promise<void> {
     return this.inTurn(async () => {
-      const { previous, manifest } = this.get(id);
+      const { previous, manifest, link } = this.get(id);
       if (!previous) throw new Problem(`There's no earlier ${manifest.name} to go back to.`, 409);
-      await this.replace(id, previous);
+      // One from before links could change doesn't say where it was from.
+      await this.replace(id, { ...previous, link: previous.link ?? link });
+    });
+  }
+
+  /** Moves a module to another link that has the same one, and to what's there now. Everything else is like an update. */
+  source(id: string, link: string): Promise<void> {
+    return this.inTurn(async () => {
+      const m = this.get(id);
+      const copy = (await collect(link))!;
+      if (copy.manifest.id !== id) throw new Problem(`That link has a different module, "${copy.manifest.id}".`, 409);
+      if (copy.hash !== m.hash) return this.replace(id, copy);
+      // The very same files: only where to look for new ones changes.
+      const { commit, tag } = copy;
+      await this.db.query("UPDATE modules SET link = $2, commit_sha = $3, tag = $4 WHERE id = $1", [id, link, commit, tag]);
+      Object.assign(m, { link, commit, tag });
+      this.checked.delete(id);
     });
   }
 
@@ -306,18 +328,19 @@ export class Modules {
 
   private async replace(id: string, copy: Copy) {
     const { link, store, commit, tag, hash, manifest, files } = this.get(id);
-    const previous: Copy = { commit, tag, hash, manifest, files };
+    const previous: Copy = { link, commit, tag, hash, manifest, files };
     const names = FILES.filter((n) => copy.files[n] !== undefined);
     await this.db.query(
       `WITH gone AS (DELETE FROM module_files WHERE module_id = $1 AND name <> ALL($5::text[])), m AS (
-         UPDATE modules SET hash = $2, manifest = $3::jsonb, commit_sha = $4, tag = $7, previous = $8::jsonb WHERE id = $1 RETURNING id
+         UPDATE modules SET hash = $2, manifest = $3::jsonb, commit_sha = $4, tag = $7, previous = $8::jsonb, link = $9 WHERE id = $1 RETURNING id
        )
        INSERT INTO module_files (module_id, name, body) SELECT m.id, f.name, f.body FROM m, unnest($5::text[], $6::text[]) AS f(name, body)
        ON CONFLICT (module_id, name) DO UPDATE SET body = excluded.body`,
-      [id, copy.hash, JSON.stringify(copy.manifest), copy.commit, names, names.map((n) => copy.files[n]), copy.tag, JSON.stringify(previous)],
+      [id, copy.hash, JSON.stringify(copy.manifest), copy.commit, names, names.map((n) => copy.files[n]), copy.tag, JSON.stringify(previous), copy.link],
     );
     await this.stop(id);
-    this.modules.set(id, { link, ...copy, previous, store, server: null, error: null });
+    this.checked.delete(id);
+    this.modules.set(id, { ...copy, previous, store, server: null, error: null });
     await this.start(id);
   }
 

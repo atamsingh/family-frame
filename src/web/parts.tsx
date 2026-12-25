@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { InstalledModule } from "../contract.ts";
 
 const PATHS = {
@@ -55,31 +55,36 @@ export function useWork() {
   };
 }
 
-/** A button that opens into a field for a link. */
-export function AddLink({ what, hint, onAdd }: { what: string; hint: string; onAdd(link: string): Promise<unknown> }) {
-  const [open, setOpen] = useState(false);
-  const [link, setLink] = useState("");
+/** A field for a link. */
+export function LinkForm({ action, hint, from = "", onLink, onClose }: { action: [does: string, doing: string]; hint: string; from?: string; onLink(link: string): Promise<unknown>; onClose(): void }) {
+  const [link, setLink] = useState(from);
   const { busy, error, run } = useWork();
-  if (!open) return <button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Add a {what}</button>;
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current!.select(), []);
   return (
     <form
       class="add-link"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!(await run("add", async () => (await onAdd(link), true)))) return;
-        setLink("");
-        setOpen(false);
+        if (await run("link", async () => (await onLink(link), true))) onClose();
       }}
     >
       <label for="link">GitHub repo or link</label>
       <div>
-        <input id="link" ref={(el) => { if (el && !link) el.focus(); }} required disabled={!!busy} autocomplete="off" autocapitalize="off" spellcheck={false} placeholder="owner/repo" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
-        <button class="primary" disabled={!!busy}>{busy ? "Adding…" : "Add"}</button>
-        <button type="button" class="quiet" disabled={!!busy} onClick={() => setOpen(false)}>Cancel</button>
+        <input id="link" ref={field} required disabled={!!busy} autocomplete="off" autocapitalize="off" spellcheck={false} placeholder="owner/repo" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
+        <button class="primary" disabled={!!busy}>{busy ? action[1] : action[0]}</button>
+        <button type="button" class="quiet" disabled={!!busy} onClick={onClose}>Cancel</button>
       </div>
       {error ? <p class="error" role="alert">{error}</p> : <p class="hint">{hint}</p>}
     </form>
   );
+}
+
+/** A button that opens into one, to add something. */
+export function AddLink({ what, hint, onAdd }: { what: string; hint: string; onAdd(link: string): Promise<unknown> }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Add a {what}</button>;
+  return <LinkForm action={["Add", "Adding…"]} hint={hint} onLink={onAdd} onClose={() => setOpen(false)} />;
 }
 
 /** Asks once more before it removes. */

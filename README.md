@@ -43,7 +43,8 @@ The same container runs anywhere Docker does: `docker build -t family-frame .`, 
 ## Add modules and themes
 
 In Settings, open Modules or Themes, press Add, and paste a GitHub repo, like `atamsingh/family-frame-weather`, or a link.
-Add a tag to choose a version: `atamsingh/family-frame-clock@v1.2.0`.
+Add a tag to stay on one version: `atamsingh/family-frame-clock@v1.2.0`. To get newer ones after all, press Switch to the
+newest on the module's page. You can also change where a module comes from there, and keep its tiles and what it saved.
 
 Nothing updates by itself. When a module has a newer version, Modules says so, and its page has an Update button. What it
 saved stays, and you can go back to the version you had.

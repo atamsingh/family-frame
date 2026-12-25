@@ -25,6 +25,50 @@ test("a module that came with the frame is updated when the frame brings a newer
   assert.deepEqual([clock.version, clock.previous], [version, "0.9.0"]);
 });
 
+test("a module can move to another link, and one held at a version says so", async () => {
+  const db = await testDb();
+  let f = await open(db);
+  await f.enter();
+  const now = async () => {
+    const m = (await f.call("GET", "/api/frame")).body.modules.find((x: any) => x.id === "moves");
+    return [m.version, m.link, m.held, m.previous];
+  };
+  const move = (to: string) => f.call("PUT", "/api/modules/moves/source", { link: to });
+  publish("moves", server("one"), { version: "1.0.0" });
+  await f.call("POST", "/api/modules", { link: link("moves") });
+  await f.call("POST", "/modules/moves/", {});
+
+  // The same files somewhere else: only the link changes, and there's nothing to undo.
+  for (const name of ["module.json", "views.js", "server.js"]) files.set(`/elsewhere/${name}`, files.get(`/moves/${name}`)!);
+  assert.equal((await move(link("elsewhere"))).status, 200);
+  assert.deepEqual(await now(), ["1.0.0", link("elsewhere"), null, null]);
+
+  // A newer one: like an update, and undoing it goes back to the old link too.
+  publish("moves", server("two"), { version: "2.0.0" });
+  assert.equal((await move(link("moves"))).status, 200);
+  assert.deepEqual(await now(), ["2.0.0", link("moves"), null, "1.0.0"]);
+  assert.deepEqual((await f.call("GET", "/modules/moves/")).body, { says: "two", kept: "one" });
+  await f.call("POST", "/api/modules/moves/undo");
+  assert.deepEqual(await now(), ["1.0.0", link("elsewhere"), null, "2.0.0"]);
+
+  // Anything else is refused, and changes nothing.
+  assert.match((await move(link("next-up"))).body.error, /different module, "next-up"/);
+  assert.equal((await move(link("nowhere"))).status, 404);
+  assert.equal((await move(" ")).status, 400);
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  assert.deepEqual(await now(), ["1.0.0", link("elsewhere"), null, "2.0.0"]);
+
+  // As if it came from GitHub, which tests don't ask.
+  for (const [from, held] of [["pat/things/moves@v1.0.0", "pat/things/moves"], ["https://github.com/pat/moves/tree/v1.0.0", "pat/moves"], ["pat/moves", null]]) {
+    await db.query("UPDATE modules SET link = $1, tag = 'v1.0.0' WHERE id = 'moves'", [from]);
+    f = await open(db);
+    await f.enter("/api/sign-in");
+    assert.deepEqual((await now()).slice(1, 3), [from, held]);
+    if (held) assert.deepEqual((await f.call("GET", "/api/updates")).body, {});
+  }
+});
+
 test("an update waits to be asked for, keeps what was saved, and can be undone", async () => {
   const db = await testDb();
   let f = await open(db);

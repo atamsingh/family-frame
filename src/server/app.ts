@@ -116,14 +116,20 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
   });
   /** Which modules have something newer at their link. */
   app.get("/api/updates", async (c) => c.json(await modules.newer()));
+  const changed = async (c: Context, id: string) => {
+    await showOnWall(id);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  };
   for (const how of ["update", "undo"] as const)
     app.post(`/api/modules/:id/${how}`, async (c) => {
-      const id = c.req.param("id");
-      await modules[how](id);
-      await showOnWall(id);
-      tell({ what: "frame" });
-      return c.json({ ok: true });
+      await modules[how](c.req.param("id"));
+      return changed(c, c.req.param("id"));
     });
+  app.put("/api/modules/:id/source", async (c) => {
+    await modules.source(c.req.param("id"), linkIn(await body(c), "Paste the module's new link."));
+    return changed(c, c.req.param("id"));
+  });
   app.delete("/api/modules/:id", async (c) => {
     await modules.remove(c.req.param("id"));
     return c.json({ ok: true });
