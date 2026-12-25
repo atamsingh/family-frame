@@ -13,8 +13,6 @@ import { Stream } from "./stream.ts";
 
 const COOKIE = "family_frame";
 const YEAR = 365 * 24 * 3600;
-/** On a new frame's wall from the start. Can be removed like any other module. */
-const STARTER = "builtin:clock";
 
 /** What open screens are told: load the frame again, or redraw one module's views. */
 type Notice = { what: "frame" } | { what: "refresh"; module: string };
@@ -56,8 +54,8 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
   app.get("/api/me", (c) => c.json({ isNew: accounts.isNew, person: accounts.personFor(getCookie(c, COOKIE)) ?? null }));
   app.post("/api/sign-up", async (c) => {
     const token = await accounts.signUp(await body(c));
-    // The account exists now, whatever happens to the starter module.
-    await modules.install(STARTER).catch((e) => console.error("starter module:", e));
+    // The account exists now, whatever happens to the default modules.
+    await modules.installDefaults();
     return letIn(c, token);
   });
   app.post("/api/sign-in", async (c) => letIn(c, await accounts.signIn(await body(c))));

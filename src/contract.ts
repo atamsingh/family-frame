@@ -97,7 +97,7 @@ export interface FrameState {
   grid: Density;
   theme: string;
   modules: InstalledModule[];
-  /** Modules that come with the frame and aren't installed. */
+  /** Default modules that aren't installed. */
   available: { name: string; link: string }[];
 }
 

@@ -103,10 +103,11 @@ server.js      optional (runs in our container, JavaScript only)
 }
 ```
 
-### Modules that come with the frame
+### Default modules
 
-A new frame starts with one module, Clock, so the wall isn't empty. It uses the same contract as any other, with no
-special access. It can be removed, and added back from Settings.
+The rails ship with a short list of modules that every new frame starts with, so the wall isn't empty. For now it's just
+Clock. They use the same contract as any other module, with no special access, and can be removed and added back from
+Settings.
 
 ### Versions
 

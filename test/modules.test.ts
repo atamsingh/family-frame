@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { files, link, open, publish, testDb } from "./helper.ts";
 
@@ -68,6 +69,9 @@ test("a new frame starts with the clock, which can be removed for good and added
   assert.equal((await f.call("POST", "/api/modules", { link: "builtin:clock" })).status, 200);
   assert.deepEqual((await now()).on, ["clock"]);
   assert.equal((await f.call("POST", "/api/modules", { link: "builtin:../src" })).status, 400);
+  // Every module on the default list has its folder, and nothing is left off the list.
+  const folders = readdirSync(new URL("../modules/", import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../modules/defaults.json", import.meta.url), "utf8")).sort(), folders.sort());
 });
 
 test("theme and grid are remembered, and only real ones are accepted", async () => {

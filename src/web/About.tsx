@@ -6,7 +6,7 @@ import { ModuleView } from "./ModuleView.tsx";
 
 /** Where a module came from, for people. */
 export const origin = (m: InstalledModule) =>
-  m.link.startsWith("builtin:") ? "Comes with the frame" : m.link + (m.commit ? `, pinned to ${m.tag ? `${m.tag} (${m.commit.slice(0, 7)})` : m.commit.slice(0, 7)}` : "");
+  m.link.startsWith("builtin:") ? "Default module" : m.link + (m.commit ? `, pinned to ${m.tag ? `${m.tag} (${m.commit.slice(0, 7)})` : m.commit.slice(0, 7)}` : "");
 
 /** One module's page: what it is, and every view at every size, live, in whichever theme you pick. */
 export function About({ module: m, theme, onBack }: { module: InstalledModule; theme: string; onBack(): void }) {

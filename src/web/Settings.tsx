@@ -107,7 +107,7 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
             <li key={a.link}>
               <div>
                 <b>{a.name}</b>
-                <small>Comes with the frame. Not installed.</small>
+                <small>Default module, not on this frame</small>
               </div>
               <button class="quiet" disabled={busy} onClick={() => run(() => api("POST", "/api/modules", { link: a.link }))}>Add</button>
             </li>

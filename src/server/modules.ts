@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import type { InstalledModule, Manifest, ModuleServer, ServerRails, StreamEvent } from "../contract.ts";
 import { parseSize } from "../layout.ts";
 import type { Accounts } from "./accounts.ts";
@@ -91,8 +91,9 @@ async function readShipped(id: string): Promise<Files> {
   return files;
 }
 
+/** The default list: what a new frame starts with, in order. Each is a folder in modules/. */
 async function listShipped() {
-  const ids = (await readdir(SHIPPED, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const ids: string[] = JSON.parse(await readFile(new URL("defaults.json", SHIPPED), "utf8"));
   return Promise.all(ids.map(async (id) => ({ id, name: parseManifest((await readShipped(id))["module.json"]!).name, link: `builtin:${id}` })));
 }
 
@@ -184,7 +185,12 @@ export class Modules {
     }));
   }
 
-  /** Modules that come with the frame and aren't installed. */
+  /** For a new frame. One that fails is left out, and can still be added from Settings. */
+  async installDefaults() {
+    for (const { id, link } of this.shipped) await this.install(link).catch((e) => console.error(`default module ${id}:`, messageOf(e)));
+  }
+
+  /** Default modules that aren't installed. */
   available() {
     return this.shipped.filter((s) => !this.modules.has(s.id)).map(({ name, link }) => ({ name, link }));
   }
