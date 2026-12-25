@@ -15,12 +15,12 @@ Making a module? [reference.md](reference.md) lists everything it can use, and [
 | Theme | |
 |---|---|
 | [Sky](../themes/sky/), [Blocks](../themes/blocks/), [Chalkboard](../themes/chalkboard/), [Notebook](../themes/notebook/), [Midnight](../themes/midnight/) | Come with every frame |
-| [Christmas](https://github.com/atamsingh/family-frame-christmas) | Drawn pictures, and a look for day and evening |
+| [Christmas](https://github.com/atamsingh/family-frame-theme-christmas) | Drawn pictures, and a look for day and evening |
 
 | Module | Shows how to |
 |---|---|
 | [Starter](starter/) | Do a bit of everything, in about 70 lines |
-| [Clock](https://github.com/atamsingh/family-frame-clock) | Fit text in every font, and use settings, with no server half |
-| [Weather](https://github.com/atamsingh/family-frame-weather) | Fetch on a schedule, search for a setting, and build a detailed full page |
+| [Clock](https://github.com/atamsingh/family-frame-module-clock) | Fit text in every font, and use settings, with no server half |
+| [Weather](https://github.com/atamsingh/family-frame-module-weather) | Fetch on a schedule, search for a setting, and build a detailed full page |
 | [Quick entry](../examples/quick-entry/) | Take input, and write shared state |
 | [Next up](../examples/next-up/) | Show shared state, and hear when it changes |

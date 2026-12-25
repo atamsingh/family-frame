@@ -4,7 +4,7 @@ A family wall board made of rails (this repo) and modules (anything you install 
 [SPEC.md](SPEC.md).
 
 A new frame comes with one module, the clock. Its views, sizes and themes are shown in its own repo:
-[atamsingh/family-frame-clock](https://github.com/atamsingh/family-frame-clock).
+[atamsingh/family-frame-module-clock](https://github.com/atamsingh/family-frame-module-clock).
 
 ## Run it
 
@@ -43,9 +43,10 @@ The same container runs anywhere Docker does: `docker build -t family-frame .`, 
 
 ## Add modules and themes
 
-In Settings, open Modules or Themes, press Add, and paste a GitHub repo, like `atamsingh/family-frame-weather`, or a link.
-Add a tag to stay on one version: `atamsingh/family-frame-clock@v1.2.0`. To get newer ones after all, press Switch to the
-newest on the module's page. You can also change where a module comes from there, and keep its tiles and what it saved.
+In Settings, open Modules or Themes, press Add, and paste a link or a GitHub repo, like
+`atamsingh/family-frame-module-weather` or `atamsingh/family-frame-theme-christmas`. Add a tag to stay on one version:
+`atamsingh/family-frame-module-clock@v1.2.0`. To get newer ones after all, press Switch to the newest on the module's
+page. You can also change where a module comes from there, and keep its tiles and what it saved.
 
 Nothing updates by itself. When a module has a newer version, Modules says so, and its page has an Update button. What it
 saved stays, and you can go back to the version you had.

@@ -163,6 +163,7 @@ Settings, Themes, Add a theme, and paste `http://localhost:4801/<your id>`. Afte
 
 ## 5. Share it
 
-1. Put the folder in a **public** GitHub repo, with `theme.json` at the top. Add a README with your picture.
+1. Put the folder in a **public** GitHub repo, with `theme.json` at the top. Name it `family-frame-theme-<id>`, so people
+   can tell what it is, and add a README with your picture.
 2. Tag the commit with the version, like `v1.0.0`.
 3. People add it by pasting `you/your-repo`. They keep that exact version until they add it again.

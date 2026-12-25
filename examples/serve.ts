@@ -1,7 +1,7 @@
 /**
  * Stands in for wherever modules really live: hands them out over HTTP, so installing goes through a link.
  *
- *   npm run examples -- ../family-frame-weather      (also serves that folder, at /weather, the id in its module.json)
+ *   npm run examples -- ../family-frame-module-weather      (also serves that folder, at /weather, the id in its module.json)
  *   npm run examples -- ../my-theme                  (a theme works the same way)
  */
 import { existsSync, readFileSync } from "node:fs";

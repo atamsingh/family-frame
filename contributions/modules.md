@@ -118,7 +118,8 @@ npm run pictures -- ../my-module
 
 ## 8. Share it
 
-1. Put the folder in a **public** GitHub repo, with `module.json` at the top.
+1. Put the folder in a **public** GitHub repo, with `module.json` at the top. Name it `family-frame-module-<id>`, so
+   people can tell what it is.
 2. Tag the commit with the version from `module.json`, like `v1.0.0`.
 3. People install it by pasting `you/your-repo`. They get the newest version tag, pinned to that exact commit.
 

@@ -1,7 +1,7 @@
 /**
  * Makes the pictures for a README, in the folder's own docs folder.
  *
- *   npm run pictures -- ../family-frame-clock     a module: views.png, themes.png and, with a full page, page.png
+ *   npm run pictures -- ../family-frame-module-clock   a module: views.png, themes.png and, with a full page, page.png
  *   npm run pictures -- ../my-theme               a theme: theme.png, a tall wall, a wide one and a full page in each of its looks
  *
  * Checks module.json or theme.json first, the same way a frame does. Draws modules by themselves, with no server behind
