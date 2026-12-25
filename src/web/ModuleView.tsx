@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { InstalledModule, SettingValues, Size, ViewFrame } from "../contract.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
+import { FACE_CSS } from "../people.ts";
 import type { Look } from "../themes.ts";
 import { api, onRefresh } from "./api.ts";
 import { isDark, onTheme } from "./theme.ts";
@@ -42,7 +43,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
     const offs: (() => void)[] = [];
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
     const base = document.createElement("style");
-    base.textContent = ":host{display:block;height:100%}*{box-sizing:border-box}.module{height:100%;font:inherit;color:inherit}";
+    base.textContent = `:host{display:block;height:100%}*{box-sizing:border-box}.module{height:100%;font:inherit;color:inherit}${FACE_CSS}`;
     const el = document.createElement("div");
     el.className = "module";
     root.replaceChildren(base, el);

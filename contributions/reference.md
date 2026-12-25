@@ -61,7 +61,8 @@ async. If it fails, the tile shows the error and the rest of the wall carries on
 
 A view is mounted again when its size, its settings or the module changes, so there's no need to watch for that. It also
 means that anything in it is gone. **Keep what someone is typing in a variable outside `mount`**, and put it back: on a
-phone, the keyboard opening can change the size.
+phone, the keyboard opening can change the size. Note when the last key was pressed, and forget it after ten minutes:
+by then it's someone else at the wall.
 
 | | |
 |---|---|
@@ -171,8 +172,9 @@ const face = row.by && frame.face(row.by);
 if (face) line.append(face);
 ```
 
-- You get `{ id, how }`, or `null` when they skip it, tap next to it, or don't answer within a minute. `how` is `tap`, `always` (the screen is theirs) or `only` (a family of one). More ways to
-  tell may come, like a phone nearby or a voice, and your module won't have to change.
+- You get `{ id, how }`, or `null` when they skip it, tap next to it, or don't answer within a minute. After that it isn't
+  asked again until the screen has been left alone. `how` is `tap`, `always` (the screen is theirs) or `only` (a family of
+  one). More ways to tell may come, like a phone nearby or a voice, and your module won't have to change.
 - **It's for showing, not for proving.** Anyone can tap any face, so don't keep something private with it.
 - Call `frame.who()` only when something is being added or done, never while drawing.
 - **For a change, keep the face of whoever added it.** Don't ask who's there just because a word was corrected.
@@ -180,8 +182,10 @@ if (face) line.append(face);
   `frame.pick("Who wrote this?")`. You get an id, `null` for nobody, or `undefined` when they close it.
 - `frame.who(true)` asks who's here again, and changes who every module remembers. The icon bar has a face for that too, so
   you rarely need it. On `null`, leave things as they were.
-- A face is `1.5em` wide, so set its size with `font-size`.
-- When `frame.example` is `true`, `frame.who()` gives `null`. For made-up people, give a face a name and a colour:
+- **In a family of one, leave faces out**: it would be the same one everywhere. Check `frame.people().length > 1`, but save
+  who it was all the same, for when there are more.
+- A face is `1.5em` wide, so set its size with `font-size`. Give it a class of your own to change more, like `vertical-align`.
+- When `frame.example` is `true`, `frame.who()` gives `null`, and `frame.people()` may be empty. For made-up people, give a face a name and a colour:
   `frame.face({ name: "Sam", color: "#b4552d" })`.
 
 ## AI and keys

@@ -181,6 +181,15 @@ too: someone who said who they are in one module isn't asked again by the next. 
 - The full page: on a wall, in a small window next to its tiles, and on a phone.
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.
 
+To set up a frame for this quickly, sign in once and paste this in the browser's console:
+
+```js
+const send = (method, path, body) => fetch(`/api/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+await send("POST", "people", { name: "Sam", color: "#b4552d" }); // one of the colours in src/people.ts
+await send("PUT", "theme", { theme: "blocks" });
+await send("PUT", "style", { clear: 50, backdrop: null, mode: "dark" }); // see-through, 0 to 90; mode: auto, light or dark
+```
+
 To make pictures of every size and theme for your README (needs Chrome):
 
 ```bash

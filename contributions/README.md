@@ -23,5 +23,6 @@ Making a module? [reference.md](reference.md) lists everything it can use, and [
 | [Clock](https://github.com/atamsingh/family-frame-module-clock) | Fit text in every font, and use settings, with no server half |
 | [Weather](https://github.com/atamsingh/family-frame-module-weather) | Fetch on a schedule, search for a setting, and build a detailed full page |
 | [Groceries](https://github.com/atamsingh/family-frame-module-groceries) | Use AI once and remember the answer, take input on a full page, and work without a key |
+| [Notes](https://github.com/atamsingh/family-frame-module-notes) | Fit text and faces by measuring, keep half-written text, and handle two screens changing the same thing |
 | [Quick entry](../examples/quick-entry/) | Take input, and write shared state |
 | [Next up](../examples/next-up/) | Show shared state, and hear when it changes |

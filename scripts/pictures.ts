@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { Manifest } from "../src/contract.ts";
 import { gridFor, parseSize } from "../src/layout.ts";
+import { FACE_CSS } from "../src/people.ts";
 import { parseManifest } from "../src/server/modules.ts";
 import { fillSettings, settingsOf } from "../src/settings.ts";
 import { type Look, type Theme, lookAt, mapFiles, parseTheme } from "../src/themes.ts";
@@ -69,14 +70,15 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
   const moment = new Date(2027, 4, 14, 10, 8, 24).getTime(), Real = Date;
   globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(moment); } static now() { return moment; } };
   const code = ${JSON.stringify(Object.fromEntries([...modules].map(([id, m]) => [id, Buffer.from(m.code).toString("base64")])))};
+  const FACE_CSS = ${JSON.stringify(FACE_CSS)};
   const mounts = Object.fromEntries(await Promise.all(Object.entries(code).map(async ([id, c]) => [id, (await import("data:text/javascript;base64," + c)).mount])));
   await Promise.all([...document.querySelectorAll("[data-shot]")].flatMap((e) => ["--font-display", "--font"].map((n) => getComputedStyle(e).getPropertyValue(n))).flatMap((f) => [document.fonts.load("700 40px " + f), document.fonts.load("400 40px " + f)]));
   for (const host of document.querySelectorAll("[data-shot]")) {
     const { module, view, size, w, h, cell, dark, settings } = JSON.parse(host.dataset.shot);
     const root = host.attachShadow({ mode: "open" });
-    root.innerHTML = "<style>:host{display:block}*{box-sizing:border-box}.module{height:100%}</style><div class=module></div>";
+    root.innerHTML = "<style>:host{display:block}*{box-sizing:border-box}.module{height:100%}" + FACE_CSS + "</style><div class=module></div>";
     const nothing = () => {};
-    const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.style.cssText = "flex:none;display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;color:#fff;vertical-align:middle;background:" + p.color; e.innerHTML = "<span style='font:700 .85em/1 var(--font);text-transform:uppercase'></span>"; e.firstChild.textContent = p.name[0]; return e; };
+    const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.className = "ff-face"; e.style.background = p.color; e.innerHTML = "<span></span>"; e.firstChild.textContent = p.name[0]; return e; };
     try {
       await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => [], face, isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }

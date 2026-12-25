@@ -117,17 +117,16 @@ export async function who(again = false): Promise<Who | null> {
   return promise;
 }
 
-/** Someone's initial on their colour. It has its own styles, so it looks the same inside any module. */
+/** Someone's initial on their colour. Every view has the styles for it: FACE_CSS. */
 export function face(of: string | { name: string; color: string }): HTMLElement | null {
   const person = typeof of === "string" ? people.find((p) => p.id === of) : of;
   if (!person) return null;
   const el = document.createElement("span");
-  el.style.cssText = "flex:none;display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;color:#fff;vertical-align:middle";
+  el.className = "ff-face";
   el.style.background = person.color;
   el.role = "img";
   el.ariaLabel = el.title = person.name;
   const letter = document.createElement("span");
-  letter.style.cssText = "font:700 .85em/1 var(--font);text-transform:uppercase";
   letter.textContent = [...person.name][0] ?? "";
   el.append(letter);
   return el;
