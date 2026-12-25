@@ -4,6 +4,7 @@ import { addView, arrange, boxOf, gridFor, isPlaced, parseSize, type Placed, set
 import { fillSettings, settingsOf } from "../settings.ts";
 import type { Look } from "../themes.ts";
 import { api } from "./api.ts";
+import { Icon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { TileSettings } from "./TileSettings.tsx";
 
@@ -60,7 +61,8 @@ function Library({ modules, look, shape, verb, settings, onPick }: {
   );
 }
 
-export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look; onDone(): void }) {
+/** `back` is where it goes when it's done, for its button. */
+export function Builder({ frame, look, back, onDone }: { frame: FrameState; look: Look; back: string; onDone(): void }) {
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
   const [draft, setDraft] = useState<Layout>(() => ({ grid: frame.grid, screen: frame.screen, tiles: frame.tiles.filter(view) }));
   const [past, setPast] = useState<Layout[]>([]);
@@ -198,7 +200,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
           </>
         ) : (
           <>
-            <button class="quiet" onClick={() => (past.length ? setLeaving(true) : onDone())}>Cancel</button>
+            <button class="up" onClick={() => (past.length ? setLeaving(true) : onDone())}><Icon name="back" /> Back to {back}</button>
             <button class="quiet" disabled={!past.length} onClick={undo}>Undo</button>
           </>
         )}
@@ -285,7 +287,7 @@ export function Builder({ frame, look, onDone }: { frame: FrameState; look: Look
               <section>
                 <h2>Doesn't fit</h2>
                 <p class="hint">Kept here until there's room. Not shown on the wall.</p>
-                <ul class="modules">
+                <ul class="tray">
                   {tray.map((t) => {
                     const m = frame.modules.find((x) => x.id === t.module)!;
                     // At its own size if that fits by now, otherwise at the first that does.

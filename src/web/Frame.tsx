@@ -5,7 +5,7 @@ import { ApiError, api, goLive } from "./api.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
-import { useTheme } from "./theme.ts";
+import { sameThemes, useFonts, useTheme } from "./theme.ts";
 
 /**
  * The page's own size. Not innerWidth: a touch browser zooms out to fit anything too wide and then reports that wider
@@ -29,18 +29,20 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
   const [online, setOnline] = useState(true);
   /** "settings", "builder", or the id of the module whose full page is open. */
   const [open, setOpenOnly] = useState<string | null>(null);
-  /** The tile that opened it, if one did. */
+  /** The tile that opened it, if one did, or "settings" for a builder opened from there. */
   const [opener, setOpener] = useState<string | null>(null);
   const setOpen = (page: string | null, tile: string | null = null) => {
     setOpenOnly(page);
     setOpener(tile);
   };
   const screen = useScreen();
-  const look = useTheme(frame?.theme);
+  useFonts(frame?.themes);
+  const look = useTheme(frame?.themes.find((t) => t.id === frame.theme) ?? frame?.themes[0]);
 
   const load = useCallback(async () => {
     try {
-      setFrame(await api<FrameState>("GET", "/api/frame"));
+      const now = await api<FrameState>("GET", "/api/frame");
+      setFrame({ ...now, themes: sameThemes(now.themes) });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onSignedOut();
       else setOnline(false);
@@ -61,7 +63,8 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
   // On the root as well, where the theme's own values that depend on the cell are worked out.
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
-  if (open === "builder") return <Builder frame={frame} look={look} onDone={() => setOpen(null)} />;
+  if (open === "settings") return <Settings frame={frame} person={person} onArrange={() => setOpen("builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
+  if (open === "builder") return <Builder frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;
   const byId = new Map(frame.modules.map((m) => [m.id, m]));
@@ -113,7 +116,6 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
           />
         </div>
       )}
-      {open === "settings" && <Settings frame={frame} person={person} onArrange={() => setOpen("builder")} onClose={close} onSignedOut={onSignedOut} />}
 
       <nav class="bar" aria-label="Pages">
         <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>
@@ -125,7 +127,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
           </button>
         ))}
         <span class="gap">{!online && <span class="offline" role="status">Reconnecting…</span>}</span>
-        <button aria-current={open === "settings" ? "page" : undefined} aria-label="Settings" onClick={() => setOpen("settings")}>
+        <button aria-label="Settings" onClick={() => setOpen("settings")}>
           <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         </button>
       </nav>

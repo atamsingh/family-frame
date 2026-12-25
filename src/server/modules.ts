@@ -1,29 +1,36 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { InstalledModule, Manifest, ModuleServer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
+import type { InstalledModule, Manifest, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
 import { parseSize } from "../layout.ts";
 import { fits } from "../settings.ts";
 import type { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
-import { locate, parseGitHub } from "./github.ts";
+import { parseGitHub } from "./github.ts";
+import { type Source, download, findSource, inLine } from "./source.ts";
 import { type Stream, checkShape, mayName, plain } from "./stream.ts";
 
 const FILES = ["module.json", "icon.svg", "views.js", "server.js"] as const;
 type FileName = (typeof FILES)[number];
 type Files = Partial<Record<FileName, string>>;
 
-const MAX_FILE = 5 * 1024 * 1024;
-const FETCH_MS = 15_000;
 const START_MS = 10_000;
+/** How long to remember what GitHub said: it limits how often a frame can ask. */
+const CHECK_MS = 10 * 60_000;
 
-interface Module {
-  link: string;
+/** One exact copy of a module. */
+interface Copy {
   commit: string | null;
   tag: string | null;
   hash: string;
   manifest: Manifest;
   files: Files;
+}
+
+interface Module extends Copy {
+  link: string;
+  /** What the last update replaced. */
+  previous: Copy | null;
   store: Map<string, unknown>;
   server: ModuleServer | null;
   error: string | null;
@@ -130,35 +137,21 @@ async function listShipped() {
   return Promise.all(ids.map(async (id) => ({ id, name: parseManifest((await readShipped(id))["module.json"]!).name, link: `builtin:${id}` })));
 }
 
-const NOT_A_LINK = "Paste a GitHub repo, like owner/repo, or a full link that starts with http.";
-
-async function download(link: string): Promise<Files> {
-  let base: URL;
-  try {
-    base = new URL(link);
-  } catch {
-    throw new Problem(NOT_A_LINK);
-  }
-  if (base.protocol !== "http:" && base.protocol !== "https:") throw new Problem(NOT_A_LINK);
-  if (!base.pathname.endsWith("/module.json") && !base.pathname.endsWith("/")) base.pathname += "/";
-  const get = async (name: FileName) => {
-    let r: Response;
-    try {
-      r = await fetch(new URL(name, base), { signal: AbortSignal.timeout(FETCH_MS), cache: "no-store" });
-    } catch {
-      throw new Problem(`Couldn't reach ${base.host}.`, 502);
-    }
-    if (r.status === 404) return undefined;
-    if (!r.ok) throw new Problem(`${base.host} answered ${r.status} for ${name}.`, 502);
-    if (Number(r.headers.get("content-length") ?? 0) > MAX_FILE) throw new Problem(`${name} is over 5 MB.`);
-    const text = await r.text();
-    if (text.length > MAX_FILE) throw new Problem(`${name} is over 5 MB.`);
-    return text;
-  };
-  const files: Files = Object.fromEntries(await Promise.all(FILES.map(async (n) => [n, await get(n)] as const)));
-  if (!files["module.json"]) throw new Problem("There's no module.json at that link.", 404);
-  if (!files["views.js"]) throw new Problem("There's no views.js at that link.", 404);
-  return files;
+/** Gets what's at a link now. `have` is the commit that's installed: if that's still the one, there's nothing to get. */
+async function collect(link: string, have?: string | null): Promise<Copy | null> {
+  const shipped = SHIPPED_LINK.exec(link);
+  const source: Source | null = shipped ? null : await findSource(link);
+  if (have && source?.commit === have) return null;
+  let files: Files;
+  if (source) {
+    files = Object.fromEntries(await Promise.all(FILES.map(async (n) => [n, (await download(source, n))?.toString("utf8")] as const)));
+    if (!files["module.json"]) throw new Problem((await download(source, "theme.json")) ? "That's a theme. Add it under Themes." : "There's no module.json at that link.", 404);
+    if (!files["views.js"]) throw new Problem("There's no views.js at that link.", 404);
+  } else files = await readShipped(shipped![1]);
+  const manifest = parseManifest(files["module.json"]!);
+  if (manifest.keys.length) throw new Problem(`${manifest.name} needs a key, and keys aren't built yet.`);
+  const hash = createHash("sha256").update(JSON.stringify(FILES.map((n) => files[n] ?? null))).digest("hex").slice(0, 16);
+  return { commit: source?.commit ?? null, tag: source?.tag ?? null, hash, manifest, files };
 }
 
 const within = <T>(ms: number, run: Promise<T>, message: string) => {
@@ -181,8 +174,9 @@ function load(id: string, code: string): Promise<{ default?: unknown }> {
 export class Modules {
   private modules = new Map<string, Module>();
   private shipped: { id: string; name: string; link: string }[] = [];
-  /** Installs and removals go one at a time. */
-  private busy: Promise<unknown> = Promise.resolve();
+  /** Installs, updates and removals go one at a time. */
+  private inTurn = inLine();
+  private checked = new Map<string, { at: number; hash: string; newer: Newer | null }>();
 
   private constructor(
     private db: Db,
@@ -199,7 +193,7 @@ export class Modules {
     const all = new Modules(db, stream, accounts, tell, off);
     all.shipped = await listShipped();
     const [mods, files, store] = await Promise.all([
-      db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest FROM modules ORDER BY installed_at"),
+      db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest; previous: Copy | null }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest, previous FROM modules ORDER BY installed_at"),
       db.query<{ module_id: string; name: FileName; body: string }>("SELECT * FROM module_files"),
       db.query<{ module_id: string; key: string; value: unknown }>("SELECT * FROM module_store"),
     ]);
@@ -214,7 +208,7 @@ export class Modules {
     return [...this.modules].map(([id, m]) => ({
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
-      views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, error: m.error,
+      views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, previous: m.previous?.manifest.version ?? null, error: m.error,
     }));
   }
 
@@ -238,19 +232,12 @@ export class Modules {
   }
 
   install(link: string): Promise<string> {
-    return this.oneAtATime(async () => {
-      const shipped = SHIPPED_LINK.exec(link.trim());
-      const github = shipped ? null : parseGitHub(link.trim());
-      const found = github && (await locate(github));
-      const files = shipped ? await readShipped(shipped[1]) : await download(found?.base ?? link.trim());
-      const { commit, tag } = found ?? { commit: null, tag: null };
-      const manifest = parseManifest(files["module.json"]!);
-      const { id } = manifest;
+    return this.inTurn(async () => {
+      const copy = (await collect(link))!;
+      const { id } = copy.manifest;
       const there = this.modules.get(id);
       if (there) throw new Problem(`${there.manifest.name} is already installed, pinned at ${there.manifest.version}.`, 409);
-      if (manifest.keys.length) throw new Problem(`${manifest.name} needs a key, and keys aren't built yet.`);
-      const hash = createHash("sha256").update(JSON.stringify(FILES.map((n) => files[n] ?? null))).digest("hex").slice(0, 16);
-      const names = FILES.filter((n) => files[n] !== undefined);
+      const names = FILES.filter((n) => copy.files[n] !== undefined);
       // One statement, so a module is never half installed. It starts from now: older events aren't replayed.
       await this.db.query(
         `WITH m AS (
@@ -258,18 +245,85 @@ export class Modules {
            VALUES ($1, $2, $3, $4::jsonb, $7, $8, (SELECT coalesce(max(seq), 0) FROM events)) RETURNING id
          )
          INSERT INTO module_files (module_id, name, body) SELECT m.id, f.name, f.body FROM m, unnest($5::text[], $6::text[]) AS f(name, body)`,
-        [id, link.trim(), hash, JSON.stringify(manifest), names, names.map((n) => files[n]), commit, tag],
+        [id, link, copy.hash, JSON.stringify(copy.manifest), names, names.map((n) => copy.files[n]), copy.commit, copy.tag],
       );
-      this.modules.set(id, { link: link.trim(), commit, tag, hash, manifest, files, store: new Map(), server: null, error: null });
+      this.modules.set(id, { link, ...copy, previous: null, store: new Map(), server: null, error: null });
       await this.start(id);
       this.tell.changed();
       return id;
     });
   }
 
+  /**
+   * What's newer at each module's link, by id. Someone who asked for one version, like "@v1.2.0", is left alone. A link
+   * that can't be reached is left out: not being able to check isn't worth an alarm.
+   */
+  async newer(): Promise<Record<string, Newer>> {
+    const all = await Promise.all([...this.modules].map(async ([id, m]) => {
+      const known = this.checked.get(id);
+      if (known?.hash === m.hash && Date.now() - known.at < CHECK_MS) return [id, known.newer] as const;
+      const github = parseGitHub(m.link);
+      if (github?.ref && github.ref === m.tag) return [id, null] as const;
+      try {
+        const copy = await collect(m.link, m.commit);
+        const newer = copy && copy.manifest.id === id && copy.hash !== m.hash ? { version: copy.manifest.version } : null;
+        // Only GitHub counts how often it's asked.
+        if (github) this.checked.set(id, { at: Date.now(), hash: m.hash, newer });
+        return [id, newer] as const;
+      } catch (e) {
+        console.error(`checking ${id} for updates:`, messageOf(e));
+        return [id, null] as const;
+      }
+    }));
+    return Object.fromEntries(all.filter((x): x is readonly [string, Newer] => !!x[1]));
+  }
+
+  /** Moves a module to what's at its link now. What it saved stays, and the copy it had is kept to go back to. */
+  update(id: string): Promise<void> {
+    return this.inTurn(async () => {
+      const m = this.get(id);
+      const copy = await collect(m.link, m.commit);
+      if (!copy || copy.hash === m.hash) throw new Problem(`${m.manifest.name} is already the newest version.`, 409);
+      if (copy.manifest.id !== id) throw new Problem(`That link now has a different module, "${copy.manifest.id}".`, 409);
+      await this.replace(id, copy);
+    });
+  }
+
+  /** Goes back to what the last update replaced. Doing it twice goes forward again. */
+  undo(id: string): Promise<void> {
+    return this.inTurn(async () => {
+      const { previous, manifest } = this.get(id);
+      if (!previous) throw new Problem(`There's no earlier ${manifest.name} to go back to.`, 409);
+      await this.replace(id, previous);
+    });
+  }
+
+  private get(id: string) {
+    const m = this.modules.get(id);
+    if (!m) throw new Problem("That module isn't installed.", 404);
+    return m;
+  }
+
+  private async replace(id: string, copy: Copy) {
+    const { link, store, commit, tag, hash, manifest, files } = this.get(id);
+    const previous: Copy = { commit, tag, hash, manifest, files };
+    const names = FILES.filter((n) => copy.files[n] !== undefined);
+    await this.db.query(
+      `WITH gone AS (DELETE FROM module_files WHERE module_id = $1 AND name <> ALL($5::text[])), m AS (
+         UPDATE modules SET hash = $2, manifest = $3::jsonb, commit_sha = $4, tag = $7, previous = $8::jsonb WHERE id = $1 RETURNING id
+       )
+       INSERT INTO module_files (module_id, name, body) SELECT m.id, f.name, f.body FROM m, unnest($5::text[], $6::text[]) AS f(name, body)
+       ON CONFLICT (module_id, name) DO UPDATE SET body = excluded.body`,
+      [id, copy.hash, JSON.stringify(copy.manifest), copy.commit, names, names.map((n) => copy.files[n]), copy.tag, JSON.stringify(previous)],
+    );
+    await this.stop(id);
+    this.modules.set(id, { link, ...copy, previous, store, server: null, error: null });
+    await this.start(id);
+  }
+
   remove(id: string): Promise<void> {
-    return this.oneAtATime(async () => {
-      if (!this.modules.has(id)) throw new Problem("That module isn't installed.", 404);
+    return this.inTurn(async () => {
+      this.get(id);
       await this.stop(id);
       await this.db.query("DELETE FROM modules WHERE id = $1", [id]);
       this.modules.delete(id);
@@ -283,8 +337,7 @@ export class Modules {
 
   /** Passes a request on to the module's own server code. */
   async fetch(id: string, request: Request): Promise<Response> {
-    const m = this.modules.get(id);
-    if (!m) throw new Problem("That module isn't installed.", 404);
+    const m = this.get(id);
     if (m.error) throw new Problem(`${m.manifest.name} isn't running: ${m.error}`, 503);
     if (!m.server?.fetch) throw new Problem(`${m.manifest.name} doesn't answer requests.`, 404);
     try {
@@ -293,12 +346,6 @@ export class Modules {
       console.error(`module ${id}:`, e);
       throw new Problem(`${m.manifest.name} had a problem: ${messageOf(e)}`, 502);
     }
-  }
-
-  private oneAtATime<T>(run: () => Promise<T>): Promise<T> {
-    const next = this.busy.then(run);
-    this.busy = next.catch(() => {});
-    return next;
   }
 
   private async start(id: string) {

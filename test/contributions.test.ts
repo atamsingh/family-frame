@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SHARED_TYPES } from "../src/server/stream.ts";
-import { THEMES } from "../src/themes.ts";
+import { COLORS, CONTRAST, STYLES, filesOf, parseTheme } from "../src/themes.ts";
 import { files, link, open, testDb } from "./helper.ts";
 
 const folder = new URL("../contributions/", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, folder), "utf8");
-const [guide, reference] = [read("README.md"), read("reference.md")];
+const [guide, reference, themes] = [read("modules.md"), read("reference.md"), read("themes.md")];
 const contract = readFileSync(new URL("../src/contract.ts", import.meta.url), "utf8");
 
 /** What an interface in the contract has, with "store.get" for what's inside "store". */
@@ -32,7 +32,7 @@ test("the reference names everything a module can use", () => {
   assert.ok(settings.includes("lookup"));
   const missing = [
     ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").map((m) => `\`${m}(`),
-    ...[...members("Manifest"), ...settings, ...Object.keys(SHARED_TYPES), ...Object.keys(THEMES[0].look(12).vars)].map((m) => `\`${m}\``),
+    ...[...members("Manifest"), ...settings, ...Object.keys(SHARED_TYPES), ...COLORS, ...Object.keys(STYLES)].map((m) => `\`${m}\``),
   ].filter((name) => !reference.includes(name));
   assert.deepEqual(missing, []);
 });
@@ -42,7 +42,7 @@ test("the guide and the reference name nothing that's gone", () => {
   const named = [...(guide + reference).matchAll(/\b(rails|frame)\.([a-z]\w*(?:\.(?:get|put|list|delete))?)/g)].map((m) => `${m[1]}.${m[2]}`);
   assert.ok(named.length > 20);
   assert.deepEqual([...new Set(named)].filter((n) => !real.has(n)), []);
-  for (const [, to] of (guide + reference).matchAll(/\]\((?!http|#)([^)#]+)/g)) assert.ok(existsSync(new URL(to, folder)), `${to} doesn't exist`);
+  for (const [, to] of (read("README.md") + guide + reference + themes).matchAll(/\]\((?!http|#)([^)#]+)/g)) assert.ok(existsSync(new URL(to, folder)), `${to} doesn't exist`);
 });
 
 test("the starter installs, counts, and says what's wrong", async () => {
@@ -55,4 +55,14 @@ test("the starter installs, counts, and says what's wrong", async () => {
   assert.deepEqual((await f.call("POST", "/modules/tally/add", { by: 2 })).body, { count: 2 });
   assert.deepEqual((await f.call("POST", "/modules/tally/add", { by: "x" })), { status: 400, body: { error: "Add a whole number." }, cookie: "" });
   assert.deepEqual((await f.call("GET", "/modules/tally/count")).body, { count: 2 });
+});
+
+test("the theme guide covers every variable and font, and its example is a good theme", () => {
+  const bundled = [...readFileSync(new URL("../src/web/theme.ts", import.meta.url), "utf8").matchAll(/@fontsource(-variable)?\/([a-z-]+)\//g)]
+    .map(([, variable, name]) => name.replace(/(^|-)([a-z])/g, (_, dash, letter) => (dash && " ") + letter.toUpperCase()) + (variable ? " Variable" : ""));
+  assert.equal(bundled.length, 5);
+  assert.deepEqual([...COLORS, ...Object.keys(STYLES), ...bundled].filter((name) => !themes.includes(`\`${name}\``)), []);
+  for (const least of Object.values(CONTRAST)) assert.ok(themes.includes(`at ${least} to 1`));
+  const example = parseTheme(/```json\n(\{[\s\S]*?\n\})\n```/.exec(themes)![1]);
+  assert.deepEqual(filesOf(example), ["waves.svg"]);
 });

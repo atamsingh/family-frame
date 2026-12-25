@@ -19,7 +19,7 @@ npm start          # http://localhost:4800
 The first visit creates the account and puts a clock on the wall. Data goes in `.data/`, using an embedded Postgres; set `DATABASE_URL` to use any
 other Postgres. The other settings are listed at the top of `src/server/main.ts`.
 
-To try the example modules, run `npm run examples` as well, then paste these into Settings:
+To try the example modules, run `npm run examples` as well, then add these in Settings, under Modules:
 
 - `http://localhost:4801/quick-entry` writes calendar entries
 - `http://localhost:4801/next-up` shows them
@@ -40,10 +40,13 @@ takes about a minute to wake it.
 
 The same container runs anywhere Docker does: `docker build -t family-frame .`, then run it with `DATABASE_URL` set.
 
-## Install a module
+## Add modules and themes
 
-In Settings, paste a GitHub repo, like `atamsingh/family-frame-clock`, or a link. Add a tag to choose a version:
-`atamsingh/family-frame-clock@v1.2.0`. Press a module's name to see all its views in any theme.
+In Settings, open Modules or Themes, press Add, and paste a GitHub repo, like `atamsingh/family-frame-weather`, or a link.
+Add a tag to choose a version: `atamsingh/family-frame-clock@v1.2.0`.
+
+Nothing updates by itself. When a module has a newer version, Modules says so, and its page has an Update button. What it
+saved stays, and you can go back to the version you had.
 
 ## Arrange the wall
 
@@ -53,9 +56,10 @@ it. Nothing changes on the wall until you save.
 Press a tile to see its settings. Each tile has its own, so the same view can be there twice, like two clocks in
 different time zones.
 
-## Write a module
+## Make a module or a theme
 
-[contributions/](contributions/README.md) has a guide, a list of everything a module can use, and a starter to copy.
+[contributions/](contributions/README.md) has a guide for each, a list of everything a module can use, and a starter to
+copy.
 
 ## Work on it
 

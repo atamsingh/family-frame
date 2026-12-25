@@ -29,7 +29,7 @@ export function parseGitHub(link: string): GitHubLink | null {
   const [owner, repo, kind, ref, ...path] = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (!owner || !repo) throw new Problem("That's not a link to a GitHub repo.");
   if (kind && !(["tree", "blob"].includes(kind) && ref)) throw new Problem("Link to the repo itself, or to a folder in it.");
-  if (path.at(-1) === "module.json") path.pop();
+  if (path.at(-1) === "module.json" || path.at(-1) === "theme.json") path.pop();
   return { owner, repo: repo.replace(/\.git$/, ""), ref, path: path.join("/") };
 }
 

@@ -1,44 +1,97 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { THEMES } from "../src/themes.ts";
+import { lookAt, parseTheme } from "../src/themes.ts";
+import { files, link, open, testDb } from "./helper.ts";
 
-type Rgb = [number, number, number];
-/** Reads "#rrggbb", "#rrggbbaa" and "rgb(r g b / a)", laid over `under`. */
-function over(color: string, under: Rgb): Rgb {
-  const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
-  const fn = /^rgb\((\d+) (\d+) (\d+)(?: \/ ([\d.]+))?\)$/.exec(color);
-  assert.ok(hex || fn, `can't read ${color}`);
-  const rgb = hex ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) : [1, 2, 3].map((i) => Number(fn![i]));
-  const alpha = hex ? (hex[2] ? parseInt(hex[2], 16) / 255 : 1) : Number(fn![4] ?? 1);
-  return rgb.map((c, i) => c * alpha + under[i] * (1 - alpha)) as Rgb;
-}
-const light = (c: Rgb) => {
-  const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a: Rgb, b: Rgb) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+const ids: string[] = JSON.parse(readFileSync(new URL("../themes/defaults.json", import.meta.url), "utf8"));
+const read = (id: string) => readFileSync(new URL(`../themes/${id}/theme.json`, import.meta.url), "utf8");
+const base = JSON.parse(read("midnight"));
+/** A theme.json: Midnight with these changes. */
+const make = (changes: object = {}, vars: object = {}) => JSON.stringify({ ...base, id: "mine", name: "Mine", ...changes, vars: { ...base.vars, ...vars } });
 
-test("text is readable in every theme at every hour, on every card and page", () => {
-  const seen = new Set<unknown>();
-  for (const theme of THEMES) {
-    for (let hour = 0; hour < 24; hour++) {
-      const look = theme.look(hour);
-      if (seen.has(look)) continue;
-      seen.add(look);
-      const v = look.vars;
-      const behind = [...v["--backdrop"].replaceAll("%23", "#").matchAll(/#[0-9a-f]{6}(?![0-9a-f])/gi)].map((m) => over(m[0], [0, 0, 0]));
-      const page = over(v["--bg"], [0, 0, 0]);
-      const cards = [v["--card"], ...(look.cards ?? [])].flatMap((c) => [page, ...behind].map((u) => over(c, u)));
-      const fields = [page, ...cards].map((c) => over(v["--field"], c));
-      for (const surface of [page, ...cards, ...fields])
-        for (const [name, least] of [["--ink", 7], ["--dim", 4.5], ["--accent", 4.5], ["--danger", 4.5]] as const) {
-          if (name !== "--ink" && fields.includes(surface)) continue;
-          const c = contrast(over(v[name], surface), surface);
-          assert.ok(c >= least, `${theme.id} at ${hour}:00, ${name} on ${surface.map(Math.round)}: ${c.toFixed(2)}, needs ${least}`);
-        }
-      const onAccent = contrast(over(v["--on-accent"], page), over(v["--accent"], page));
-      assert.ok(onAccent >= 4.5, `${theme.id} at ${hour}:00, --on-accent: ${onAccent.toFixed(2)}`);
-    }
-  }
-  assert.equal(seen.size, 8); // four skies and four fixed looks
+test("the themes that come with the frame are good ones, and Sky follows the hour", () => {
+  for (const id of ids) assert.equal(parseTheme(read(id)).id, id);
+  const sky = parseTheme(read("sky"));
+  assert.deepEqual([0, 4, 5, 8, 16, 17, 20, 23].map((h) => lookAt(sky, h).from), [20, 20, 5, 8, 8, 17, 20, 20]);
+});
+
+test("what a theme leaves out is filled in, and a look only needs what's different", () => {
+  const t = parseTheme(make({ looks: [{ from: 19, vars: { "--accent": "#ffffff" } }, { from: 7 }] }, { "--font-display": "Fredoka Variable" }));
+  assert.deepEqual(t.looks.map((l) => [l.from, l.dark, l.vars["--accent"]]), [[7, true, "#f0a834"], [19, true, "#ffffff"]]);
+  assert.equal(t.looks[0].vars["--card-shadow"], "none");
+  assert.match(t.looks[0].vars["--font-display"], /^Fredoka Variable, .*sans-serif$/);
+});
+
+test("a theme that's hard to read is refused, with the colours to fix", () => {
+  assert.throws(() => parseTheme(make({}, { "--dim": "#555555" })), /too hard to read: --dim on --bg is 2\.\d and needs 4\.5/);
+  assert.throws(() => parseTheme(make({}, { "--on-accent": "#ffffff" })), /--on-accent on --accent/);
+  assert.throws(() => parseTheme(make({ cards: ["#161618", "#eeeeee"] })), /--ink on the card #eeeeee/);
+  // Light text on glass is fine on this backdrop, but not on a white one.
+  assert.throws(() => parseTheme(make({}, { "--card": "#16161880" })), /--ink on --card/);
+  assert.throws(() => parseTheme(make({ looks: [{ from: 6 }, { from: 18, vars: { "--ink": "#777777" } }] })), /from 18:00/);
+});
+
+test("a theme can't reach out, or hold anything but what it should", () => {
+  const no = (vars: object, why: RegExp, changes = {}) => assert.throws(() => parseTheme(make(changes, vars)), why);
+  for (const url of ["https://example.com/a.png", "//example.com/a.png", "../secret.svg", "/api/frame", "a.html", "a.woff2"]) no({ "--backdrop": `url(${url})` }, /isn't a picture next to theme.json/);
+  for (const value of ['image-set("https://example.com/a.png" 1x)', "red; color: blue", "#000 } body {", "url(a.svg", "\\75rl(//x)"]) no({ "--backdrop": value }, /can't use/);
+  no({ "--ink": "white" }, /--ink must be a colour/);
+  no({ "--shiny": "1" }, /no variable called --shiny/);
+  no({}, /--bg is required|--bg must be/, { looks: [{ vars: { "--bg": "" } }] });
+  no({}, /ends in \.woff2/, { fonts: [{ family: "X", file: "https://example.com/x.woff2" }] });
+  no({}, /needs a family/, { fonts: [{ family: 'X"; src: url(//y)', file: "x.woff2" }] });
+  assert.ok(parseTheme(make({}, { "--backdrop": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E\"), url(art/sky.svg), #000" })));
+});
+
+test("themes are added, pinned, replaced and removed, and the one on the wall can't be", async () => {
+  const db = await testDb();
+  let f = await open(db);
+  await f.enter();
+  const names = async () => (await f.call("GET", "/api/frame")).body.themes.map((t: any) => t.id);
+  const mine = async () => (await f.call("GET", "/api/frame")).body.themes.find((t: any) => t.id === "mine");
+  const put = (version: string) => files.set("/mine/theme.json", make({ version, fonts: [{ family: "Mine", file: "f.woff2" }] }, { "--backdrop": "url(art/sky.svg) bottom, #000" }));
+  put("1.0.0");
+  files.set("/mine/f.woff2", "font");
+  assert.match((await f.call("POST", "/api/themes", { link: link("mine") })).body.error, /uses art\/sky\.svg, which isn't there/);
+  files.set("/mine/art/sky.svg", "<svg>one</svg>");
+  assert.deepEqual((await f.call("POST", "/api/themes", { link: link("mine") })).body, { id: "mine" });
+  assert.deepEqual(await names(), [...ids, "mine"]);
+
+  // Pinned, also after a restart with the link gone.
+  files.set("/mine/art/sky.svg", "<svg>two</svg>");
+  put("2.0.0");
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  const one = await mine();
+  const picture = /url\("([^"]+)"\)/.exec(one.looks[0].vars["--backdrop"])![1];
+  assert.deepEqual([one.version, (await f.call("GET", picture)).body, (await f.call("GET", one.fonts[0].url)).body], ["1.0.0", "<svg>one</svg>", "font"]);
+  assert.equal((await f.call("GET", picture, undefined, "")).status, 401);
+
+  // Adding it again gets what's there now.
+  await f.call("POST", "/api/themes", { link: link("mine") });
+  const two = await mine();
+  assert.deepEqual([two.version, (await f.call("GET", /url\("([^"]+)"\)/.exec(two.looks[0].vars["--backdrop"])![1])).body], ["2.0.0", "<svg>two</svg>"]);
+  assert.equal((await f.call("GET", picture)).status, 404);
+  files.set("/other/theme.json", make());
+  assert.match((await f.call("POST", "/api/themes", { link: link("other") })).body.error, /already a theme with the id "mine"/);
+
+  await f.call("PUT", "/api/theme", { theme: "mine" });
+  assert.equal((await f.call("DELETE", "/api/themes/mine")).status, 409);
+  await f.call("PUT", "/api/theme", { theme: "blocks" });
+  assert.equal((await f.call("DELETE", "/api/themes/mine")).status, 200);
+  assert.equal((await f.call("DELETE", "/api/themes/sky")).status, 200);
+  assert.equal((await f.call("PUT", "/api/theme", { theme: "sky" })).status, 400);
+
+  // One that came with the frame stays away after a restart, and can be put back.
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  assert.deepEqual(await names(), ids.filter((id) => id !== "sky"));
+  assert.deepEqual((await f.call("GET", "/api/frame")).body.availableThemes, [{ name: "Sky", link: "builtin:sky" }]);
+  await f.call("POST", "/api/themes", { link: "builtin:sky" });
+  assert.deepEqual(await names(), ids);
+
+  // Told apart from modules.
+  assert.match((await f.call("POST", "/api/themes", { link: link("next-up") })).body.error, /That's a module/);
+  assert.match((await f.call("POST", "/api/modules", { link: link("mine") })).body.error, /That's a theme/);
 });

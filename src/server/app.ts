@@ -9,6 +9,7 @@ import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
 import { Modules } from "./modules.ts";
 import { Stream } from "./stream.ts";
+import { Themes } from "./themes.ts";
 import { Wall } from "./wall.ts";
 
 const COOKIE = "family_frame";
@@ -26,6 +27,7 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
     changed: () => tell({ what: "frame" }),
     refresh: (module) => tell({ what: "refresh", module }),
   }, off);
+  const themes = await Themes.open(db);
   const wall = await Wall.open(db, modules.list());
   const showOnWall = (id: string) => wall.show(modules.list().find((m) => m.id === id)!);
 
@@ -41,6 +43,10 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
     const b = await c.req.json().catch(() => null);
     if (!b || typeof b !== "object") throw new Problem("Expected JSON.");
     return b as Record<string, unknown>;
+  };
+  const linkIn = ({ link }: Record<string, unknown>, otherwise: string) => {
+    if (typeof link !== "string" || !link.trim()) throw new Problem(otherwise);
+    return link.trim();
   };
   const secure = (c: Context) => (c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol).startsWith("https");
   const letIn = (c: Context, token: string) => {
@@ -69,15 +75,31 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
   app.use("/api/*", signedIn);
   app.use("/modules/*", signedIn);
   app.use("/module-files/*", signedIn);
+  app.use("/theme-files/*", signedIn);
 
   app.post("/api/sign-out", async (c) => {
     await accounts.signOut(getCookie(c, COOKIE)!);
     deleteCookie(c, COOKIE, { path: "/" });
     return c.json({ ok: true });
   });
-  app.get("/api/frame", (c) => c.json({ ...wall.state, modules: modules.list(), available: modules.available() } satisfies FrameState));
+  app.get("/api/frame", (c) => c.json({ ...wall.state, modules: modules.list(), available: modules.available(), themes: themes.list(), availableThemes: themes.available() } satisfies FrameState));
   app.put("/api/theme", async (c) => {
-    await wall.setTheme((await body(c)).theme);
+    const { theme } = await body(c);
+    if (!themes.has(theme)) throw new Problem("There's no theme with that name.");
+    await wall.setTheme(theme);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
+  app.post("/api/themes", async (c) => {
+    const id = await themes.install(linkIn(await body(c), "Paste a theme's link."));
+    tell({ what: "frame" });
+    return c.json({ id });
+  });
+  app.delete("/api/themes/:id", async (c) => {
+    const id = c.req.param("id");
+    // So there's always one left, and the wall never changes by surprise.
+    if (wall.state.theme === id) throw new Problem("Your wall is using that theme. Choose another one first.", 409);
+    await themes.remove(id);
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
@@ -87,13 +109,21 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
     return c.json({ ok: true });
   });
   app.post("/api/modules", async (c) => {
-    const { link } = await body(c);
-    if (typeof link !== "string" || !link.trim()) throw new Problem("Paste a module's link.");
-    const id = await modules.install(link);
+    const id = await modules.install(linkIn(await body(c), "Paste a module's link."));
     await showOnWall(id);
     tell({ what: "frame" });
     return c.json({ id });
   });
+  /** Which modules have something newer at their link. */
+  app.get("/api/updates", async (c) => c.json(await modules.newer()));
+  for (const how of ["update", "undo"] as const)
+    app.post(`/api/modules/:id/${how}`, async (c) => {
+      const id = c.req.param("id");
+      await modules[how](id);
+      await showOnWall(id);
+      tell({ what: "frame" });
+      return c.json({ ok: true });
+    });
   app.delete("/api/modules/:id", async (c) => {
     await modules.remove(c.req.param("id"));
     return c.json({ ok: true });
@@ -123,6 +153,19 @@ export async function createApp(db: Db, { off, build = "dev" }: { off?: (module:
     c.header("X-Content-Type-Options", "nosniff");
     if (name === "icon.svg") c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
     return c.body(file, 200, { "Content-Type": name === "icon.svg" ? "image/svg+xml" : "text/javascript; charset=utf-8" });
+  });
+
+  app.get("/theme-files/:id/:hash/*", (c) => {
+    const { id, hash } = c.req.param();
+    const name = c.req.path.split("/").slice(4).join("/");
+    const file = themes.file(id, hash, name);
+    if (!file) throw new Problem("No such file.", 404);
+    const kind = name.split(".").at(-1)!.toLowerCase();
+    const type = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", woff2: "font/woff2" }[kind]!;
+    return c.body(new Uint8Array(file), 200, {
+      "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    });
   });
 
   app.all("/modules/:id/*", async (c) => {

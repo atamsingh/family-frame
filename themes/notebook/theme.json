@@ -1,0 +1,24 @@
+{
+  "id": "notebook",
+  "name": "Notebook",
+  "description": "Ruled paper and ink",
+  "version": "1.0.0",
+  "contract": 1,
+  "dark": false,
+  "vars": {
+    "--backdrop": "linear-gradient(90deg, transparent 3.2%, #d65e5e80 3.2% 3.5%, transparent 3.5%), repeating-linear-gradient(transparent 0 calc(var(--cell, 60px) / 2 - 2px), #7896cd45 calc(var(--cell, 60px) / 2 - 2px) calc(var(--cell, 60px) / 2)), #f5f0e3",
+    "--bg": "#f5f0e3",
+    "--card": "#fdfbf4",
+    "--field": "#eee8d8",
+    "--ink": "#22304a",
+    "--dim": "#566178",
+    "--line": "#c9cfdc",
+    "--accent": "#1b4f9c",
+    "--on-accent": "#ffffff",
+    "--danger": "#a5281f",
+    "--card-border": "1px solid #dcd6c5",
+    "--card-shadow": "0 3px 10px #22304a26",
+    "--radius": "calc(var(--cell, 60px) * 0.04)",
+    "--font-display": "Patrick Hand"
+  }
+}

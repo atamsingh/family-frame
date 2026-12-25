@@ -1,0 +1,81 @@
+{
+  "id": "sky",
+  "name": "Sky",
+  "description": "Changes from dawn to night",
+  "version": "1.0.0",
+  "contract": 1,
+  "vars": {
+    "--radius": "calc(var(--cell, 60px) * 0.2)",
+    "--font-display": "Bricolage Grotesque Variable"
+  },
+  "looks": [
+    {
+      "from": 5,
+      "dark": false,
+      "vars": {
+        "--backdrop": "url(hills-dawn.svg) bottom / 100% 34% no-repeat, radial-gradient(circle at 59% 76%, #fff1cf 0 5%, #fbd9a880 13%, transparent 32%), linear-gradient(#8ea6d8, #eebfb6 48%, #fbdcae 74%)",
+        "--bg": "#fbeae0",
+        "--card": "#fffaf6",
+        "--field": "#f7e4da",
+        "--ink": "#33223f",
+        "--dim": "#6a526d",
+        "--line": "#e3c9c3",
+        "--accent": "#a83c2b",
+        "--on-accent": "#ffffff",
+        "--danger": "#a3182f",
+        "--card-shadow": "0 6px 24px rgb(92 52 80 / 0.16)"
+      }
+    },
+    {
+      "from": 8,
+      "dark": false,
+      "vars": {
+        "--backdrop": "url(hills-day.svg) bottom / 100% 34% no-repeat, radial-gradient(circle at 59% 73%, #fffbe2 0 5%, #fff3b880 9%, transparent 24%), linear-gradient(#5aaae6, #bfe2f6 72%)",
+        "--bg": "#e9f5fc",
+        "--card": "#ffffff",
+        "--field": "#e4f1f9",
+        "--ink": "#10303f",
+        "--dim": "#48656f",
+        "--line": "#c4dde9",
+        "--accent": "#0a62a3",
+        "--on-accent": "#ffffff",
+        "--danger": "#a92a1f",
+        "--card-shadow": "0 6px 24px rgb(16 62 96 / 0.15)"
+      }
+    },
+    {
+      "from": 17,
+      "dark": true,
+      "vars": {
+        "--backdrop": "url(hills-dusk.svg) bottom / 100% 34% no-repeat, radial-gradient(circle at 59% 78%, #ffd08a 0 5%, #ff9d5c80 13%, transparent 34%), linear-gradient(#2c2b63, #97497c 46%, #f0915a 74%)",
+        "--bg": "#2b1b3f",
+        "--card": "#2f1f47",
+        "--field": "#46305f",
+        "--ink": "#fff0e4",
+        "--dim": "#d3b6c8",
+        "--line": "#5d4474",
+        "--accent": "#ffb36b",
+        "--on-accent": "#2a1638",
+        "--danger": "#ff9c94",
+        "--card-shadow": "0 6px 24px rgb(20 8 34 / 0.3)"
+      }
+    },
+    {
+      "from": 20,
+      "dark": true,
+      "vars": {
+        "--backdrop": "url(hills-night.svg) bottom / 100% 34% no-repeat, radial-gradient(circle at 8% 6%, #fff 0 1.4px, transparent 2px), radial-gradient(circle at 19% 17%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 31% 5%, #fff 0 1.8px, transparent 2.4px), radial-gradient(circle at 44% 22%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 57% 9%, #fff 0 1.3px, transparent 1.9px), radial-gradient(circle at 66% 27%, #fff 0 1.6px, transparent 2.2px), radial-gradient(circle at 73% 4%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 84% 15%, #fff 0 1.9px, transparent 2.5px), radial-gradient(circle at 93% 24%, #fff 0 1.1px, transparent 1.7000000000000002px), radial-gradient(circle at 12% 34%, #fff 0 1.5px, transparent 2.1px), radial-gradient(circle at 37% 39%, #fff 0 1.1px, transparent 1.7000000000000002px), radial-gradient(circle at 52% 45%, #fff 0 1.5px, transparent 2.1px), radial-gradient(circle at 79% 41%, #fff 0 1.2px, transparent 1.7999999999999998px), radial-gradient(circle at 95% 48%, #fff 0 1.6px, transparent 2.2px), radial-gradient(circle at 4% 52%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 26% 55%, #fff 0 1.4px, transparent 2px), radial-gradient(circle at 59% 74%, #f7edcf 0 4%, #f7edcf30 4.3%, transparent 15%), linear-gradient(#070e28, #24386c 78%)",
+        "--bg": "#0e1733",
+        "--card": "#17234a",
+        "--field": "#26366a",
+        "--ink": "#eaf0ff",
+        "--dim": "#adbbe0",
+        "--line": "#33467e",
+        "--accent": "#f5d47c",
+        "--on-accent": "#1a2142",
+        "--danger": "#ffa19a",
+        "--card-shadow": "0 6px 24px rgb(0 0 0 / 0.3)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "blocks",
+  "name": "Blocks",
+  "description": "Bright as a toy box",
+  "version": "1.0.0",
+  "contract": 1,
+  "dark": false,
+  "vars": {
+    "--backdrop": "#2a56c6",
+    "--bg": "#dfe9ff",
+    "--card": "#ffffff",
+    "--field": "#ffffffa6",
+    "--ink": "#14213d",
+    "--dim": "#36425f",
+    "--line": "#14213d38",
+    "--accent": "#14213d",
+    "--on-accent": "#ffffff",
+    "--danger": "#8c0f24",
+    "--card-shadow": "0 0.12em 0 #14213d40",
+    "--radius": "calc(var(--cell, 60px) * 0.32)",
+    "--font": "Fredoka Variable",
+    "--font-display": "Fredoka Variable"
+  },
+  "cards": [
+    "#ffd449",
+    "#8fe3b8",
+    "#ffb0cf",
+    "#a9d9ff",
+    "#ffb08a"
+  ]
+}

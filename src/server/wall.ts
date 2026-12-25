@@ -1,11 +1,11 @@
 import { DENSITIES, type Density, type InstalledModule, type Layout, type Tile } from "../contract.ts";
 import { addView, gridFor, isPlaced, settle, tileSizes } from "../layout.ts";
 import { keepSettings, settingsOf } from "../settings.ts";
-import { DEFAULT_THEME, THEMES } from "../themes.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
 
 const MAX_TILES = 200;
+const DEFAULT_THEME = "sky";
 
 export interface Settings extends Layout {
   theme: string;
@@ -48,9 +48,8 @@ export class Wall {
     this.now = { ...this.now, ...next };
   }
 
-  async setTheme(theme: unknown) {
-    if (!THEMES.some((t) => t.id === theme)) throw new Problem("There's no theme with that name.");
-    await this.save({ theme: theme as string });
+  async setTheme(theme: string) {
+    await this.save({ theme });
   }
 
   /** The screen the frame was set up on. Anything odd is ignored: it can be changed in the builder. */
@@ -60,10 +59,16 @@ export class Wall {
 
   /**
    * Puts a newly installed module on the wall: its first view that has room. If its tiles are still there from an
-   * earlier install, they come back instead.
+   * earlier install, or it was updated, they stay instead. One whose size is gone gets the first size its view has now.
    */
   async show(m: InstalledModule) {
-    if (this.now.tiles.some((t) => t.module === m.id)) return this.save({ tiles: settle(this.now.tiles, this.shape) });
+    if (this.now.tiles.some((t) => t.module === m.id)) {
+      const tiles = this.now.tiles.map((t) => {
+        const view = t.module === m.id && m.views.find((v) => v.id === t.view);
+        return view && !tileSizes(view).includes(t.size) && tileSizes(view).length ? { ...t, size: tileSizes(view)[0] } : t;
+      });
+      return this.save({ tiles: settle(tiles, this.shape) });
+    }
     for (const view of m.views) {
       const tiles = addView(this.now.tiles, m.id, view, crypto.randomUUID(), this.shape);
       if (tiles) return this.save({ tiles });

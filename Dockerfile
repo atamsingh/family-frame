@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY vite.config.ts tsconfig.json ./
 COPY src src
+COPY themes themes
 RUN npm run build
 
 FROM node:24-slim
@@ -14,6 +15,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY src src
 COPY modules modules
+COPY themes themes
 COPY --from=build /app/dist dist
 USER node
 EXPOSE 4800

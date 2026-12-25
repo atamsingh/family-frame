@@ -1,0 +1,24 @@
+{
+  "id": "chalkboard",
+  "name": "Chalkboard",
+  "description": "Green slate and chalk",
+  "version": "1.0.0",
+  "contract": 1,
+  "dark": true,
+  "vars": {
+    "--backdrop": "radial-gradient(ellipse at 20% 15%, #ffffff12, transparent 45%), radial-gradient(ellipse at 80% 60%, #ffffff0f, transparent 50%), repeating-linear-gradient(115deg, #ffffff05 0 2px, transparent 2px 5px), #26382d",
+    "--bg": "#26382d",
+    "--card": "#2b3f33",
+    "--field": "#3a5143",
+    "--ink": "#f3f0e4",
+    "--dim": "#c3cab9",
+    "--line": "#6f8270",
+    "--accent": "#f2c45a",
+    "--on-accent": "#26382d",
+    "--danger": "#ffb09a",
+    "--card-border": "3px dashed #6f8270",
+    "--radius": "calc(var(--cell, 60px) * 0.1)",
+    "--font": "Patrick Hand",
+    "--font-display": "Cabin Sketch, Patrick Hand"
+  }
+}

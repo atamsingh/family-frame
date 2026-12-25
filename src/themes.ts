@@ -1,29 +1,23 @@
 /**
- * Themes. A theme is only data: values for the variables below, which every module's view can use too. To add one, add
- * an entry to THEMES; test/themes.test.ts checks that its text is readable.
+ * Themes. A theme is only data: a theme.json with values for the variables below, and any pictures and fonts it names.
+ * This checks one and works out how it looks at an hour. contributions/themes.md explains them to the people who make them.
  */
-export interface Vars {
-  /** Behind the wall: any CSS background. */
-  "--backdrop": string;
-  /** The solid colour of full pages. */
-  "--bg": string;
-  "--card": string;
-  "--card-border": string;
-  "--card-shadow": string;
-  /** Corners of tiles. Smaller things look right at about half of it. */
-  "--radius": string;
-  /** Inputs and quiet buttons on a card. */
-  "--field": string;
-  "--ink": string;
-  "--dim": string;
-  "--line": string;
-  "--accent": string;
-  "--on-accent": string;
-  "--danger": string;
-  "--font": string;
-  /** Clocks and headings. */
-  "--font-display": string;
-}
+
+/** Always needed, as #rrggbb, #rrggbbaa or rgb(r g b / a), so the rails can check that text is readable. */
+export const COLORS = ["--bg", "--card", "--field", "--ink", "--dim", "--line", "--accent", "--on-accent", "--danger"] as const;
+
+const READABLE = '"Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
+/** Any CSS that fits, with what a theme gets when it leaves one out. */
+export const STYLES = {
+  "--backdrop": "var(--bg)",
+  "--card-border": "0 solid transparent",
+  "--card-shadow": "none",
+  "--radius": "calc(var(--cell, 60px) * 0.15)",
+  "--font": READABLE,
+  "--font-display": READABLE,
+};
+
+export type Vars = Record<(typeof COLORS)[number] | keyof typeof STYLES, string>;
 
 export interface Look {
   dark: boolean;
@@ -32,120 +26,154 @@ export interface Look {
   cards?: string[];
 }
 
+export interface ThemeFont {
+  family: string;
+  /** A woff2 file next to theme.json. */
+  file: string;
+  /** Like "700", or "400 700" for a variable font. */
+  weight: string;
+  style: "normal" | "italic";
+}
+
 export interface Theme {
   id: string;
   name: string;
-  note: string;
-  look(hour: number): Look;
+  description: string;
+  version: string;
+  /** In order. Each starts at its hour and lasts until the next one. */
+  looks: (Look & { from: number })[];
+  fonts: ThemeFont[];
 }
 
-const READABLE = '"Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
-const BRICOLAGE = `"Bricolage Grotesque Variable", ${READABLE}`;
+export const lookAt = <T extends { from: number }>(theme: { looks: T[] }, hour: number): T => theme.looks.findLast((l) => l.from <= hour) ?? theme.looks.at(-1)!;
 
-/** Two rows of hills along the bottom. */
-const hills = (far: string, near: string) => {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 400' preserveAspectRatio='none'><path fill='${far}' d='M0 190C150 90 290 60 440 130S760 250 900 140 1110 60 1200 110V400H0Z'/><path fill='${near}' d='M0 290C180 200 330 250 520 300S860 330 1000 250 1140 220 1200 230V400H0Z'/></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") bottom / 100% 34% no-repeat`;
+const FILE = /^(?:[\w-]+\/)*[\w-]+\.(svg|png|jpe?g|webp|woff2)$/i;
+const URLS = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)/gi;
+
+/** Changes the address of every file a value names; data: addresses stay as they are. */
+export const mapFiles = (value: string, to: (file: string) => string) =>
+  value.replace(URLS, (all, a, b, c) => {
+    const at = (a ?? b ?? c).trim();
+    return at.startsWith("data:") ? all : `url("${to(at)}")`;
+  });
+
+/** Every file the theme needs besides theme.json. */
+export function filesOf(theme: Theme): string[] {
+  const files = new Set(theme.fonts.map((f) => f.file));
+  for (const look of theme.looks) for (const value of Object.values(look.vars)) mapFiles(value, (f) => (files.add(f), f));
+  return [...files];
+}
+
+/** Reads and checks a theme.json. Throws an Error that says what to fix. */
+export function parseTheme(text: string): Theme {
+  const bad = (what: string) => new Error(`theme.json: ${what}`);
+  let t: any;
+  try {
+    t = JSON.parse(text);
+  } catch {
+    throw new Error("That link's theme.json isn't valid JSON.");
+  }
+  if (!t || typeof t !== "object") throw bad("must be an object");
+  if (typeof t.id !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(t.id)) throw bad('"id" must be lowercase letters, numbers and dashes');
+  if (typeof t.name !== "string" || !t.name.trim() || t.name.length > 40) throw bad('"name" is required, at most 40 characters');
+  if (typeof t.version !== "string" || !t.version) throw bad('"version" is required');
+  if (t.contract !== 1) throw bad('"contract" must be 1, the version these rails support');
+  if (t.description !== undefined && (typeof t.description !== "string" || t.description.length > 100)) throw bad('"description" must be text of at most 100 characters');
+
+  const fonts = (t.fonts ?? []) as any[];
+  if (!Array.isArray(fonts) || fonts.length > 8) throw bad('"fonts" must be a list of at most 8');
+  for (const f of fonts) {
+    if (typeof f?.family !== "string" || !/^[\w][\w -]{0,60}$/.test(f.family)) throw bad("every font needs a family: letters, numbers, spaces and dashes");
+    if (typeof f.file !== "string" || !FILE.test(f.file) || !/\.woff2$/i.test(f.file)) throw bad(`the font "${f.family}" needs a "file" that ends in .woff2`);
+    if (f.weight !== undefined && !/^[1-9]\d{0,2}( [1-9]\d{0,2})?$/.test(f.weight)) throw bad(`the font "${f.family}" has a weight that isn't like "700" or "400 700"`);
+    if (f.style !== undefined && f.style !== "normal" && f.style !== "italic") throw bad(`the font "${f.family}" has a style that isn't "normal" or "italic"`);
+  }
+
+  if (t.looks !== undefined && (!Array.isArray(t.looks) || !t.looks.length || t.looks.length > 24)) throw bad('"looks" must be a list of 1 to 24');
+  const looks = ((t.looks ?? [{}]) as any[]).map((l) => {
+    const from = l?.from ?? 0;
+    if (!Number.isInteger(from) || from < 0 || from > 23) throw bad('"from" must be an hour, 0 to 23');
+    const dark = l.dark ?? t.dark ?? false;
+    if (typeof dark !== "boolean") throw bad('"dark" must be true or false');
+    const cards = l.cards ?? t.cards;
+    if (cards !== undefined && !(Array.isArray(cards) && cards.length && cards.length <= 12 && cards.every(isColor))) throw bad('"cards" must be a list of 1 to 12 colours');
+    return { from, dark, vars: readVars({ ...t.vars, ...l.vars }, bad), ...(cards && { cards: [...cards] }) };
+  }).sort((a, b) => a.from - b.from);
+  if (new Set(looks.map((l) => l.from)).size < looks.length) throw bad('every look needs its own "from" hour');
+
+  const faint = looks.flatMap((l) => tooFaint(l).map((p) => (looks.length > 1 ? `${p} from ${l.from}:00` : p)));
+  if (faint.length) throw bad(`some text is too hard to read: ${faint.slice(0, 8).join("; ")}`);
+
+  return {
+    id: t.id, name: t.name.trim(), description: t.description?.trim() ?? "", version: t.version, looks,
+    fonts: fonts.map((f) => ({ family: f.family, file: f.file, weight: f.weight ?? "400", style: f.style ?? "normal" })),
+  };
+}
+
+function readVars(given: Record<string, unknown>, bad: (what: string) => Error): Vars {
+  const vars: Record<string, string> = { ...STYLES };
+  for (const [name, value] of Object.entries(given)) {
+    if (!(COLORS as readonly string[]).includes(name) && !Object.hasOwn(STYLES, name)) throw bad(`there's no variable called ${name}`);
+    if (typeof value !== "string" || !value.trim() || value.length > 20_000) throw bad(`${name} must be text`);
+    // Everything a theme uses comes with it, so a wall never asks another site for anything.
+    mapFiles(value, (file) => {
+      if (!FILE.test(file) || /\.woff2$/i.test(file)) throw bad(`${name} uses "${file.slice(0, 80)}", which isn't a picture next to theme.json`);
+      return file;
+    });
+    if (/[;{}@\\]|\/\/|image-set|src\(|url\(/i.test(value.replace(URLS, ""))) throw bad(`${name} has something in it that themes can't use`);
+    vars[name] = name.startsWith("--font") ? `${value}, ${READABLE}` : value;
+  }
+  for (const name of COLORS) {
+    if (!vars[name]) throw bad(`${name} is required`);
+    if (!isColor(vars[name])) throw bad(`${name} must be a colour like #1b4f9c or rgb(27 79 156 / 0.5)`);
+  }
+  return vars as Vars;
+}
+
+// Readable text
+
+type Rgb = [number, number, number];
+const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
+const RGB = /^rgb\((\d{1,3}) (\d{1,3}) (\d{1,3})(?: \/ (0|1|0?\.\d+))?\)$/;
+const isColor = (c: unknown): c is string => typeof c === "string" && (HEX.test(c) || RGB.test(c));
+
+/** A colour, laid over what's behind it. */
+function over(color: string, under: Rgb): Rgb {
+  const hex = HEX.exec(color);
+  const fn = RGB.exec(color);
+  const rgb = hex ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) : [1, 2, 3].map((i) => Number(fn![i]));
+  const alpha = hex ? (hex[2] ? parseInt(hex[2], 16) / 255 : 1) : Number(fn![4] ?? 1);
+  return rgb.map((c, i) => c * alpha + under[i] * (1 - alpha)) as Rgb;
+}
+const light = (c: Rgb) => {
+  const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-const star = (x: number, y: number, size: number) => `radial-gradient(circle at ${x}% ${y}%, #fff 0 ${size}px, transparent ${size + 0.6}px)`;
-const stars = [[8, 6, 1.4], [19, 17, 1], [31, 5, 1.8], [44, 22, 1], [57, 9, 1.3], [66, 27, 1.6], [73, 4, 1], [84, 15, 1.9], [93, 24, 1.1], [12, 34, 1.5], [37, 39, 1.1], [52, 45, 1.5], [79, 41, 1.2], [95, 48, 1.6], [4, 52, 1], [26, 55, 1.4]]
-  .map(([x, y, s]) => star(x, y, s)).join(", ");
+const contrast = (a: Rgb, b: Rgb) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
 
-const skyBase = { "--radius": "calc(var(--cell, 60px) * 0.2)", "--card-border": "0 solid transparent", "--font": READABLE, "--font-display": BRICOLAGE };
-const SKY = {
-  dawn: {
-    dark: false,
-    vars: {
-      ...skyBase,
-      "--backdrop": `${hills("#c08a96", "#8d6480")}, radial-gradient(circle at 59% 76%, #fff1cf 0 5%, #fbd9a880 13%, transparent 32%), linear-gradient(#8ea6d8, #eebfb6 48%, #fbdcae 74%)`,
-      "--bg": "#fbeae0", "--card": "#fffaf6", "--card-shadow": "0 6px 24px rgb(92 52 80 / 0.16)", "--field": "#f7e4da",
-      "--ink": "#33223f", "--dim": "#6a526d", "--line": "#e3c9c3", "--accent": "#a83c2b", "--on-accent": "#ffffff", "--danger": "#a3182f",
-    },
-  },
-  day: {
-    dark: false,
-    vars: {
-      ...skyBase,
-      "--backdrop": `${hills("#8fc58c", "#549a68")}, radial-gradient(circle at 59% 73%, #fffbe2 0 5%, #fff3b880 9%, transparent 24%), linear-gradient(#5aaae6, #bfe2f6 72%)`,
-      "--bg": "#e9f5fc", "--card": "#ffffff", "--card-shadow": "0 6px 24px rgb(16 62 96 / 0.15)", "--field": "#e4f1f9",
-      "--ink": "#10303f", "--dim": "#48656f", "--line": "#c4dde9", "--accent": "#0a62a3", "--on-accent": "#ffffff", "--danger": "#a92a1f",
-    },
-  },
-  dusk: {
-    dark: true,
-    vars: {
-      ...skyBase,
-      "--backdrop": `${hills("#5a2f60", "#321c42")}, radial-gradient(circle at 59% 78%, #ffd08a 0 5%, #ff9d5c80 13%, transparent 34%), linear-gradient(#2c2b63, #97497c 46%, #f0915a 74%)`,
-      "--bg": "#2b1b3f", "--card": "#2f1f47", "--card-shadow": "0 6px 24px rgb(20 8 34 / 0.3)", "--field": "#46305f",
-      "--ink": "#fff0e4", "--dim": "#d3b6c8", "--line": "#5d4474", "--accent": "#ffb36b", "--on-accent": "#2a1638", "--danger": "#ff9c94",
-    },
-  },
-  night: {
-    dark: true,
-    vars: {
-      ...skyBase,
-      "--backdrop": `${hills("#152349", "#0b1431")}, ${stars}, radial-gradient(circle at 59% 74%, #f7edcf 0 4%, #f7edcf30 4.3%, transparent 15%), linear-gradient(#070e28, #24386c 78%)`,
-      "--bg": "#0e1733", "--card": "#17234a", "--card-shadow": "0 6px 24px rgb(0 0 0 / 0.3)", "--field": "#26366a",
-      "--ink": "#eaf0ff", "--dim": "#adbbe0", "--line": "#33467e", "--accent": "#f5d47c", "--on-accent": "#1a2142", "--danger": "#ffa19a",
-    },
-  },
-} satisfies Record<string, Look>;
+/** What each kind of text needs, to be read from across a room. */
+export const CONTRAST = { "--ink": 7, "--dim": 4.5, "--accent": 4.5, "--danger": 4.5 } as const;
 
-const fixed = (look: Look) => () => look;
-
-export const THEMES: Theme[] = [
-  {
-    id: "sky", name: "Sky", note: "Changes from dawn to night",
-    look: (h) => (h >= 5 && h < 8 ? SKY.dawn : h >= 8 && h < 17 ? SKY.day : h >= 17 && h < 20 ? SKY.dusk : SKY.night),
-  },
-  {
-    id: "blocks", name: "Blocks", note: "Bright as a toy box",
-    look: fixed({
-      dark: false,
-      cards: ["#ffd449", "#8fe3b8", "#ffb0cf", "#a9d9ff", "#ffb08a"],
-      vars: {
-        "--backdrop": "#2a56c6", "--bg": "#dfe9ff", "--card": "#ffffff", "--card-border": "0 solid transparent", "--card-shadow": "0 0.12em 0 #14213d40", "--radius": "calc(var(--cell, 60px) * 0.32)",
-        "--field": "#ffffffa6", "--ink": "#14213d", "--dim": "#36425f", "--line": "#14213d38", "--accent": "#14213d", "--on-accent": "#ffffff", "--danger": "#8c0f24",
-        "--font": '"Fredoka Variable", system-ui, sans-serif', "--font-display": '"Fredoka Variable", system-ui, sans-serif',
-      },
-    }),
-  },
-  {
-    id: "chalkboard", name: "Chalkboard", note: "Green slate and chalk",
-    look: fixed({
-      dark: true,
-      vars: {
-        "--backdrop": "radial-gradient(ellipse at 20% 15%, #ffffff12, transparent 45%), radial-gradient(ellipse at 80% 60%, #ffffff0f, transparent 50%), repeating-linear-gradient(115deg, #ffffff05 0 2px, transparent 2px 5px), #26382d",
-        "--bg": "#26382d", "--card": "#2b3f33", "--card-border": "3px dashed #6f8270", "--card-shadow": "none", "--radius": "calc(var(--cell, 60px) * 0.1)", "--field": "#3a5143",
-        "--ink": "#f3f0e4", "--dim": "#c3cab9", "--line": "#6f8270", "--accent": "#f2c45a", "--on-accent": "#26382d", "--danger": "#ffb09a",
-        "--font": `"Patrick Hand", ${READABLE}`, "--font-display": '"Cabin Sketch", "Patrick Hand", system-ui, sans-serif',
-      },
-    }),
-  },
-  {
-    id: "notebook", name: "Notebook", note: "Ruled paper and ink",
-    look: fixed({
-      dark: false,
-      vars: {
-        "--backdrop": "linear-gradient(90deg, transparent 3.2%, #d65e5e80 3.2% 3.5%, transparent 3.5%), repeating-linear-gradient(transparent 0 calc(var(--cell, 60px) / 2 - 2px), #7896cd45 calc(var(--cell, 60px) / 2 - 2px) calc(var(--cell, 60px) / 2)), #f5f0e3",
-        "--bg": "#f5f0e3", "--card": "#fdfbf4", "--card-border": "1px solid #dcd6c5", "--card-shadow": "0 3px 10px #22304a26", "--radius": "calc(var(--cell, 60px) * 0.04)", "--field": "#eee8d8",
-        "--ink": "#22304a", "--dim": "#566178", "--line": "#c9cfdc", "--accent": "#1b4f9c", "--on-accent": "#ffffff", "--danger": "#a5281f",
-        "--font": READABLE, "--font-display": `"Patrick Hand", ${READABLE}`,
-      },
-    }),
-  },
-  {
-    id: "midnight", name: "Midnight", note: "Black, for a dark room",
-    look: fixed({
-      dark: true,
-      vars: {
-        "--backdrop": "#000000", "--bg": "#0b0b0c", "--card": "#161618", "--card-border": "0 solid transparent", "--card-shadow": "none", "--radius": "calc(var(--cell, 60px) * 0.16)", "--field": "#29292c",
-        "--ink": "#f1efe8", "--dim": "#a3a19a", "--line": "#3a3a3d", "--accent": "#f0a834", "--on-accent": "#1c1203", "--danger": "#ff9184",
-        "--font": READABLE, "--font-display": READABLE,
-      },
-    }),
-  },
-];
-
-export const DEFAULT_THEME = "sky";
-export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEMES[0];
+/** Text that's too close to the colour behind it, on pages, on every card, and in inputs on them. */
+function tooFaint({ vars, cards = [] }: Look): string[] {
+  const [black, white]: Rgb[] = [[0, 0, 0], [255, 255, 255]];
+  const page = over(vars["--bg"], black);
+  const wrong = new Map<string, number>();
+  const check = (text: string, on: string, front: Rgb, back: Rgb, least: number) => {
+    const c = contrast(front, back);
+    const key = `${text} on ${on}`;
+    if (c < least) wrong.set(key, Math.min(c, wrong.get(key) ?? Infinity));
+  };
+  // A see-through card can have any part of the backdrop behind it, so it has to work on black and on white.
+  const surfaces: [string, Rgb][] = [["--bg", page], ...[["--card", vars["--card"]], ...cards.map((c) => [`the card ${c}`, c])].flatMap(([name, c]) => [page, black, white].map((u): [string, Rgb] => [name, over(c, u)]))];
+  for (const [name, surface] of surfaces) {
+    for (const [text, least] of Object.entries(CONTRAST)) check(text, name, over(vars[text as keyof Vars], surface), surface, least);
+    const field = over(vars["--field"], surface);
+    check("--ink", `--field on ${name}`, over(vars["--ink"], field), field, 7);
+    check("--dim", `--field on ${name}`, over(vars["--dim"], field), field, 4.5);
+    const accent = over(vars["--accent"], surface);
+    check("--on-accent", "--accent", over(vars["--on-accent"], accent), accent, 4.5);
+  }
+  const least = (key: string) => (key.startsWith("--ink") ? 7 : 4.5);
+  return [...wrong].map(([key, c]) => `${key} is ${(Math.floor(c * 10) / 10).toFixed(1)} and needs ${least(key)}`);
+}

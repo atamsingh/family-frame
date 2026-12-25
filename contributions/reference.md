@@ -1,7 +1,7 @@
 # What a module can use
 
 This is contract version 1. The same as types: [src/contract.ts](../src/contract.ts). New here? Start with
-[the guide](README.md).
+[the guide](modules.md).
 
 ## Not built yet
 
@@ -12,7 +12,6 @@ These are planned, so don't rely on them:
 | `keys`: asking for an API key | A module that lists any can't be installed |
 | `setup`: a setup screen for the whole module | Accepted, but nothing opens it. Use settings, or your full page |
 | `away`: a page for phones | Accepted as a size, but not shown anywhere |
-| An Update button | Remove the module and install it again |
 
 ## module.json
 
@@ -93,7 +92,7 @@ For something that isn't JSON, like a picture from your server half, use its add
 | `--card-border`, `--card-shadow`, `--backdrop` | How the frame draws tiles and the wall. You rarely need these |
 | `--cell` | One cell, for use in CSS |
 
-Fonts differ a lot in width between themes. Leave room, or measure the text like the clock does. `icon.svg` is used as a
+Anyone can [make a theme](themes.md), so don't count on particular colours. Fonts differ a lot in width between themes. Leave room, or measure the text like the clock does. `icon.svg` is used as a
 shape and takes its colour from the theme.
 
 ## In the server half
@@ -103,14 +102,14 @@ shape and takes its colour from the theme.
 | | |
 |---|---|
 | `fetch(request)` | Answers requests to `/modules/<your id>/…`. The path arrives without that part. Return a standard `Response` |
-| `stop()` | Runs when the module is removed or the app shuts down. Stop your timers |
+| `stop()` | Runs when the module is updated or removed, or the app shuts down. Stop your timers |
 
 To report a problem, answer with a status like 400 and `{ "error": "What to do about it" }`. Only signed-in screens can
 reach a module, so other services can't send it anything yet.
 
 | | |
 |---|---|
-| `rails.store.get(key)`, `rails.store.put(key, value)` | Private storage for any JSON. Deleted when the module is removed |
+| `rails.store.get(key)`, `rails.store.put(key, value)` | Private storage for any JSON. Kept through updates, deleted when the module is removed |
 | `rails.store.list()`, `rails.store.delete(key)` | Everything in it as `{ key, value }`, and removing one |
 | `rails.refresh()` | Tells your views on every screen to load again |
 | `rails.people()` | The family, each with an `id`, `name` and `color` |

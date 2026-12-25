@@ -1,0 +1,21 @@
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "description": "Black, for a dark room",
+  "version": "1.0.0",
+  "contract": 1,
+  "dark": true,
+  "vars": {
+    "--backdrop": "#000000",
+    "--bg": "#0b0b0c",
+    "--card": "#161618",
+    "--field": "#29292c",
+    "--ink": "#f1efe8",
+    "--dim": "#a3a19a",
+    "--line": "#3a3a3d",
+    "--accent": "#f0a834",
+    "--on-accent": "#1c1203",
+    "--danger": "#ff9184",
+    "--radius": "calc(var(--cell, 60px) * 0.16)"
+  }
+}

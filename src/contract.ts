@@ -1,3 +1,5 @@
+import type { Look } from "./themes.ts";
+
 /** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
 
 /** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame; "away" is a page on /m. */
@@ -158,6 +160,27 @@ export interface FrameState extends Layout {
   modules: InstalledModule[];
   /** Default modules that aren't installed. */
   available: { name: string; link: string }[];
+  themes: InstalledTheme[];
+  /** Themes that came with the frame and were removed. */
+  availableThemes: { name: string; link: string }[];
+}
+
+export interface InstalledTheme {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  link: string;
+  commit: string | null;
+  tag: string | null;
+  hash: string;
+  looks: (Look & { from: number })[];
+  fonts: { family: string; weight: string; style: string; url: string }[];
+}
+
+/** What's at a module's link now, when that isn't what is installed. */
+export interface Newer {
+  version: string;
 }
 
 export interface InstalledModule {
@@ -175,6 +198,8 @@ export interface InstalledModule {
   views: ViewDef[];
   settings: SettingDef[];
   hasIcon: boolean;
+  /** The version an update replaced, which people can go back to. */
+  previous: string | null;
   /** Why its server half isn't running, if it isn't. */
   error: string | null;
 }

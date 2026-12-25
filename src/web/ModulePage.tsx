@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { FrameState, InstalledModule, Newer } from "../contract.ts";
+import { parseSize, tileSizes } from "../layout.ts";
+import { lookAt } from "../themes.ts";
+import { api } from "./api.ts";
+import { ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
+import { Preview } from "./Preview.tsx";
+import { useHour } from "./theme.ts";
+
+/** One module: what it looks like, one view at a time, then the few things you can do with it. */
+export function ModulePage({ module: m, frame, newer, onBack }: { module: InstalledModule; frame: FrameState; newer?: Newer; onBack(): void }) {
+  const views = m.views.map((v) => ({ id: v.id, sizes: tileSizes(v) })).filter((v) => v.sizes.length);
+  const [picked, setPicked] = useState({ view: views[0]?.id, size: views[0]?.sizes[0] });
+  const [worn, setWorn] = useState(frame.theme);
+  const [width, setWidth] = useState(0);
+  const { busy, error, run } = useWork();
+  const hour = useHour();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!box.current) return;
+    const watch = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+
+  const look = lookAt(frame.themes.find((t) => t.id === worn) ?? frame.themes[0], hour);
+  // An update can take a view or a size away while this is open.
+  const at = Math.max(0, views.findIndex((v) => v.id === picked.view));
+  const view = views[at];
+  const size = view && (view.sizes.includes(picked.size!) ? picked.size! : view.sizes[0]);
+  const boxes = views.flatMap((v) => v.sizes.map((s) => parseSize(s)!));
+  // One scale for all of them, so a small size looks small.
+  const cell = Math.floor((width * 0.92) / Math.max(12, ...boxes.map((b) => b.w)));
+  const wear = { ...look.vars, colorScheme: look.dark ? "dark" : "light" };
+  const link = `/api/modules/${m.id}`;
+
+  return (
+    <Page title={m.name} back="Modules" onBack={onBack}>
+      {m.description && <p>{m.description}</p>}
+      {m.error && <p class="error" role="alert">Not running: {m.error}</p>}
+      {newer && (
+        <div class="notice">
+          <span><b>Version {newer.version} is ready.</b> Your tiles and what it saved stay.</span>
+          <button class="primary" disabled={!!busy} onClick={() => run("update", () => api("POST", `${link}/update`))}>{busy === "update" ? "Updating…" : "Update"}</button>
+        </div>
+      )}
+      {error && <p class="error" role="alert">{error}</p>}
+
+      <div class="about">
+        {view && (
+          <section class="look">
+            {views.length > 1 && (
+              <div class="views" role="group" aria-label="View" style={wear}>
+                {views.map((v, i) => {
+                  const { w, h } = parseSize(v.sizes[0])!;
+                  return (
+                    <button key={v.id} aria-pressed={i === at} aria-label={`View ${i + 1} of ${views.length}`} onClick={() => setPicked({ view: v.id, size: v.sizes[0] })}>
+                      <Preview module={m} view={v.id} size={v.sizes[0]} cell={Math.max(6, Math.floor(Math.min(156 / w, 88 / h)))} look={look} index={i} example />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div class="stage" ref={box} style={{ ...wear, "--cell": `${cell}px`, height: `${(Math.max(...boxes.map((b) => b.h)) + 1) * cell}px` }}>
+              {cell > 0 && <Preview key={`${view.id} ${size} ${worn}`} module={m} view={view.id} size={size} cell={cell} look={look} index={at} example />}
+            </div>
+            <div class="options">
+              <div class="sizes" role="group" aria-label="Size">
+                {view.sizes.map((s) => <button key={s} aria-pressed={s === size} onClick={() => setPicked({ view: view.id, size: s })}>{s.replace("x", " × ")}</button>)}
+              </div>
+              <label>Theme
+                <select value={worn} onChange={(e) => setWorn(e.currentTarget.value)}>
+                  {frame.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+            </div>
+          </section>
+        )}
+  
+        <aside>
+          <dl class="facts">
+            {m.settings.length > 0 && <div><dt>Each tile has its own</dt><dd>{m.settings.map((s) => s.label.toLowerCase()).join(", ")}</dd></div>}
+            {m.views.some((v) => v.sizes.includes("full")) && <div><dt>Full page</dt><dd>On the bar <ModuleIcon module={m} /></dd></div>}
+            <div><dt>Version</dt><dd>{m.version}{m.commit && <small> ({m.commit.slice(0, 7)})</small>}</dd></div>
+            <div><dt>From</dt><dd>{origin(m)}</dd></div>
+          </dl>
+          <div class="last">
+            {m.previous && <button class="quiet" disabled={!!busy} onClick={() => run("undo", () => api("POST", `${link}/undo`))}>{busy === "undo" ? "Changing…" : `Go back to ${m.previous}`}</button>}
+            <RemoveButton name={m.name} note="This also deletes what it saved." busy={!!busy} onRemove={() => void run("remove", () => api("DELETE", link))} />
+          </div>
+        </aside>
+      </div>
+    </Page>
+  );
+}

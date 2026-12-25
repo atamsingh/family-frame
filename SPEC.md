@@ -1,6 +1,6 @@
 # Family Frame: rails and module contract
 
-Draft 7, 2026-12-25. This is the design, including parts that aren't built yet. To build a module, start with
+Draft 8, 2026-12-25. This is the design, including parts that aren't built yet. To build a module, start with
 [contributions/](contributions/README.md), which covers what works today.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
@@ -44,7 +44,9 @@ The test for anything new: would a family with no chores still need it? If not, 
 
 ### The builder
 
-Opened from Settings, on any screen, by touch, mouse or arrow keys.
+Opened from Settings. Setting up is a job for a computer: typing and dragging on a screen on the wall isn't practical.
+Settings and the builder are laid out for one, and still work on the wall and on a phone. The wall itself, and modules'
+full pages, are for touch.
 
 - There is one wall. It has the shape of the screen it was set up on, which can be changed. Any other screen shows the
   same wall, scaled to fit.
@@ -58,14 +60,18 @@ Opened from Settings, on any screen, by touch, mouse or arrow keys.
 
 ## 3. Themes
 
-A theme is only data: colours, fonts, corners and a backdrop. The frame wears one, chosen in Settings.
+A theme is only data: colours, fonts, corners and a backdrop. The frame wears one, chosen in Settings. A theme is a
+`theme.json` with any pictures and fonts it uses, added from a repo or link the same way as a module, and pinned like one.
 
 - **The rails pass the theme on to every view** as CSS variables, plus whether it is light or dark. Views redraw by
   themselves when it changes. A view that draws another way, such as on a canvas, can ask and be told.
 - **Following it is optional.** A module can use all of it, some of it or none, and look however it likes inside its tile.
 - A module's `icon.svg` is used as a shape. The theme gives it its colour, so it shows on light and dark.
-- Every theme must keep text readable, and a test checks each one.
-- Themes ship with the rails for now. Because they are data, installing one from a link can come later.
+- Every theme must keep text readable. The rails measure it, and refuse one that's too faint.
+- A theme can't load anything from other sites, and has no code, so adding one is safe.
+- Five themes come with the rails, in the same format. Any theme can be removed except the one that's on, so there's
+  always one. The ones that came with the frame can be added back.
+- A theme has nothing saved to lose, so updating one is adding its link again.
 
 | Variables | For |
 |---|---|
@@ -130,8 +136,10 @@ Settings.
   moved.
 - Installing pins the exact version. The rails save that copy of the files in the database and always run it, even if
   the link later points at something newer.
-- Modules never update themselves. The admin sees that an update exists and presses Update.
-- The rails keep the previous version's files, so an update that breaks can be undone. This puts the old code back; it
+- Modules never update themselves. When Settings shows the modules, the rails check each link for something different,
+  and offer an Update button. A module installed with its version tag, like `@v1.2.0`, is left alone.
+- An update keeps the module's saved data and its tiles. A tile whose size is gone gets the view's first size.
+- The rails keep the previous version's files, so an update that breaks can be undone from the same page. This puts the old code back; it
   doesn't undo changes the new version made to saved data.
 
 ### Views

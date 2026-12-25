@@ -1,8 +1,9 @@
-import { useState } from "preact/hooks";
-import type { FrameState } from "../contract.ts";
-import { THEMES } from "../themes.ts";
-import { About, origin } from "./About.tsx";
+import { useEffect, useState } from "preact/hooks";
+import type { FrameState, Newer } from "../contract.ts";
 import { api } from "./api.ts";
+import { ModulePage } from "./ModulePage.tsx";
+import { AddLink, Icon, ModuleIcon, Page, useWork } from "./parts.tsx";
+import { ThemesPage } from "./ThemesPage.tsx";
 
 interface Props {
   frame: FrameState;
@@ -12,116 +13,72 @@ interface Props {
   onSignedOut(): void;
 }
 
+type Tab = "modules" | "themes" | "account";
+
+/** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
 export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Props) {
-  const [link, setLink] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("modules");
+  /** The module whose page is open. */
   const [about, setAbout] = useState<string | null>(null);
-
-  const run = async (work: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await work();
-      return true;
-    } catch (e) {
-      setError((e as Error).message);
-      return false;
-    } finally {
-      setBusy(false);
-    }
+  const [updates, setUpdates] = useState<Record<string, Newer>>({});
+  const { busy, error, run } = useWork();
+  const installed = frame.modules.map((m) => `${m.id} ${m.hash}`).join();
+  useEffect(() => {
+    // Not being able to check only means there's nothing to show.
+    api("GET", "/api/updates").then(setUpdates, () => {});
+  }, [installed]);
+  const go = (to: Tab) => {
+    setTab(to);
+    setAbout(null);
   };
-
-  const shown = frame.modules.find((m) => m.id === about);
-  if (shown) return <About module={shown} theme={frame.theme} onBack={() => setAbout(null)} />;
+  const module = tab === "modules" ? frame.modules.find((m) => m.id === about) : undefined;
+  const waiting = frame.modules.filter((m) => updates[m.id]).length;
 
   return (
-    <div class="page settings">
-      <header>
-        <h1>Settings</h1>
-        <button class="quiet" onClick={onClose}>Done</button>
-      </header>
-
-      {error && <p class="error" role="alert">{error}</p>}
-
-      <section>
-        <h2>Wall</h2>
-        <p class="hint">Choose what's on it, where, and how big.</p>
-        <button class="primary" onClick={onArrange}>Arrange the wall</button>
-      </section>
-
-      <section>
-        <h2>Theme</h2>
-        <div class="themes" role="group" aria-label="Theme">
-          {THEMES.map((t) => {
-            const look = t.look(new Date().getHours());
-            return (
-              <button aria-pressed={frame.theme === t.id} disabled={busy} onClick={() => run(() => api("PUT", "/api/theme", { theme: t.id }))}>
-                <span class="sample" style={{ ...look.vars, background: "var(--backdrop)", "--cell": "2em" }} aria-hidden="true">
-                  <span style={look.cards && { "--card": look.cards[0] }}>10:08</span>
-                </span>
-                <b>{t.name}</b>
-                <small>{t.note}</small>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section>
-        <h2>Modules</h2>
-        <ul class="modules">
-          {frame.modules.map((m) => (
-            <li key={m.id}>
-              <div>
-                <button class="name" onClick={() => setAbout(m.id)} aria-label={`About ${m.name}`}>{m.name}</button> <span class="hint">{m.version}</span>
-                <small>{origin(m)}</small>
-                {m.error && <small class="error">Not running: {m.error}</small>}
-              </div>
-              {removing === m.id ? (
-                <span class="confirm">
-                  <button class="danger" disabled={busy} onClick={async () => (await run(() => api("DELETE", `/api/modules/${m.id}`))) && setRemoving(null)}>
-                    Remove {m.name}
+    <div class="settings">
+      <nav aria-label="Settings">
+        <button class="up" onClick={onClose}><Icon name="back" /> Back to the wall</button>
+        <button onClick={onArrange}><Icon name="wall" /> Arrange the wall</button>
+        <button aria-current={tab === "modules" ? "page" : undefined} onClick={() => go("modules")}><Icon name="modules" /> Modules {waiting > 0 && <span class="badge" aria-label={`${waiting} to update`}>{waiting}</span>}</button>
+        <button aria-current={tab === "themes" ? "page" : undefined} onClick={() => go("themes")}><Icon name="themes" /> Themes</button>
+        <button aria-current={tab === "account" ? "page" : undefined} onClick={() => go("account")}><Icon name="person" /> Account</button>
+      </nav>
+      <main key={`${tab} ${module?.id}`}>
+        {module ? (
+          <ModulePage module={module} frame={frame} newer={updates[module.id]} onBack={() => setAbout(null)} />
+        ) : tab === "modules" ? (
+          <Page title="Modules">
+            <ul class="rows">
+              {frame.modules.map((m) => (
+                <li key={m.id}>
+                  <button onClick={() => setAbout(m.id)}>
+                    <ModuleIcon module={m} />
+                    <span class="what"><b>{m.name}</b><small>{m.description}</small></span>
+                    {m.error ? <span class="error">Not running</span> : updates[m.id] && <span class="badge">Update</span>}
+                    <Icon name="next" />
                   </button>
-                  <button class="quiet" onClick={() => setRemoving(null)}>Keep</button>
-                </span>
-              ) : (
-                <button class="quiet" onClick={() => setRemoving(m.id)}>Remove</button>
-              )}
-            </li>
-          ))}
-          {frame.available.map((a) => (
-            <li key={a.link}>
-              <div>
-                <b>{a.name}</b>
-                <small>Default module, not on this frame</small>
-              </div>
-              <button class="quiet" disabled={busy} onClick={() => run(() => api("POST", "/api/modules", { link: a.link }))}>Add</button>
-            </li>
-          ))}
-        </ul>
-        <form
-          class="install"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await run(() => api("POST", "/api/modules", { link }))) setLink("");
-          }}
-        >
-          <label for="link">GitHub repo or link</label>
-          <div>
-            <input id="link" required disabled={busy} autocomplete="off" autocapitalize="off" spellcheck={false} placeholder="owner/repo" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
-            <button class="primary" disabled={busy}>{busy ? "Working…" : "Install"}</button>
-          </div>
-          <p class="hint">Only install modules you trust. A module can read and change this frame's data.</p>
-        </form>
-      </section>
-
-      <section>
-        <h2>Account</h2>
-        <p>Signed in as {person.name}.</p>
-        <button class="quiet" disabled={busy} onClick={async () => (await run(() => api("POST", "/api/sign-out"))) && onSignedOut()}>Sign out</button>
-      </section>
+                </li>
+              ))}
+            </ul>
+            {error && <p class="error" role="alert">{error}</p>}
+            <div class="last">
+              <AddLink what="module" hint="Only add modules you trust. They can read and change this frame's data."
+                onAdd={async (link) => setAbout((await api("POST", "/api/modules", { link })).id)} />
+              {frame.available.map((a) => (
+                <button key={a.link} class="quiet add" disabled={!!busy} onClick={() => run(a.link, () => api("POST", "/api/modules", { link: a.link }))}><Icon name="plus" /> Add {a.name}</button>
+              ))}
+            </div>
+          </Page>
+        ) : tab === "themes" ? (
+          <ThemesPage frame={frame} />
+        ) : (
+          <Page title="Account">
+            <p>Signed in as {person.name}.</p>
+            {error && <p class="error" role="alert">{error}</p>}
+            <div class="last"><button class="quiet" disabled={!!busy} onClick={async () => (await run("out", () => api("POST", "/api/sign-out"))) && onSignedOut()}>Sign out</button></div>
+          </Page>
+        )}
+      </main>
     </div>
   );
 }

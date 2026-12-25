@@ -68,6 +68,25 @@ const MIGRATIONS = [
   "ALTER TABLE modules ADD COLUMN commit_sha text;",
   // And the version tag it had then, if any.
   "ALTER TABLE modules ADD COLUMN tag text;",
+  // What an update replaced, to go back to: its link's commit and tag, hash, manifest and files.
+  "ALTER TABLE modules ADD COLUMN previous jsonb;",
+  // Themes from links. The ones that come with the frame are read from its own folder.
+  `CREATE TABLE themes (
+     id text PRIMARY KEY,
+     link text NOT NULL,
+     commit_sha text,
+     tag text,
+     hash text NOT NULL,
+     theme jsonb NOT NULL,
+     installed_at timestamptz NOT NULL DEFAULT now()
+   );
+   -- Pictures and fonts, as base64.
+   CREATE TABLE theme_files (
+     theme_id text NOT NULL REFERENCES themes ON DELETE CASCADE,
+     name text NOT NULL,
+     body text NOT NULL,
+     PRIMARY KEY (theme_id, name)
+   );`,
 ];
 
 /**
