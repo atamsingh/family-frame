@@ -6,8 +6,9 @@ import { pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
+import { HOME, HOME_WRITING, idleFor, isWriting, stir } from "./idle.ts";
 import { sameThemes, useFonts, useTheme } from "./theme.ts";
-import { setFamily } from "./who.ts";
+import { alwaysHere, setFamily } from "./who.ts";
 import { WhoButton, WhoDialog } from "./WhoDialog.tsx";
 
 /**
@@ -32,7 +33,12 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   const [open, setOpenOnly] = useState<string | null>(null);
   /** The tile that opened it, if one did, or "settings" for a builder opened from there. */
   const [opener, setOpener] = useState<string | null>(null);
-  const setOpen = (page: string | null, tile: string | null = null) => {
+  /** What that tile gave to the page, and whether the page asked to stay. */
+  const handed = useRef<unknown>(null);
+  const staying = useRef(false);
+  const setOpen = (page: string | null, tile: string | null = null, given: unknown = null) => {
+    handed.current = given;
+    staying.current = false;
     setOpenOnly(page);
     setOpener(tile);
   };
@@ -64,6 +70,19 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   useEffect(() => {
     if (frame?.timezone === null) void api("PUT", "/api/timezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, first: true }).catch(() => {});
   }, [frame?.timezone]);
+
+  // A shared screen goes back to the wall by itself. On someone's own, a page stays until they close it.
+  const pageOpen = open !== null && open !== "settings" && open !== "builder";
+  useEffect(() => {
+    if (!pageOpen) return;
+    stir();
+    const timer = setInterval(() => {
+      if (staying.current) return stir();
+      const page = document.querySelector(".page > .module-host")?.shadowRoot;
+      if (!alwaysHere() && idleFor() > (isWriting(page) ? HOME_WRITING : HOME)) setOpen(null);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [open]);
 
   // The wall has the shape of its own screen. Any other screen shows that same wall, as big as fits.
   const grid = useMemo(() => {
@@ -99,7 +118,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
             >
               <ModuleView
                 module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings}
-                openFull={() => fullView(m) && setOpen(m.id, t.id)} close={close}
+                openFull={(given) => fullView(m) && setOpen(m.id, t.id, given)} close={close}
               />
             </section>
           );
@@ -123,7 +142,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
         <div class="page" style={pageVars(look)}>
           <ModuleView
             key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={cols} rows={rows} cell={cell} settings={from?.settings}
-            openFull={() => {}} close={close}
+            openFull={() => {}} close={close} opened={handed.current} stayOpen={(stay) => (staying.current = stay)}
           />
         </div>
       )}

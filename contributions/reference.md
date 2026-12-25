@@ -59,7 +59,9 @@ Settings are visible to every signed-in screen, so never ask for a password or k
 `views.js` exports `mount(el, frame)`. Draw into `el`. You can return a function that tidies up, and `mount` can be
 async. If it fails, the tile shows the error and the rest of the wall carries on.
 
-A view is mounted again when its size, its settings or the module changes, so there's no need to watch for that.
+A view is mounted again when its size, its settings or the module changes, so there's no need to watch for that. It also
+means that anything in it is gone. **Keep what someone is typing in a variable outside `mount`**, and put it back: on a
+phone, the keyboard opening can change the size.
 
 | | |
 |---|---|
@@ -72,12 +74,17 @@ A view is mounted again when its size, its settings or the module changes, so th
 | `frame.onRefresh(handler)` | Runs when your server half calls `rails.refresh()`, and after a lost connection comes back |
 | `frame.who()` | Who is using this screen. [More below](#people-and-days) |
 | `frame.face(id)` | Someone's initial on their colour, as an element to put in your view |
-| `frame.openFull()` | Opens your full page, which gets the settings of this tile |
+| `frame.openFull(opened)` | Opens your full page, which gets the settings of this tile. What you give it, like `{ add: true }`, is `frame.opened` there |
+| `frame.opened` | In a full page: what the tile gave to `openFull`, or `null` |
+| `frame.stayOpen(true)` | Keeps your full page open while nobody touches it, like for a film. `false` when it's over |
 | `frame.close()` | From the full page, back to the wall |
 | `frame.isDark()`, `frame.onTheme(handler)` | For drawing without CSS, such as on a canvas. CSS follows the theme by itself |
 
 Opened from the bar, a full page gets the settings of the module's first tile on the wall. It fills
 the wall's cells and `1em` is the same as in a tile, so it's laid out the same way. See [the guide](modules.md#a-full-page).
+
+On a shared screen, a full page goes back to the wall by itself after two minutes without a touch, or ten when a field in
+it has something typed in it. You don't need a timer for that.
 
 For something that isn't JSON, like a picture from your server half, use its address: `/modules/<your id>/photo.jpg`.
 

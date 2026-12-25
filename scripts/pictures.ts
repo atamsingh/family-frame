@@ -77,7 +77,7 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
     const nothing = () => {};
     const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.style.cssText = "flex:none;display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;color:#fff;vertical-align:middle;background:" + p.color; e.innerHTML = "<span style='font:700 .85em/1 var(--font);text-transform:uppercase'></span>"; e.firstChild.textContent = p.name[0]; return e; };
     try {
-      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, close: nothing, onRefresh: nothing, who: async () => null, face, isDark: () => dark, onTheme: nothing });
+      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, face, isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
   document.title = String(Math.ceil(document.body.getBoundingClientRect().height));

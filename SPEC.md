@@ -326,7 +326,8 @@ Neither module knows the other exists. If the calendar is installed a month late
 | `settings` | This tile's settings, defaults filled in |
 | `call` | Talk to its own server code |
 | `example` | Whether it's only being looked at, before it's on the wall |
-| `openFull`, `close` | Open or leave its full page |
+| `openFull`, `opened`, `close` | Open its full page with something to start from, or leave it |
+| `stayOpen` | Keep its full page open while nobody touches it |
 | `onRefresh` | Redraw when its server says so |
 | `who`, `face` | Who is using this screen, and how they look |
 | `isDark`, `onTheme` | Follow the theme without CSS |

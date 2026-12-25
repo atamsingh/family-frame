@@ -160,8 +160,15 @@ export interface ViewFrame {
   example: boolean;
   /** Asks this module's server: GET, or POST when there is a body. Returns the JSON answer. */
   call(path: string, body?: unknown): Promise<any>;
-  /** Opens this module's full page, which gets the settings of the tile that opened it. */
-  openFull(): void;
+  /** Opens this module's full page, which gets the settings of the tile that opened it, and `opened` as frame.opened. */
+  openFull(opened?: unknown): void;
+  /** In a full page: what the tile gave to openFull, or null. */
+  opened: unknown;
+  /**
+   * A full page goes back to the wall when nobody has touched the screen for two minutes, or ten with something half
+   * written. `true` keeps it open, like while a film plays, until `false` or until it's closed.
+   */
+  stayOpen(stay: boolean): void;
   close(): void;
   onRefresh(handler: () => void): void;
   /**

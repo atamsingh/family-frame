@@ -41,6 +41,9 @@ npm run examples -- ../my-module
 
 It's now at `http://localhost:4801/<your id>`.
 
+If a port is taken, put `PORT=4900` in front. With a second frame on one computer, also give it its own `DATA_DIR=.data/two`,
+and open it as `http://127.0.0.1:4900`: a browser shares sign-ins between ports on `localhost`.
+
 **To see a change, open the module in Settings and press Update.** A frame always runs the copy it installed, so editing
 the file isn't enough. The button is there whenever your files are different, and what the module saved stays.
 
@@ -58,6 +61,9 @@ export function mount(el, frame) {
 - **Use the theme's colours and fonts**, like `var(--ink)`. It's optional, but then your module matches every wall.
 - **Look inside `el`, not `document`.** Each view is in its own shadow root, so your styles can't reach other modules.
 - **Tidy up.** If you start a timer, return a function that stops it.
+- **Make buttons in a tile big enough to press.** Aim for a cell, and at least 32px under
+  `@media (pointer: coarse)`: on a phone, a cell is only about 32px.
+- **Measure again when fonts arrive**, if you fit text by measuring it: `document.fonts` tells you with `loadingdone`.
 
 ### A full page
 
@@ -112,6 +118,12 @@ export default function start(rails) {
 }
 ```
 
+**Two screens can do something at the same moment**, and answers can arrive in another order than they were asked for. If a
+change reads something first and then saves it, do one change at a time. And let each request say how things should be,
+like `{ "done": true }`, not "the other way".
+
+**Let problems go away.** Nobody stands at a wall to close a message, so clear it after about ten seconds.
+
 When something changes, call `rails.refresh()`. Views that asked with `frame.onRefresh` then load again, on every screen.
 
 All tiles of a module share one server half. If each needs something different, send it along from its settings, like the
@@ -158,7 +170,11 @@ too: someone who said who they are in one module isn't asked again by the next. 
 
 ## 8. Check it
 
+- `node --test` in your folder. The starter has a [test](starter/server.test.mjs) with a stand-in for `rails`.
 - Every size, in every theme: open your module in Settings.
+- Nothing in it, one thing, far too many, and very long words. Two windows changing it at once. The frame stopped and
+  started again.
+- With the tiles see-through, in Settings under Themes.
 - A new tile that isn't set up yet, a key that hasn't been chosen, and the server half failing. Each should say what to do.
 - The full page: on a wall, in a small window next to its tiles, and on a phone.
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.
