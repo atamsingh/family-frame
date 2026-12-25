@@ -293,13 +293,20 @@ screen. The screen can be a little bigger, so fill `el` with `100%`.
 
 - **Closing is the frame's job.** A touch shows an X at the top for five seconds, and holding it for three seconds closes the
   screensaver. `frame.close` and `frame.openFull` do nothing, and `frame.who` and `frame.pick` give nobody.
-- **Touches reach you**, so something can happen when a child taps it. Leave the top middle free of things to press.
+- **Touches reach you**, so something can happen when a child taps it. Leave the top middle free of things to press: 2 cells wide and
+  2 deep, and at least 120px.
 - **Keep everything moving, and mostly dark.** The same bright picture in one place for hours can stay visible on a
   screen forever. It starts black, with white text. Move clocks and words too.
 - **It runs for hours on a slow tablet.** Move things with CSS `transform` and `opacity`, or draw on one canvas at 30 frames
   a second at most. Stop when `document.hidden`, and don't let anything grow.
+- **Changing a setting or turning the screen mounts it again.** Remember outside `mount` what should carry on, like which scene it was.
+- **Start somewhere else each time**, or the first minutes always light the same places.
+- **Look after eyes too**: make it dimmer late in the evening, and calm under `prefers-reduced-motion`, but never still.
+- **Measure what stays bright.** Draw a few pretend hours, add up the pictures, and look at the brightest small area. Under about a
+  third of white is good. [Screensaver](https://github.com/atamsingh/family-frame-module-screensaver) says how it did.
 - The wall stays on underneath, hidden.
-- It also shows live and small in Settings, with `frame.example` on. Size everything from `--cell` or in `%`.
+- It also shows live and small in Settings, with `frame.example` on. Then start fully drawn, without fading in: `npm run pictures`
+  takes its picture right away. Size everything from `--cell` or in `%`.
 - Settings work like a tile's. Use `views` in a setting for those that only the screensaver has.
 
 ## Helpers
