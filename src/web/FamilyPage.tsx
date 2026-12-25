@@ -4,6 +4,7 @@ import { MAX_NAME, MAX_PEOPLE, PERSON_COLORS } from "../people.ts";
 import { api } from "./api.ts";
 import { Icon, Page, RemoveButton, useWork } from "./parts.tsx";
 import { TimeZones } from "./TileSettings.tsx";
+import { alwaysHere, setAlwaysHere } from "./who.ts";
 
 type Work = ReturnType<typeof useWork>;
 
@@ -60,6 +61,7 @@ function PersonRow({ person: p, me, open, taken, onOpen }: { person: Member; me:
 /** Who's in the family, where they live by the clock, and signing out. */
 export function FamilyPage({ frame, person, onSignedOut }: { frame: FrameState; person: { id: string }; onSignedOut(): void }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [here, setHere] = useState(alwaysHere);
   const adding = useWork();
   const zone = useWork();
   const out = useWork();
@@ -76,6 +78,20 @@ export function FamilyPage({ frame, person, onSignedOut }: { frame: FrameState; 
           onSave={async (want) => (await adding.run("add", () => api("POST", "/api/people", want))) && setOpen(null)} />
       ) : frame.people.length < MAX_PEOPLE && (
         <div class="last"><button class="quiet add" onClick={() => setOpen("new")}><Icon name="plus" /> Add someone</button></div>
+      )}
+      {frame.people.length > 1 && (
+        <section class="group">
+          <h2>Who uses this screen</h2>
+          <div class="fields">
+            <div>
+              <select aria-label="Who uses this screen" value={here ?? ""} onChange={(e) => { const id = e.currentTarget.value || null; setAlwaysHere(id); setHere(id); }}>
+                <option value="">Anyone, so ask</option>
+                {frame.people.map((p) => <option key={p.id} value={p.id}>Always {p.name}</option>)}
+              </select>
+              <small>Modules can show who added something. On a shared screen, you tap your name first.</small>
+            </div>
+          </div>
+        </section>
       )}
       <section class="group">
         <h2>Time zone</h2>

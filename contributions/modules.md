@@ -145,6 +145,9 @@ npm run build && npx tsx --import ./test/pretend-ai.ts src/server/main.ts
 Modules never call each other. They share through the frame, by naming what they share: one module writes a
 `calendar.entry`, and any module that reads those can show it. See [sharing](reference.md#sharing).
 
+**Who added it?** `frame.who()` finds out who is using the screen and `frame.face(id)` draws them. The answer is shared
+too: someone who said who they are in one module isn't asked again by the next. See [people and days](reference.md#people-and-days).
+
 ## 8. Check it
 
 - Every size, in every theme: open your module in Settings.

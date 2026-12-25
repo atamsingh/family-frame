@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
 import { boxOf, fullView, gridFor, isPlaced, onBar, wallFor } from "../layout.ts";
-import { ApiError, api, goLive } from "./api.ts";
+import { ApiError, api, goLive, refreshAll } from "./api.ts";
 import { tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
 import { sameThemes, useFonts, useTheme } from "./theme.ts";
+import { setFamily } from "./who.ts";
+import { WhoDialog } from "./WhoDialog.tsx";
 
 /**
  * The page's own size. Not innerWidth: a touch browser zooms out to fit anything too wide and then reports that wider
@@ -38,9 +40,14 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   useFonts(frame?.themes);
   const look = useTheme(frame);
 
+  /** The time zone the views were drawn with. */
+  const zone = useRef<string | null | undefined>(undefined);
   const load = useCallback(async () => {
     try {
       const now = await api<FrameState>("GET", "/api/frame");
+      const moved = zone.current !== undefined && zone.current !== now.timezone;
+      zone.current = now.timezone;
+      if (setFamily(now.people) || moved) refreshAll();
       setFrame({ ...now, themes: sameThemes(now.themes) });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onSignedOut();
@@ -135,6 +142,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
           <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         </button>
       </nav>
+      <WhoDialog people={frame.people} />
     </div>
   );
 }

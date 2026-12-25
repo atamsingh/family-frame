@@ -88,10 +88,9 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     return c.json({ ok: true });
   });
   app.get("/api/frame", (c) => c.json({ ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), themes: themes.list(), availableThemes: themes.available() } satisfies FrameState));
-  /** Any module may show people or go by the day, so all of them draw again. */
+  /** Any module may show people or go by the day: screens draw all their views again once they have the change. */
   const familyChanged = (c: Context) => {
     tell({ what: "frame" });
-    for (const m of modules.list()) tell({ what: "refresh", module: m.id });
     return c.json({ ok: true });
   };
   app.post("/api/people", async (c) => (await accounts.add(await body(c)), familyChanged(c)));

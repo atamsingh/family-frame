@@ -328,6 +328,7 @@ Neither module knows the other exists. If the calendar is installed a month late
 | `example` | Whether it's only being looked at, before it's on the wall |
 | `openFull`, `close` | Open or leave its full page |
 | `onRefresh` | Redraw when its server says so |
+| `who`, `face` | Who is using this screen, and how they look |
 | `isDark`, `onTheme` | Follow the theme without CSS |
 
 The rails promise:
@@ -351,6 +352,12 @@ slow or stop the whole app. A dishonest one could reach the others' data and key
   Family. They're people without a login for now. Someone with a login can't be removed.
 - The family has one time zone. It starts as the first screen's, and is changed under Family. When people or the time zone
   change, every module's open views redraw.
+- **Who's there.** A wall is signed in once but used by everyone, so its login doesn't say who added something. When a
+  module needs to know, the rails ask, and every module gets the same answer until the screen has been left alone for two
+  minutes. A screen can also always be one person's.
+- **Other ways to know who's there can be added in the rails** (`saw` in `src/web/who.ts`) without changing a module: a
+  phone nearby, a camera, a voice. The answer says which one it was. It's for showing, not for security: anyone can tap
+  any face, and a screen could claim anything. Something that has to be proof needs its own check on the server.
 - Email and password. No email checks, resets or password rules yet. Ten wrong passwords in a row means a ten-minute wait.
 
 ## 8. Where it runs

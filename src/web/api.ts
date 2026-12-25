@@ -45,6 +45,9 @@ const refresh = (module: string) => {
   }
 };
 
+/** Every view on this screen draws again. */
+export const refreshAll = () => [...refreshers.keys()].forEach(refresh);
+
 /**
  * Keeps a live line to the server. `onFrame` runs when the frame itself changed, and after every reconnect, since
  * something may have been missed while the line was down.
@@ -62,7 +65,7 @@ export function goLive(onFrame: () => void, onLine: (up: boolean) => void) {
       onLine(true);
       if (!first) {
         onFrame();
-        for (const module of refreshers.keys()) refresh(module);
+        refreshAll();
       }
       first = false;
     });

@@ -165,6 +165,13 @@ export interface ViewFrame {
   close(): void;
   onRefresh(handler: () => void): void;
   /**
+   * Whoever is using this screen, for saving their id with what they add. When the frame can't tell, it asks, and
+   * remembers the answer for every module until the screen is left alone. Null when they skip it. `true` asks again.
+   */
+  who(again?: boolean): Promise<Who | null>;
+  /** Someone's initial on their colour, 1.5em wide. Null for an id that isn't in the family any more. */
+  face(person: string | { name: string; color: string }): HTMLElement | null;
+  /**
    * The theme reaches CSS by itself: see Vars in themes.ts for the variables, and light-dark() follows it too. These
    * two are for views that draw another way, such as on a canvas. Following the theme is optional.
    */
@@ -180,6 +187,15 @@ export interface Person {
   color: string;
 }
 export type Member = Person & { signsIn: boolean };
+
+/**
+ * Who is using a screen, and how the frame knows: they're the only one in the family, the screen is always theirs, or
+ * they tapped their face. Other ways may come, like a phone nearby, a camera or a voice. None of these is proof.
+ */
+export interface Who {
+  id: string;
+  how: "only" | "always" | "tap" | (string & {});
+}
 
 /** One view on the wall. Without a place it's in the tray: kept, but not shown. */
 export interface Tile {

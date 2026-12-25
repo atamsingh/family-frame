@@ -4,6 +4,7 @@ import { fillSettings, settingsOf } from "../settings.ts";
 import type { Look } from "../themes.ts";
 import { api, onRefresh } from "./api.ts";
 import { isDark, onTheme } from "./theme.ts";
+import { face, who } from "./who.ts";
 
 interface Props {
   module: InstalledModule;
@@ -54,6 +55,8 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
       onRefresh: (handler) => {
         if (!gone) offs.push(onRefresh(module.id, handler));
       },
+      who: async (again) => (example ? null : who(again)),
+      face,
       isDark: () => look?.dark ?? isDark(),
       onTheme: (handler) => {
         if (!gone) offs.push(onTheme(handler));

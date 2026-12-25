@@ -70,6 +70,8 @@ A view is mounted again when its size, its settings or the module changes, so th
 | `frame.example` | `true` while people are choosing between views. Show made-up data then if you'd be empty. Never do that when it's `false` |
 | `frame.call(path, body)` | Asks your server half, and gives you its JSON. A GET, or a POST when there's a body. Fails with the server's `error` message |
 | `frame.onRefresh(handler)` | Runs when your server half calls `rails.refresh()`, and after a lost connection comes back |
+| `frame.who()` | Who is using this screen. [More below](#people-and-days) |
+| `frame.face(id)` | Someone's initial on their colour, as an element to put in your view |
 | `frame.openFull()` | Opens your full page, which gets the settings of this tile |
 | `frame.close()` | From the full page, back to the wall |
 | `frame.isDark()`, `frame.onTheme(handler)` | For drawing without CSS, such as on a canvas. CSS follows the theme by itself |
@@ -136,6 +138,35 @@ People add their family in Settings, under Family. Not everyone there can sign i
 - Ask for both each time you need them. When either changes, your views' `onRefresh` runs, so there's nothing to watch.
 
 `rails.people()` and `rails.timezone()` both return a promise.
+
+To show who did something, let the frame find out. A wall is shared, so it asks "Who's this?" the first time and gives
+every module the same answer until nobody has added anything for two minutes. On someone's own screen it doesn't ask.
+
+```js
+// In the view, when they add something. There's no one when they'd rather not say.
+const who = await frame.who();
+await frame.call("add", { text, by: who?.id ?? null });
+```
+
+```js
+// In the server half, keep it only if it's someone in the family.
+const by = (await rails.people()).some((p) => p.id === body.by) ? body.by : null;
+```
+
+```js
+// Back in the view. There's no face for someone who has left the family, or for null.
+const face = row.by && frame.face(row.by);
+if (face) line.append(face);
+```
+
+- You get `{ id, how }`, or `null`. `how` is `tap`, `always` (the screen is theirs) or `only` (a family of one). More ways to
+  tell may come, like a phone nearby or a voice, and your module won't have to change.
+- **It's for showing, not for proving.** Anyone can tap any face, so don't keep something private with it.
+- Call `frame.who()` only when something is being added or done, never while drawing.
+- `frame.who(true)` asks again, for when the wrong person was remembered. Let people press the face to change it.
+- A face is `1.5em` wide, so set its size with `font-size`.
+- When `frame.example` is `true`, `frame.who()` gives `null`. For made-up people, give a face a name and a colour:
+  `frame.face({ name: "Sam", color: "#b4552d" })`.
 
 ## AI and keys
 
