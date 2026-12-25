@@ -63,6 +63,10 @@ export function mount(el, frame) {
 - **Tidy up.** If you start a timer, return a function that stops it.
 - **Make buttons in a tile big enough to press.** Aim for a cell, and at least 32px under
   `@media (pointer: coarse)`: on a phone, a cell is only about 32px.
+- **Don't redraw under a finger.** Replacing a button between touching and letting go loses the tap. Wait for `pointerup`,
+  or change only what's different.
+- **Keep text readable on a phone**, where `1em` in a tile is about 9px: `font-size: max(1em, 13px)` under
+  `@media (pointer: coarse)`.
 - **Measure again when fonts arrive**, if you fit text by measuring it: `document.fonts` tells you with `loadingdone`.
 
 ### A full page
@@ -121,6 +125,9 @@ export default function start(rails) {
 **Two screens can do something at the same moment**, and answers can arrive in another order than they were asked for. If a
 change reads something first and then saves it, do one change at a time. And let each request say how things should be,
 like `{ "done": true }`, not "the other way".
+
+**When a row changes because of another screen, ignore taps on it for about a second.** Someone who was about to tick it off
+would otherwise undo what was just done.
 
 **Let problems go away.** Nobody stands at a wall to close a message, so clear it after about ten seconds.
 
@@ -186,6 +193,8 @@ To set up a frame for this quickly, sign in once and paste this in the browser's
 ```js
 const send = (method, path, body) => fetch(`/api/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 await send("POST", "people", { name: "Sam", color: "#b4552d" }); // one of the colours in src/people.ts
+await send("PUT", "timezone", { timezone: "Asia/Kolkata" });
+await send("POST", "modules", { link: "http://localhost:4801/my-module" }); // also puts its first view on the wall
 await send("PUT", "theme", { theme: "blocks" });
 await send("PUT", "style", { clear: 50, backdrop: null, mode: "dark" }); // see-through, 0 to 90; mode: auto, light or dark
 ```

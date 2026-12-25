@@ -3,14 +3,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import start from "./server.js";
 
+/** A copy like the database gives: the same, with the fields in another order. */
+const copy = (value) => JSON.parse(JSON.stringify(value) ?? "null", (_, v) =>
+  v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v);
+
 /** The parts of `rails` this module uses. Start a second time with the same `kept` to see what a restart does. */
 async function open(kept = new Map()) {
   let refreshed = 0;
   const server = await start({
     store: {
-      get: async (key) => structuredClone(kept.get(key)),
-      put: async (key, value) => void kept.set(key, structuredClone(value)),
-      list: async () => [...kept].map(([key, value]) => ({ key, value: structuredClone(value) })),
+      get: async (key) => (kept.has(key) ? copy(kept.get(key)) : undefined),
+      put: async (key, value) => void kept.set(key, copy(value)),
+      list: async () => [...kept].map(([key, value]) => ({ key, value: copy(value) })),
       delete: async (key) => void kept.delete(key),
     },
     people: async () => [{ id: "a", name: "Sam", color: "#b4552d" }],

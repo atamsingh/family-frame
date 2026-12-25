@@ -57,7 +57,8 @@ Settings are visible to every signed-in screen, so never ask for a password or k
 ## In a view
 
 `views.js` exports `mount(el, frame)`. Draw into `el`. You can return a function that tidies up, and `mount` can be
-async. If it fails, the tile shows the error and the rest of the wall carries on.
+async. If it fails, the tile shows the error, the rest of the wall carries on, and it's tried again every 30 seconds. After
+`mount` is done, trying again is up to you.
 
 A view is mounted again when its size, its settings or the module changes, so there's no need to watch for that. It also
 means that anything in it is gone. **Keep what someone is typing in a variable outside `mount`**, and put it back: on a
@@ -75,7 +76,7 @@ by then it's someone else at the wall.
 | `frame.onRefresh(handler)` | Runs when your server half calls `rails.refresh()`, and after a lost connection comes back |
 | `frame.who()` | Who is using this screen. [More below](#people-and-days) |
 | `frame.pick(question)` | Choose someone, for something that's already there |
-| `frame.people()` | The family, each with an `id`, `name` and `color` |
+| `frame.people()` | The family, each with an `id`, `name` and `color`. At once, not a promise |
 | `frame.face(id)` | Someone's initial on their colour, as an element to put in your view |
 | `frame.openFull(opened)` | Opens your full page, which gets the settings of this tile. What you give it, like `{ add: true }`, is `frame.opened` there |
 | `frame.opened` | In a full page: what the tile gave to `openFull`, or `null` |
@@ -138,6 +139,9 @@ reach a module, so other services can't send it anything yet.
 There's no scheduler: use `setInterval`, and catch up after a sleep. Keep nothing on disk, because cloud hosts wipe it.
 Reading is from memory and free; every write goes to the database.
 
+**What you saved can come back with its fields in another order**, so don't compare it as text with `JSON.stringify`. Compare
+the fields, or build both objects the same way first.
+
 ### Pictures, sound and video
 
 Keep big files out of your module and away from the frame. A free host sends about 5 GB a month and wipes its disk, so a few
@@ -175,6 +179,10 @@ People add their family in Settings, under Family. Not everyone there can sign i
 - `color` is dark enough for white text on top. Use it behind an initial or as a dot, not as the colour of text.
 - **Work out what day it is on your server, with `rails.timezone()`.** The server itself runs in another time zone, and
   so can a screen: `new Date().toLocaleDateString("en-CA", { timeZone: await rails.timezone() })` gives `2027-01-12`.
+- **A new day starts while the screen is on.** Look at the date again every minute or so and load when it has changed, and
+  don't count on days of 24 hours: when the clocks change they have 23 or 25.
+- To count days, turn a date into a whole number, `Date.parse("2027-01-12T00:00:00Z") / 86_400_000`. Then no time zone or
+  clock change can get in between.
 - Ask for both each time you need them. When either changes, your views' `onRefresh` runs, so there's nothing to watch.
 
 `rails.people()` and `rails.timezone()` both return a promise.

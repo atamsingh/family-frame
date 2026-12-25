@@ -26,10 +26,14 @@ interface Props {
   look?: Look;
 }
 
+/** Nobody reloads a wall, so a view that couldn't be drawn is tried again after this long. */
+const AGAIN = 30_000;
+
 /** One view, drawn by its module inside a shadow root so its styles can't get out, or the wall's in. */
 export function ModuleView({ module, view, size, cols, rows, cell, settings, example = false, openFull, close, opened, stayOpen, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   // The newest callbacks, without drawing the view again each time they change.
   const doors = useRef({ openFull, close, stayOpen });
   doors.current = { openFull, close, stayOpen };
@@ -40,6 +44,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
   useEffect(() => {
     let gone = false;
     let cleanup: unknown;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const offs: (() => void)[] = [];
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
     const base = document.createElement("style");
@@ -79,11 +84,14 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
       if (gone && typeof cleanup === "function") cleanup();
     })().catch((e) => {
       console.error(`module ${module.id}, view ${view}:`, e);
-      if (!gone) setError(e instanceof Error ? e.message : String(e));
+      if (gone) return;
+      setError(e instanceof Error ? e.message : String(e));
+      again = setTimeout(() => setTries((n) => n + 1), AGAIN);
     });
 
     return () => {
       gone = true;
+      clearTimeout(again);
       for (const off of offs) off();
       try {
         if (typeof cleanup === "function") cleanup();
@@ -91,7 +99,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
         console.error(`module ${module.id}, view ${view}, closing:`, e);
       }
     };
-  }, [module.id, module.hash, view, size, cols, rows, cell, look, values, example]);
+  }, [module.id, module.hash, view, size, cols, rows, cell, look, values, example, tries]);
 
   const problem = module.error ?? error;
   return (
