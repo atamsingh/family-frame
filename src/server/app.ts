@@ -10,6 +10,7 @@ import { Problem } from "./errors.ts";
 import { Keys } from "./keys.ts";
 import { Modules } from "./modules.ts";
 import { Stream } from "./stream.ts";
+import { PLAIN } from "../themes.ts";
 import { Themes } from "./themes.ts";
 import { Vault } from "./vault.ts";
 import { Wall } from "./wall.ts";
@@ -90,6 +91,11 @@ export async function createApp(db: Db, { off, build = "dev", secret }: { off?: 
     const { theme } = await body(c);
     if (!themes.has(theme)) throw new Problem("There's no theme with that name.");
     await wall.setTheme(theme);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
+  app.put("/api/style", async (c) => {
+    await wall.setStyle(await body(c), (id) => id === PLAIN || themes.has(id));
     tell({ what: "frame" });
     return c.json({ ok: true });
   });

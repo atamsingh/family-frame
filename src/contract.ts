@@ -1,5 +1,5 @@
 import type { Service } from "./ai.ts";
-import type { Look } from "./themes.ts";
+import type { Look, Style } from "./themes.ts";
 
 /** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
 
@@ -202,6 +202,7 @@ export interface Layout {
 /** What a signed-in screen loads. */
 export interface FrameState extends Layout {
   theme: string;
+  style: Style;
   modules: InstalledModule[];
   /** Default modules that aren't installed. */
   available: { name: string; link: string }[];

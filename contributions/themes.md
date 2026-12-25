@@ -136,6 +136,19 @@ can also have its own `cards`.
 
 [Sky](../themes/sky/theme.json) has four. [Midnight](../themes/midnight/theme.json) is the simplest theme to start from.
 
+## What people can change
+
+In Settings, Themes, people can make any theme their own. Your theme gets all of this without doing anything, but it
+helps to know:
+
+- **Tiles can be made see-through**, up to 90%. The frame then dims or lightens what's behind each tile, and moves
+  `--dim`, `--accent` and `--danger` closer to `--ink` where they'd be hard to read. Leave `--card` solid unless glass is
+  the point of your theme, so people start from something clear.
+- **Your backdrop can be used with another theme's tiles**, and theirs with yours. So don't draw anything in it that
+  only makes sense with your own card colours.
+- **A wall can be always light or always dark.** Then only your looks with that `dark` value are used, still by the hour.
+  A theme with both kinds works for everyone. One with a single kind shows that one whatever people pick.
+
 ## 4. Look at it
 
 This checks your theme the way a frame does, then draws a tall wall and a wide one in each of its looks, so you can see

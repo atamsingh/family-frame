@@ -51,6 +51,9 @@ page. You can also change where a module comes from there, and keep its tiles an
 Nothing updates by itself. When a module has a newer version, Modules says so, and its page has an Update button. What it
 saved stays, and you can go back to the version you had.
 
+Under Themes you can also make the tiles see-through, put another theme's background behind them, and keep the wall
+always light or always dark. Text stays readable whatever you pick.
+
 ## Keys and AI
 
 Some modules use AI, or another service that needs a key. Save your keys in Settings, under Keys: Claude, OpenAI, Gemini

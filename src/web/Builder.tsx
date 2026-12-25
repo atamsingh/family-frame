@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { DENSITIES, type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
 import { addView, arrange, boxOf, isPlaced, onBar, parseSize, type Placed, settle, tileSizes, wallFor } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
-import type { Look } from "../themes.ts";
+import { type Worn, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
 import { BarPanel } from "./BarPanel.tsx";
 import { Icon, ModuleIcon } from "./parts.tsx";
@@ -35,7 +35,7 @@ function useSize() {
 
 /** Every view of the given modules, as pictures to pick from. */
 function Library({ modules, look, shape, verb, settings, onPick }: {
-  modules: InstalledModule[]; look: Look; shape: { cols: number; rows: number }; verb: string; settings?: SettingValues; onPick(module: InstalledModule, view: ViewDef): void;
+  modules: InstalledModule[]; look: Worn; shape: { cols: number; rows: number }; verb: string; settings?: SettingValues; onPick(module: InstalledModule, view: ViewDef): void;
 }) {
   return (
     <>
@@ -63,7 +63,7 @@ function Library({ modules, look, shape, verb, settings, onPick }: {
 }
 
 /** `back` is where it goes when it's done, for its button. */
-export function Builder({ frame, look, back, onDone }: { frame: FrameState; look: Look; back: string; onDone(): void }) {
+export function Builder({ frame, look, back, onDone }: { frame: FrameState; look: Worn; back: string; onDone(): void }) {
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
   const [draft, setDraft] = useState<Layout>(() => ({ grid: frame.grid, screen: frame.screen, bar: frame.bar, tiles: frame.tiles.filter(view) }));
   const [past, setPast] = useState<Layout[]>([]);
@@ -247,7 +247,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
             class={`bar-zone ${side === "left" || side === "right" ? "upright" : ""}`} aria-label="Icon bar" aria-pressed={picked === "bar"} onClick={() => setPicked("bar")}
             style={side === "left" || side === "right" ? { [side]: 0, top: 0, height: "100%", width: `${deep * cell}px` } : { [side]: 0, left: 0, width: "100%", height: `${deep * cell}px` }}
           >
-            <span>{onBar(frame.modules, draft.bar).map((m) => <ModuleIcon key={m.id} module={m} />)}</span>
+            <span style={tileVars({ ...look, cards: undefined })}>{onBar(frame.modules, draft.bar).map((m) => <ModuleIcon key={m.id} module={m} />)}</span>
           </button>
         </div>
       </div>

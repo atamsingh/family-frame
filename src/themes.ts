@@ -177,3 +177,97 @@ function tooFaint({ vars, cards = [] }: Look): string[] {
   const least = (key: string) => (key.startsWith("--ink") ? 7 : 4.5);
   return [...wrong].map(([key, c]) => `${key} is ${(Math.floor(c * 10) / 10).toFixed(1)} and needs ${least(key)}`);
 }
+
+// People's own changes, on top of any theme
+
+/** A backdrop of just the page's colour. No theme can have this id. */
+export const PLAIN = ":plain";
+export const CLEAREST = 90;
+export const MODES = ["auto", "light", "dark"] as const;
+export interface Style {
+  /** How see-through tiles are, from 0 (as the theme has them) to 90. */
+  clear: number;
+  /** Whose backdrop: another theme's id, PLAIN, or null for the theme's own. */
+  backdrop: string | null;
+  /** Which of a theme's looks to use: by the hour, or only its light or dark ones. */
+  mode: (typeof MODES)[number];
+}
+export const AS_IT_IS: Style = { clear: 0, backdrop: null, mode: "auto" };
+/** A look with those changes. */
+export type Worn = Look & { clear?: number };
+
+type HasLooks = { id: string; looks: (Look & { from: number })[] };
+
+/** The look at an hour. A theme with no light or dark one shows what it has. */
+export function lookFor<T extends HasLooks>(theme: T, hour: number, mode: Style["mode"]): T["looks"][number] {
+  const fit = mode === "auto" ? [] : theme.looks.filter((l) => l.dark === (mode === "dark"));
+  return lookAt({ looks: fit.length ? fit : theme.looks }, hour);
+}
+
+/** What the wall wears: a theme, with people's changes. */
+export function dress(themes: HasLooks[], id: string, style: Style, hour: number): Worn {
+  const theme = themes.find((t) => t.id === id) ?? themes[0];
+  const look = lookFor(theme, hour, style.mode);
+  const lender = style.backdrop && style.backdrop !== theme.id ? themes.find((t) => t.id === style.backdrop) : undefined;
+  const borrowed = lender && lookFor(lender, hour, style.mode).vars;
+  // Any of its own colours the backdrop is made of come along.
+  const backdrop = style.backdrop === PLAIN ? "var(--bg)" : borrowed?.["--backdrop"].replace(/var\((--[a-z-]+)\)/g, (all, name) => ((COLORS as readonly string[]).includes(name) ? borrowed[name as keyof Vars] : all));
+  return { ...look, vars: backdrop ? { ...look.vars, "--backdrop": backdrop } : look.vars, ...(style.clear > 0 && { clear: style.clear }) };
+}
+
+const alphaOf = (color: string) => { const hex = HEX.exec(color); return hex ? (hex[2] ? parseInt(hex[2], 16) / 255 : 1) : Number(RGB.exec(color)![4] ?? 1); };
+const grey = (v: number): Rgb => [v * 255, v * 255, v * 255];
+const css = (c: Rgb, alpha?: number) => `rgb(${c.map((v) => Math.round(v)).join(" ")}${alpha === undefined ? "" : ` / ${Number(alpha.toFixed(3))}`})`;
+
+/**
+ * What one tile wears that the rest of the wall doesn't: its own card colour, and glass if tiles are see-through.
+ *
+ * Anything can be behind glass, also something as bright as the text. So the glass holds back what's behind it: on a dark
+ * look nothing gets brighter than a limit, on a light one nothing gets darker. The limit is as wide as text allows. Colours
+ * are first brought part of the way there and made a little stronger, because the limit alone would turn them grey.
+ */
+export function tileVars({ vars, cards, clear = 0 }: Worn, index = 0): Record<string, string> {
+  const card = cards ? cards[index % cards.length] : vars["--card"];
+  if (!clear) return cards ? { "--card": card } : {};
+  const alpha = alphaOf(card) * (1 - clear / 100);
+  const solid = over(card.length === 9 && card[0] === "#" ? card.slice(0, 7) : card.replace(/ \/ .*\)/, ")"), [0, 0, 0]);
+  const glass = css(solid, alpha);
+  const lightText = light(over(vars["--ink"], solid)) > light(solid);
+  /** The colours text can be on, with the worst thing behind the glass. */
+  const worst = (limit: number) => { const tile = over(glass, grey(limit)); return [tile, over(vars["--field"], tile)]; };
+  const readable = (color: string, limit: number, least: number, on = worst(limit)) => on.every((back) => contrast(over(color, back), back) >= least);
+
+  let [near, far] = lightText ? [0, 1] : [1, 0];
+  // A hair more than needed, for what's lost when the browser rounds colours.
+  if (readable(vars["--ink"], far, CONTRAST["--ink"] + 0.15)) near = far;
+  else for (let i = 0; i < 12; i++) {
+    const mid = (near + far) / 2;
+    if (readable(vars["--ink"], mid, CONTRAST["--ink"] + 0.15)) near = mid;
+    else far = mid;
+  }
+  const n = (v: number) => Number(v.toFixed(4));
+  /** How much room there is: 1 is all of it. A light look is a dark one, inverted. */
+  const room = lightText ? near : 1 - near;
+  const limit = room >= 1 ? "" : room <= 0.004 ? " brightness(0)" : ` brightness(${n((1 + room) / 2)}) saturate(1.5) brightness(${n(1 / room)}) brightness(${n(room)})`;
+  const hold = limit && !lightText ? ` invert(1)${limit} invert(1)` : limit;
+  const out: Record<string, string> = { "--card": glass, "--glass": `blur(calc(var(--cell, 60px) * 0.1))${hold}` };
+
+  // The other colours of text move towards --ink, only as far as they have to.
+  const [tile, field] = worst(near);
+  const ink = over(vars["--ink"], tile);
+  for (const name of ["--dim", "--accent", "--danger"] as const) {
+    const on = name === "--dim" ? [tile, field] : [tile];
+    if (readable(vars[name], near, 4.65, on)) continue;
+    const own = over(vars[name], tile);
+    for (let part = 0.05; part <= 1.001; part += 0.05) {
+      const mixed = css(own.map((c, i) => c + (ink[i] - c) * part) as Rgb);
+      out[name] = mixed;
+      if (readable(mixed, near, 4.65, on)) break;
+    }
+  }
+  if (out["--accent"]) {
+    const accent = over(out["--accent"], tile);
+    if (contrast(over(vars["--on-accent"], accent), accent) < 4.5) out["--on-accent"] = light(accent) > 0.18 ? "#000000" : "#ffffff";
+  }
+  return out;
+}

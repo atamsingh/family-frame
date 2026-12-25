@@ -75,9 +75,12 @@ A theme is only data: colours, fonts, corners and a backdrop. The frame wears on
 - Five themes come with the rails, in the same format. Any theme can be removed except the one that's on, so there's
   always one. The ones that came with the frame can be added back.
 - A theme has nothing saved to lose, so updating one is adding its link again.
-- **Next: people's own changes on top of any theme**, kept when the theme changes. How see-through the tiles are, which
-  backdrop is behind them (any theme's), and whether it's always light, always dark or follows the time. Text has to stay
-  readable, so the rails measure that here too.
+- **People's own changes go on top of any theme**, in Settings, Themes: how see-through the tiles are (0 to 90%), which
+  backdrop is behind them (any theme's, or plain), and whether it's always light, always dark or follows the time.
+  Picking another theme brings back that theme's own backdrop and keeps the rest.
+- **Text stays readable on glass, whatever is behind it.** The rails work out how bright (or, on a light look, how dark)
+  the backdrop may get for `--ink` to keep 7 to 1, and the glass never lets more through. Quieter colours move towards
+  `--ink` only as far as they must. A test tries every theme that comes with the frame at every step.
 
 | Variables | For |
 |---|---|

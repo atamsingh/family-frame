@@ -93,6 +93,10 @@ For something that isn't JSON, like a picture from your server half, use its add
 | `--card-border`, `--card-shadow`, `--backdrop` | How the frame draws tiles and the wall. You rarely need these |
 | `--cell` | One cell, for use in CSS |
 
+People can make tiles see-through. So `--card` may be glass: don't cover something with it, like rows that scroll under a
+heading. The colours can also differ from tile to tile. Use them in CSS, or read them from `el` with
+`getComputedStyle`, never from `document`.
+
 Anyone can [make a theme](themes.md), so don't count on particular colours. Fonts differ a lot in width between themes. Leave room, or measure the text like the clock does. `icon.svg` is used as a
 shape and takes its colour from the theme.
 

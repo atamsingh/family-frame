@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FrameState, InstalledModule, Newer } from "../contract.ts";
 import { parseSize, tileSizes } from "../layout.ts";
-import { lookAt } from "../themes.ts";
+import { dress } from "../themes.ts";
 import { api } from "./api.ts";
 import type { KeyList } from "./KeysPage.tsx";
 import { Needs } from "./Needs.tsx";
@@ -27,7 +27,7 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onBack }: 
     return () => watch.disconnect();
   }, []);
 
-  const look = lookAt(frame.themes.find((t) => t.id === worn) ?? frame.themes[0], hour);
+  const look = dress(frame.themes, worn, worn === frame.theme ? frame.style : { ...frame.style, backdrop: null }, hour);
   // An update can take a view or a size away while this is open.
   const at = Math.max(0, views.findIndex((v) => v.id === picked.view));
   const view = views[at];

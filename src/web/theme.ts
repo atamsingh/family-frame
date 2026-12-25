@@ -5,8 +5,8 @@ import "@fontsource/patrick-hand/latin-400.css";
 import "@fontsource/cabin-sketch/latin-700.css";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import sky from "../../themes/sky/theme.json";
-import type { InstalledTheme } from "../contract.ts";
-import { type Look, lookAt, parseTheme } from "../themes.ts";
+import type { FrameState, InstalledTheme } from "../contract.ts";
+import { type Look, type Worn, dress, lookAt, parseTheme } from "../themes.ts";
 
 const KEY = "family-frame.look";
 let dark = false;
@@ -71,10 +71,11 @@ export function useHour() {
   return hour;
 }
 
-/** Wears the theme, and changes with the hour for themes that do. */
-export function useTheme(theme: InstalledTheme | undefined): Look | undefined {
+/** Wears the frame's theme with people's changes, and changes with the hour for themes that do. */
+export function useTheme(frame: FrameState | null): Worn | undefined {
   const hour = useHour();
-  const look = useMemo(() => theme && lookAt(theme, hour), [theme, hour]);
+  const themes = frame?.themes.map((t) => `${t.id} ${t.hash}`).join();
+  const look = useMemo(() => frame?.themes.length ? dress(frame.themes, frame.theme, frame.style, hour) : undefined, [themes, frame?.theme, JSON.stringify(frame?.style), hour]);
   useEffect(() => {
     if (!look) return;
     localStorage.setItem(KEY, JSON.stringify(look));

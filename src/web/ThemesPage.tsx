@@ -1,8 +1,9 @@
 import { useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
-import { lookAt } from "../themes.ts";
+import { dress, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
 import { AddLink, Icon, Page, useWork } from "./parts.tsx";
+import { StylePanel } from "./StylePanel.tsx";
 import { useHour } from "./theme.ts";
 
 /** Press a theme to wear it. Removing is a separate mode, so it can't happen by accident. */
@@ -23,12 +24,12 @@ export function ThemesPage({ frame }: { frame: FrameState }) {
     <Page title="Themes">
       <div class="themes">
         {frame.themes.map((t) => {
-          const look = lookAt(t, hour);
+          const look = dress(frame.themes, t.id, { ...frame.style, backdrop: null }, hour);
           const worn = t.id === frame.theme;
           return (
             <button key={t.id} class={removing ? "going" : ""} aria-pressed={!removing && worn} disabled={!!busy || (removing && worn)} onClick={() => press(t.id)}>
               <span class="sample" style={{ ...look.vars, background: "var(--backdrop)", "--cell": "3em" }} aria-hidden="true">
-                <span style={look.cards && { "--card": look.cards[0] }}><b>10:08</b><i>Friday</i></span>
+                <span style={tileVars(look)}><b>10:08</b><i>Friday</i></span>
               </span>
               <span class="what">
                 <b>{t.name}</b>
@@ -51,6 +52,7 @@ export function ThemesPage({ frame }: { frame: FrameState }) {
           {frame.themes.length > 1 && <button class="quiet" onClick={() => setRemoving(true)}>Remove themes</button>}
         </div>
       )}
+      {!removing && <StylePanel frame={frame} hour={hour} />}
     </Page>
   );
 }

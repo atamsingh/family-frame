@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "prea
 import type { FrameState } from "../contract.ts";
 import { boxOf, fullView, gridFor, isPlaced, onBar, wallFor } from "../layout.ts";
 import { ApiError, api, goLive } from "./api.ts";
+import { tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
@@ -35,7 +36,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
   };
   const screen = useScreen();
   useFonts(frame?.themes);
-  const look = useTheme(frame?.themes.find((t) => t.id === frame.theme) ?? frame?.themes[0]);
+  const look = useTheme(frame);
 
   const load = useCallback(async () => {
     try {
@@ -82,7 +83,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
           return (
             <section
               key={t.id} class="tile" aria-label={m.name} data-size={t.size}
-              style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...(look.cards && { "--card": look.cards[i % look.cards.length] }) }}
+              style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...tileVars(look, i) }}
             >
               <ModuleView
                 module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings}
@@ -115,7 +116,7 @@ export function Frame({ person, onSignedOut }: { person: { name: string }; onSig
         </div>
       )}
 
-      <nav class="bar" aria-label="Pages">
+      <nav class="bar" aria-label="Pages" style={tileVars({ ...look, cards: undefined })}>
         <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>
           <svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></svg>
         </button>
