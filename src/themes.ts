@@ -276,5 +276,6 @@ export function tileVars({ vars, cards, clear = 0 }: Worn, index = 0): Record<st
 export function pageVars(look: Worn): Record<string, string> {
   if (!look.clear) return {};
   const { "--card": page, ...others } = tileVars({ ...look, cards: undefined, vars: { ...look.vars, "--card": look.vars["--bg"] } });
-  return { "--page": page, ...others };
+  // A theme's own lines are picked for its page, and vanish on glass.
+  return { "--page": page, "--line": "color-mix(in srgb, var(--ink) 24%, transparent)", ...others };
 }

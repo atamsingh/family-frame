@@ -92,7 +92,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   // On the root as well, where the theme's own values that depend on the cell are worked out.
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
-  if (open === "settings") return <Settings frame={frame} person={person} onArrange={() => setOpen("builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
+  if (open === "settings") return <Settings frame={frame} look={look} person={person} onArrange={() => setOpen("builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
   if (open === "builder") return <Builder frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;

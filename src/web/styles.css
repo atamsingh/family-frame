@@ -60,7 +60,10 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .offline { color: var(--danger); font-size: var(--text); padding-right: 0.5em; }
 
 /* Settings: made for a computer, so it takes the whole window. It still works on the wall and on a phone. */
-.settings { height: 100%; font-size: max(16px, 1.5vmin); display: grid; grid-template-columns: 15em minmax(0, 1fr); background: var(--bg); }
+.behind { height: 100%; background: var(--backdrop); }
+.settings { height: 100%; font-size: max(16px, 1.5vmin); display: grid; grid-template-columns: 15em minmax(0, 1fr); background: var(--page, var(--bg)); backdrop-filter: var(--glass, none); }
+/* The glass is this page's. Small walls and tiles on it bring their own. */
+.settings > * { --glass: initial; }
 .settings button { min-height: 40px; }
 .settings nav { padding: 1.2em 0.9em; display: grid; gap: 0.25em; align-content: start; border-right: 1px solid var(--line); }
 .settings nav button { display: flex; align-items: center; gap: 0.7em; padding: 0.5em 0.8em; text-align: left; }

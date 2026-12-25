@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { FrameState, Newer } from "../contract.ts";
+import { type Worn, pageVars } from "../themes.ts";
 import { api } from "./api.ts";
 import { FamilyPage } from "./FamilyPage.tsx";
 import { type KeyList, KeysPage } from "./KeysPage.tsx";
@@ -10,6 +11,7 @@ import { ThemesPage } from "./ThemesPage.tsx";
 
 interface Props {
   frame: FrameState;
+  look: Worn;
   person: { id: string; name: string };
   onArrange(): void;
   onClose(): void;
@@ -19,7 +21,7 @@ interface Props {
 type Tab = "modules" | "themes" | "keys" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
-export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Props) {
+export function Settings({ frame, look, person, onArrange, onClose, onSignedOut }: Props) {
   const [tab, setTab] = useState<Tab>("modules");
   /** The module whose page is open. */
   const [about, setAbout] = useState<string | null>(null);
@@ -44,7 +46,8 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
   const waiting = frame.modules.filter((m) => updates[m.id]).length;
 
   return (
-    <div class="settings">
+    <div class="behind">
+    <div class="settings" style={pageVars(look)}>
       <nav aria-label="Settings">
         <button class="up" onClick={onClose}><Icon name="back" /> Back to the wall</button>
         <button onClick={onArrange}><Icon name="wall" /> Arrange the wall</button>
@@ -87,6 +90,7 @@ export function Settings({ frame, person, onArrange, onClose, onSignedOut }: Pro
           <FamilyPage frame={frame} person={person} onSignedOut={onSignedOut} />
         )}
       </main>
+    </div>
     </div>
   );
 }
