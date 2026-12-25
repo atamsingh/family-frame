@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { KEEP, onAsk, saw, setFamily, skip, who as ask } from "../src/web/who.ts";
+import { KEEP, onAsk, remembered, saw, setFamily, skip, touched, who as ask } from "../src/web/who.ts";
 
 const [pat, sam] = ["pat", "sam"].map((id) => ({ id, name: id, color: "#2f7d6b" }));
 const who = async (again?: boolean) => (await ask(again))?.id ?? null;
@@ -24,7 +24,13 @@ test("a shared screen asks once, for every module, until it's left alone", async
   assert.equal(await who(), "sam"); // which starts the two minutes over
   mock.timers.tick(KEEP - 1);
   assert.deepEqual([await who(), asked], ["sam", 1]);
+  mock.timers.tick(KEEP - 1);
+  touched(); // reading and scrolling count too
+  mock.timers.tick(KEEP - 1);
+  assert.deepEqual([remembered(), await who(), asked], [{ id: "sam", how: "tap" }, "sam", 1]);
   mock.timers.tick(KEEP);
+  touched(); // too late: this may be someone else
+  assert.equal(remembered(), null);
   const later = who();
   answer(null);
   assert.deepEqual([await later, await who(), asked], [null, null, 2]); // skipping isn't asked again either

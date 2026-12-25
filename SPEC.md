@@ -353,8 +353,8 @@ slow or stop the whole app. A dishonest one could reach the others' data and key
 - The family has one time zone. It starts as the first screen's, and is changed under Family. When people or the time zone
   change, every module's open views redraw.
 - **Who's there.** A wall is signed in once but used by everyone, so its login doesn't say who added something. When a
-  module needs to know, the rails ask, and every module gets the same answer until the screen has been left alone for two
-  minutes. A screen can also always be one person's.
+  module needs to know, the rails ask, and every module gets the same answer until nobody has touched the screen for two
+  minutes. The icon bar shows whom it remembers, and pressing that changes it. A screen can also always be one person's.
 - **Other ways to know who's there can be added in the rails** (`saw` in `src/web/who.ts`) without changing a module: a
   phone nearby, a camera, a voice. The answer says which one it was. It's for showing, not for security: anyone can tap
   any face, and a screen could claim anything. Something that has to be proof needs its own check on the server.

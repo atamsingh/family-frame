@@ -54,6 +54,7 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 /* A module's icon is a shape; the theme gives it its colour. */
 .bar .icon { background: currentColor; mask: var(--icon) center / contain no-repeat; }
 .bar .gap { flex: 1; text-align: right; }
+.bar .me .face { width: 72%; height: 72%; font-size: calc(var(--bar-size) * 0.38); line-height: 1; }
 :is([data-bar="left"], [data-bar="right"]) > .bar { flex-direction: column; padding: calc(var(--cell) * 0.07) 0; }
 :is([data-bar="left"], [data-bar="right"]) > .bar .gap { writing-mode: vertical-rl; }
 .offline { color: var(--danger); font-size: var(--text); padding-right: 0.5em; }

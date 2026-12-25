@@ -141,7 +141,8 @@ People add their family in Settings, under Family. Not everyone there can sign i
 `rails.people()` and `rails.timezone()` both return a promise.
 
 To show who did something, let the frame find out. A wall is shared, so it asks "Who's this?" the first time and gives
-every module the same answer until nobody has added anything for two minutes. On someone's own screen it doesn't ask.
+every module the same answer until nobody has touched the screen for two minutes. Their face is on the icon bar meanwhile, to
+press when it's someone else's turn. On someone's own screen it doesn't ask.
 
 ```js
 // In the view, when they add something. There's no one when they'd rather not say.
@@ -164,6 +165,7 @@ if (face) line.append(face);
   tell may come, like a phone nearby or a voice, and your module won't have to change.
 - **It's for showing, not for proving.** Anyone can tap any face, so don't keep something private with it.
 - Call `frame.who()` only when something is being added or done, never while drawing.
+- **For a change, keep the face of whoever added it.** Don't ask who's there just because a word was corrected.
 - `frame.who(true)` asks again, for when the wrong person was remembered. Let people press the face to change it.
 - A face is `1.5em` wide, so set its size with `font-size`.
 - When `frame.example` is `true`, `frame.who()` gives `null`. For made-up people, give a face a name and a colour:

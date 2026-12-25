@@ -2,7 +2,7 @@ import type { Person, Who } from "../contract.ts";
 
 /**
  * Who is using this screen. A wall is everyone's, so the first module that needs to know has the rails ask, and every
- * module gets that answer until the screen has been left alone for a while. A screen of one's own can always be them.
+ * module gets that answer until nobody has touched the screen for a while. A screen of one's own can always be them.
  *
  * Tapping a face is only one way to find out. Anything else that can tell, like a phone nearby, a camera or a voice,
  * calls `saw` with its own name for `how`: modules get the answer the same way, and an open question closes by itself.
@@ -15,6 +15,7 @@ let people: Person[] = [];
 let last: { who: Who | null; until: number } | null = null;
 let asking: { promise: Promise<Who | null>; done(who: Who | null): void } | null = null;
 let show: (open: boolean) => void = () => {};
+let watcher: () => void = () => {};
 
 export const family = () => people;
 /** Returns whether anyone changed. */
@@ -25,6 +26,19 @@ export function setFamily(now: Person[]) {
 }
 const known = (id: unknown): id is string => people.some((p) => p.id === id);
 
+const fresh = () => !!last && last.until > Date.now() && (!last.who || known(last.who.id));
+
+/** Whom a shared screen remembers right now, so they can see it and change it. */
+export const remembered = () => (fresh() && !alwaysHere() ? last!.who : null);
+export function onRemembered(handler: () => void) {
+  watcher = handler;
+  return () => (watcher = () => {});
+}
+/** Any tap, key or scroll: someone is still here. It never brings back an answer that has run out. */
+export function touched() {
+  if (fresh()) last!.until = Date.now() + KEEP;
+}
+
 export const alwaysHere = () => {
   const id = globalThis.localStorage?.getItem(KEY);
   return known(id) ? id : null;
@@ -33,6 +47,7 @@ export function setAlwaysHere(id: string | null) {
   last = null;
   if (id) localStorage.setItem(KEY, id);
   else localStorage.removeItem(KEY);
+  watcher();
 }
 
 /** The part of the page that can ask. */
@@ -49,6 +64,7 @@ function settle(who: Who | null) {
   asking?.done(who);
   asking = null;
   show(false);
+  watcher();
 }
 /** Someone is at this screen. */
 export function saw(id: string, how: Who["how"]) {
@@ -65,9 +81,9 @@ export async function who(again = false): Promise<Who | null> {
   if (!again) {
     const always = alwaysHere();
     if (always) return { id: always, how: "always" };
-    if (last && last.until > Date.now() && (!last.who || known(last.who.id))) {
-      last.until = Date.now() + KEEP;
-      return last.who && { ...last.who };
+    if (fresh()) {
+      touched();
+      return last!.who && { ...last!.who };
     }
   }
   let done!: (who: Who | null) => void;

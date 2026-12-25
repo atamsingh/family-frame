@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Person } from "../contract.ts";
-import { onAsk, saw, setAlwaysHere, skip } from "./who.ts";
+import { onAsk, onRemembered, remembered, saw, setAlwaysHere, skip, touched, who } from "./who.ts";
 
 /** Nobody answered: whoever it was has walked off. */
 const GIVE_UP = 60_000;
@@ -42,5 +42,30 @@ export function WhoDialog({ people }: { people: Person[] }) {
         </div>
       )}
     </dialog>
+  );
+}
+
+/** On the icon bar: whom the frame remembers, until nobody has touched the screen for a while. Press it to change. */
+export function WhoButton({ people }: { people: Person[] }) {
+  const [id, setId] = useState<string | null>(null);
+  useEffect(() => {
+    const look = () => setId(remembered()?.id ?? null);
+    const off = onRemembered(look);
+    const timer = setInterval(look, 5000);
+    const signs = ["pointerdown", "keydown", "wheel", "touchmove"];
+    for (const s of signs) addEventListener(s, touched, { capture: true, passive: true });
+    look();
+    return () => {
+      off();
+      clearInterval(timer);
+      for (const s of signs) removeEventListener(s, touched, { capture: true });
+    };
+  }, []);
+  const person = people.find((p) => p.id === id);
+  if (!person) return null;
+  return (
+    <button class="me" aria-label={`Adding as ${person.name}. Change`} title={person.name} onClick={() => void who(true)}>
+      <span class="face" style={{ background: person.color }} aria-hidden="true">{[...person.name][0]}</span>
+    </button>
   );
 }

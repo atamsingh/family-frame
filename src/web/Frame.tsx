@@ -8,7 +8,7 @@ import { ModuleView } from "./ModuleView.tsx";
 import { Settings } from "./Settings.tsx";
 import { sameThemes, useFonts, useTheme } from "./theme.ts";
 import { setFamily } from "./who.ts";
-import { WhoDialog } from "./WhoDialog.tsx";
+import { WhoButton, WhoDialog } from "./WhoDialog.tsx";
 
 /**
  * The page's own size. Not innerWidth: a touch browser zooms out to fit anything too wide and then reports that wider
@@ -138,6 +138,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
           </button>
         ))}
         <span class="gap">{!online && <span class="offline" role="status">Reconnecting…</span>}</span>
+        <WhoButton people={frame.people} />
         <button aria-label="Settings" onClick={() => setOpen("settings")}>
           <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         </button>
