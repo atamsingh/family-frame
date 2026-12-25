@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { DENSITIES, type FrameState, type InstalledModule } from "../contract.ts";
 import { THEMES } from "../themes.ts";
+import { About, origin } from "./About.tsx";
 import { api } from "./api.ts";
 
 interface Props {
@@ -18,6 +19,7 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [about, setAbout] = useState<string | null>(null);
 
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -32,6 +34,9 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
       setBusy(false);
     }
   };
+
+  const shown = frame.modules.find((m) => m.id === about);
+  if (shown) return <About module={shown} theme={frame.theme} onBack={() => setAbout(null)} />;
 
   const noRoom = (m: InstalledModule) => tray.some((t) => t.module === m.id);
 
@@ -81,8 +86,8 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
           {frame.modules.map((m) => (
             <li key={m.id}>
               <div>
-                <b>{m.name}</b> <span class="hint">{m.version}</span>
-                <small>{m.link.startsWith("builtin:") ? "Comes with the frame" : m.link}</small>
+                <button class="name" onClick={() => setAbout(m.id)} aria-label={`About ${m.name}`}>{m.name}</button> <span class="hint">{m.version}</span>
+                <small>{origin(m)}</small>
                 {m.error && <small class="error">Not running: {m.error}</small>}
                 {noRoom(m) && <small class="hint">Doesn't fit on the wall right now.</small>}
               </div>
@@ -115,9 +120,9 @@ export function Settings({ frame, person, tray, onClose, onSignedOut }: Props) {
             if (await run(() => api("POST", "/api/modules", { link }))) setLink("");
           }}
         >
-          <label for="link">Module link</label>
+          <label for="link">GitHub repo or link</label>
           <div>
-            <input id="link" type="url" required disabled={busy} placeholder="https://…" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
+            <input id="link" required disabled={busy} autocomplete="off" autocapitalize="off" spellcheck={false} placeholder="owner/repo" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
             <button class="primary" disabled={busy}>{busy ? "Working…" : "Install"}</button>
           </div>
           <p class="hint">Only install modules you trust. A module can read and change this frame's data.</p>

@@ -1,6 +1,6 @@
 # Family Frame: rails and module contract
 
-Draft 3, 2026-12-24. The exact functions a module gets are in `src/contract.ts`.
+Draft 4, 2026-12-24. The exact functions a module gets are in `src/contract.ts`.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
 
@@ -62,7 +62,17 @@ A theme is only data: colours, fonts, corners and a backdrop. The frame wears on
 
 ## 4. A module
 
-A module is a folder of already-built files. Installing means pasting a link to it.
+A module is a folder of already-built files. Installing means pasting where it is:
+
+| Paste | You get |
+|---|---|
+| `owner/repo` | The newest version tag, or the latest commit if the repo has no version tags |
+| `owner/repo@v1.2.0` | That tag, branch or commit |
+| `owner/repo/folder` | A module in a folder of the repo |
+| A GitHub link | The same as above |
+| Any other link | Whatever is at that address |
+
+GitHub repos have to be public.
 
 ```
 module.json    the manifest
@@ -75,6 +85,7 @@ server.js      optional (runs in our container, JavaScript only)
 {
   "id": "calendar",
   "name": "Calendar",
+  "description": "What the family has coming up.",
   "version": "1.0.0",
   "contract": 1,
   "views": [
@@ -99,6 +110,8 @@ special access. It can be removed, and added back from Settings.
 
 ### Versions
 
+- People choose a version by its tag, because it can be read. The rails pin the commit behind it, because a tag can be
+  moved.
 - Installing pins the exact version. The rails save that copy of the files in the database and always run it, even if
   the link later points at something newer.
 - Modules never update themselves. The admin sees that an update exists and presses Update.
@@ -108,8 +121,9 @@ special access. It can be removed, and added back from Settings.
 ### Views
 
 - A view is an id and the sizes it can draw. Several views can share a size, and one view can have several sizes.
-- The id is never shown. It keeps a saved wall pointing at the same view after the module updates. The builder shows
-  live previews.
+- The id is never shown. It keeps a saved wall pointing at the same view after the module updates.
+- Each module has a page in Settings with its description and every view at every size, live, in any theme. The builder
+  will use the same previews.
 - Two sizes are special:
   - **`full`** is a full page on the Frame. Having one puts the module's icon on the bar.
   - **`away`** is a full page on `/m`. Having one puts the module's icon on the mobile icons. Any number of modules

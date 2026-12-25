@@ -11,6 +11,8 @@ export interface ViewDef {
 export interface Manifest {
   id: string;
   name: string;
+  /** A sentence or two, shown in Settings. */
+  description: string;
   version: string;
   contract: 1;
   views: ViewDef[];
@@ -102,8 +104,13 @@ export interface FrameState {
 export interface InstalledModule {
   id: string;
   name: string;
+  description: string;
   version: string;
   link: string;
+  /** The commit it was installed from, when the link is to GitHub. */
+  commit: string | null;
+  /** The version tag that commit had. */
+  tag: string | null;
   /** Which exact files are pinned; part of their address. */
   hash: string;
   views: ViewDef[];

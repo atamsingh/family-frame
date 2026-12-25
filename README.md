@@ -3,6 +3,9 @@
 A family wall board made of rails (this repo) and modules (anything you install from a link). The design is in
 [SPEC.md](SPEC.md).
 
+A new frame comes with one module, the clock. Its views, sizes and themes are shown in its own repo:
+[atamsingh/family-frame-clock](https://github.com/atamsingh/family-frame-clock).
+
 ## Run it
 
 Needs Node 20.19 or newer.
@@ -36,9 +39,15 @@ takes about a minute to wake it.
 
 The same container runs anywhere Docker does: `docker build -t family-frame .`, then run it with `DATABASE_URL` set.
 
+## Install a module
+
+In Settings, paste a GitHub repo, like `atamsingh/family-frame-clock`, or a link. Add a tag to choose a version:
+`atamsingh/family-frame-clock@v1.1.0`. Press a module's name to see all its views in any theme.
+
 ## Write a module
 
-Copy one of the folders in `examples/`. The exact functions a module gets are in `src/contract.ts`.
+Copy one of the folders in `examples/`. [Clock](https://github.com/atamsingh/family-frame-clock) is a fuller example, in
+a repo of its own. The exact functions a module gets are in `src/contract.ts`.
 
 - `views.js` exports `mount(el, frame)`. It draws into `el` and may return a cleanup function. `1em` is 0.3 of a cell.
   The theme arrives as CSS variables, listed in SPEC.md section 3. Use them or don't.
@@ -47,6 +56,8 @@ Copy one of the folders in `examples/`. The exact functions a module gets are in
 
 A module stays at the version you installed. To pick up a change, remove it and install it again; there's no Update
 button yet.
+
+To make pictures of every view and theme for a module's README, run `npm run pictures -- <its folder>` (needs Chrome).
 
 ## Work on it
 

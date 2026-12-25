@@ -5,6 +5,7 @@ import { parseSize } from "../layout.ts";
 import type { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
+import { locate, parseGitHub } from "./github.ts";
 import { type Stream, checkShape, mayName, plain } from "./stream.ts";
 
 const FILES = ["module.json", "icon.svg", "views.js", "server.js"] as const;
@@ -17,6 +18,8 @@ const START_MS = 10_000;
 
 interface Module {
   link: string;
+  commit: string | null;
+  tag: string | null;
   hash: string;
   manifest: Manifest;
   files: Files;
@@ -43,6 +46,8 @@ export function parseManifest(text: string): Manifest {
   if (typeof m.id !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(m.id)) throw bad('"id" must be lowercase letters, numbers and dashes');
   if (typeof m.name !== "string" || !m.name.trim()) throw bad('"name" is required');
   if (typeof m.version !== "string" || !m.version) throw bad('"version" is required');
+  if (m.description !== undefined && (typeof m.description !== "string" || m.description.length > 300))
+    throw bad('"description" must be text of at most 300 characters');
   if (m.contract !== 1) throw bad('"contract" must be 1, the version these rails support');
   if (!Array.isArray(m.views) || !m.views.length) throw bad('"views" needs at least one view');
   const seen = new Set<string>();
@@ -65,7 +70,7 @@ export function parseManifest(text: string): Manifest {
   const keys = m.keys ?? [];
   if (!Array.isArray(keys)) throw bad('"keys" must be a list');
   return {
-    id: m.id, name: m.name.trim(), version: m.version, contract: 1, setup: m.setup === true, keys,
+    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, setup: m.setup === true, keys,
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
   };
@@ -91,14 +96,16 @@ async function listShipped() {
   return Promise.all(ids.map(async (id) => ({ id, name: parseManifest((await readShipped(id))["module.json"]!).name, link: `builtin:${id}` })));
 }
 
+const NOT_A_LINK = "Paste a GitHub repo, like owner/repo, or a full link that starts with http.";
+
 async function download(link: string): Promise<Files> {
   let base: URL;
   try {
     base = new URL(link);
   } catch {
-    throw new Problem("Paste a full link, starting with http.");
+    throw new Problem(NOT_A_LINK);
   }
-  if (base.protocol !== "http:" && base.protocol !== "https:") throw new Problem("Paste a full link, starting with http.");
+  if (base.protocol !== "http:" && base.protocol !== "https:") throw new Problem(NOT_A_LINK);
   if (!base.pathname.endsWith("/module.json") && !base.pathname.endsWith("/")) base.pathname += "/";
   const get = async (name: FileName) => {
     let r: Response;
@@ -158,7 +165,7 @@ export class Modules {
     const all = new Modules(db, stream, accounts, tell, off);
     all.shipped = await listShipped();
     const [mods, files, store] = await Promise.all([
-      db.query<{ id: string; link: string; hash: string; manifest: Manifest }>("SELECT id, link, hash, manifest FROM modules ORDER BY installed_at"),
+      db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest FROM modules ORDER BY installed_at"),
       db.query<{ module_id: string; name: FileName; body: string }>("SELECT * FROM module_files"),
       db.query<{ module_id: string; key: string; value: unknown }>("SELECT * FROM module_store"),
     ]);
@@ -171,7 +178,8 @@ export class Modules {
 
   list(): InstalledModule[] {
     return [...this.modules].map(([id, m]) => ({
-      id, name: m.manifest.name, version: m.manifest.version, link: m.link, hash: m.hash,
+      id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
+      link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
       views: m.manifest.views, hasIcon: m.files["icon.svg"] !== undefined, error: m.error,
     }));
   }
@@ -190,7 +198,10 @@ export class Modules {
   install(link: string): Promise<string> {
     return this.oneAtATime(async () => {
       const shipped = SHIPPED_LINK.exec(link.trim());
-      const files = shipped ? await readShipped(shipped[1]) : await download(link.trim());
+      const github = shipped ? null : parseGitHub(link.trim());
+      const found = github && (await locate(github));
+      const files = shipped ? await readShipped(shipped[1]) : await download(found?.base ?? link.trim());
+      const { commit, tag } = found ?? { commit: null, tag: null };
       const manifest = parseManifest(files["module.json"]!);
       const { id } = manifest;
       const there = this.modules.get(id);
@@ -201,13 +212,13 @@ export class Modules {
       // One statement, so a module is never half installed. It starts from now: older events aren't replayed.
       await this.db.query(
         `WITH m AS (
-           INSERT INTO modules (id, link, hash, manifest, cursor)
-           VALUES ($1, $2, $3, $4::jsonb, (SELECT coalesce(max(seq), 0) FROM events)) RETURNING id
+           INSERT INTO modules (id, link, hash, manifest, commit_sha, tag, cursor)
+           VALUES ($1, $2, $3, $4::jsonb, $7, $8, (SELECT coalesce(max(seq), 0) FROM events)) RETURNING id
          )
          INSERT INTO module_files (module_id, name, body) SELECT m.id, f.name, f.body FROM m, unnest($5::text[], $6::text[]) AS f(name, body)`,
-        [id, link.trim(), hash, JSON.stringify(manifest), names, names.map((n) => files[n])],
+        [id, link.trim(), hash, JSON.stringify(manifest), names, names.map((n) => files[n]), commit, tag],
       );
-      this.modules.set(id, { link: link.trim(), hash, manifest, files, store: new Map(), server: null, error: null });
+      this.modules.set(id, { link: link.trim(), commit, tag, hash, manifest, files, store: new Map(), server: null, error: null });
       await this.start(id);
       this.tell.changed();
       return id;

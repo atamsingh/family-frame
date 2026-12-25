@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { InstalledModule, Size, ViewFrame } from "../contract.ts";
+import type { Look } from "../themes.ts";
 import { api, onRefresh } from "./api.ts";
 import { isDark, onTheme } from "./theme.ts";
 
@@ -12,10 +13,12 @@ interface Props {
   cell: number;
   openFull(): void;
   close(): void;
+  /** The theme it's shown in, when that isn't the frame's own. */
+  look?: Look;
 }
 
 /** One view, drawn by its module inside a shadow root so its styles can't get out, or the wall's in. */
-export function ModuleView({ module, view, size, cols, rows, cell, openFull, close }: Props) {
+export function ModuleView({ module, view, size, cols, rows, cell, openFull, close, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   // The newest callbacks, without drawing the view again each time they change.
@@ -42,7 +45,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, openFull, clo
       onRefresh: (handler) => {
         if (!gone) offs.push(onRefresh(module.id, handler));
       },
-      isDark,
+      isDark: () => look?.dark ?? isDark(),
       onTheme: (handler) => {
         if (!gone) offs.push(onTheme(handler));
       },
@@ -67,7 +70,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, openFull, clo
         console.error(`module ${module.id}, view ${view}, closing:`, e);
       }
     };
-  }, [module.id, module.hash, view, size, cols, rows, cell]);
+  }, [module.id, module.hash, view, size, cols, rows, cell, look]);
 
   const problem = module.error ?? error;
   return (

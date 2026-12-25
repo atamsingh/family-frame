@@ -82,3 +82,24 @@ test("theme and grid are remembered, and only real ones are accepted", async () 
   const { grid, theme } = (await f.call("GET", "/api/frame")).body;
   assert.deepEqual({ grid, theme }, { grid: 24, theme: "chalkboard" });
 });
+
+test("installs from a GitHub repo, pinned to the commit behind its newest tag", async () => {
+  const f = await open(await testDb());
+  await f.enter();
+  const sha = "c".repeat(40);
+  const real = globalThis.fetch;
+  const answers: Record<string, string> = {
+    "https://api.github.com/repos/pat/hello/tags?per_page=100": JSON.stringify([{ name: "v1.2.0", commit: { sha } }]),
+    [`https://raw.githubusercontent.com/pat/hello/${sha}/module.json`]: JSON.stringify({ id: "hello", name: "Hello", description: "Says hello.", version: "1.2.0", contract: 1, views: [{ id: "a", sizes: ["2x2"] }] }),
+    [`https://raw.githubusercontent.com/pat/hello/${sha}/views.js`]: "export function mount() {}",
+  };
+  globalThis.fetch = (async (url: string | URL) => new Response(answers[String(url)] ?? "", { status: answers[String(url)] ? 200 : 404 })) as typeof fetch;
+  try {
+    assert.equal((await f.call("POST", "/api/modules", { link: "pat/hello" })).status, 200);
+    assert.match((await f.call("POST", "/api/modules", { link: "pat/secret" })).body.error, /no public repo at pat\/secret\. Private/);
+  } finally {
+    globalThis.fetch = real;
+  }
+  const { link, tag, commit, description } = (await f.call("GET", "/api/frame")).body.modules.find((m: any) => m.id === "hello");
+  assert.deepEqual({ link, tag, commit, description }, { link: "pat/hello", tag: "v1.2.0", commit: sha, description: "Says hello." });
+});

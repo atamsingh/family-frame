@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "test", "examples/serve.ts", "vite.config.ts"]
+  "include": ["src", "test", "scripts", "examples/serve.ts", "vite.config.ts"]
 }

@@ -64,6 +64,10 @@ const MIGRATIONS = [
      data jsonb NOT NULL
    );
    CREATE INDEX events_at ON events (at);`,
+  // The GitHub commit a module was installed from.
+  "ALTER TABLE modules ADD COLUMN commit_sha text;",
+  // And the version tag it had then, if any.
+  "ALTER TABLE modules ADD COLUMN tag text;",
 ];
 
 /**
