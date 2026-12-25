@@ -24,5 +24,6 @@ Making a module? [reference.md](reference.md) lists everything it can use, and [
 | [Weather](https://github.com/atamsingh/family-frame-module-weather) | Fetch on a schedule, search for a setting, and build a detailed full page |
 | [Groceries](https://github.com/atamsingh/family-frame-module-groceries) | Use AI once and remember the answer, take input on a full page, and work without a key |
 | [Notes](https://github.com/atamsingh/family-frame-module-notes) | Fit text and faces by measuring, keep half-written text, and handle two screens changing the same thing |
+| [Chores](https://github.com/atamsingh/family-frame-module-chores) | Work with days and turns, notice midnight, and make changes on a full page |
 | [Quick entry](../examples/quick-entry/) | Take input, and write shared state |
 | [Next up](../examples/next-up/) | Show shared state, and hear when it changes |
