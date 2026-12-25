@@ -23,6 +23,7 @@ To try the example modules, run `npm run examples` as well, then paste these int
 
 - `http://localhost:4801/quick-entry` writes calendar entries
 - `http://localhost:4801/next-up` shows them
+- `http://localhost:4801/tally` counts; it's the [starter](contributions/starter/) for new modules
 
 ## Run it in the cloud
 
@@ -54,21 +55,7 @@ different time zones.
 
 ## Write a module
 
-Copy one of the folders in `examples/`. [Clock](https://github.com/atamsingh/family-frame-clock) is a fuller example, in
-a repo of its own, and [Weather](https://github.com/atamsingh/family-frame-weather) also has a server half, with a
-schedule and a search. The exact functions a module gets are in `src/contract.ts`.
-
-- `views.js` exports `mount(el, frame)`. It draws into `el` and may return a cleanup function. `1em` is 0.3 of a cell.
-  The theme arrives as CSS variables, listed in SPEC.md section 3. Use them or don't.
-- `settings` in `module.json` lists what people can set on each tile. The builder shows the form, and the answers arrive
-  in `frame.settings`. SPEC.md section 4 has the types.
-- `server.js`, if there is one, has a default function `start(rails)`. It may return `fetch(request)` to answer requests
-  and `stop()` to tidy up. It must be one file: it can import what Node includes, but not other files.
-
-A module stays at the version you installed. To pick up a change, remove it and install it again; there's no Update
-button yet.
-
-To make pictures of every view and theme for a module's README, run `npm run pictures -- <its folder>` (needs Chrome).
+[contributions/](contributions/README.md) has a guide, a list of everything a module can use, and a starter to copy.
 
 ## Work on it
 

@@ -1,0 +1,137 @@
+# Build a module
+
+Everything on the wall is a module: a folder with a few plain JavaScript files, installed from a link. There's nothing
+to build and no package to add. This guide takes you from a copy of the [starter](starter/) to something others can
+install. [reference.md](reference.md) lists everything a module can use.
+
+## What's in a module
+
+| File | |
+|---|---|
+| `module.json` | Its name, its views and their sizes, its settings. Required |
+| `views.js` | Draws the views, in the browser. Required |
+| `icon.svg` | Its icon on the bar, for a module with a full page |
+| `server.js` | Saves things, talks to other services, runs on a schedule. Optional |
+
+The frame looks after the grid, sign-in, themes, installing and saving. What a module shows and does is all its own.
+
+## 1. See the starter work
+
+You need Node 20.19 or newer. In this repo, run each of these in its own terminal:
+
+```bash
+npm install && npm run dev
+```
+
+```bash
+npm run examples
+```
+
+Open `http://localhost:4800` and create an account. In Settings, paste `http://localhost:4801/tally` under Modules. A
+tile with a count appears; tap it for its full page, and press Add one.
+
+## 2. Make it yours
+
+Copy `contributions/starter` to a folder next to this repo, like `../my-module`. In its `module.json`, change `id` and
+`name`. The id is lowercase letters, numbers and dashes, and must be one nobody else uses. Then serve your folder too:
+
+```bash
+npm run examples -- ../my-module
+```
+
+It's now at `http://localhost:4801/<your id>`.
+
+**To see a change, remove the module in Settings and install it again.** A frame always runs the copy it installed, so
+editing the file isn't enough. Its tiles and their settings come back by themselves, but what it kept in `store` is
+deleted.
+
+## 3. Draw a view
+
+```js
+export function mount(el, frame) {
+  el.innerHTML = `<style>b { color: var(--accent); }</style><b>Hello</b>`;
+}
+```
+
+- **Draw to fit.** `frame.cols` and `frame.rows` are the size in cells, and `1em` is 0.3 of a cell. Sized in `em`, a
+  view looks the same on every screen.
+- **Offer several sizes**, with at least one 6 wide or less, so it fits every grid.
+- **Use the theme's colours and fonts**, like `var(--ink)`. It's optional, but then your module matches every wall.
+- **Look inside `el`, not `document`.** Each view is in its own shadow root, so your styles can't reach other modules.
+- **Tidy up.** If you start a timer, return a function that stops it.
+
+For a full page, add a view with the size `full`. Tiles open it with `frame.openFull()`, and it goes back to the wall
+with `frame.close()`.
+
+## 4. Let people set it up
+
+List what can be set in `module.json`:
+
+```json
+"settings": [{ "id": "name", "label": "Name", "type": "text" }]
+```
+
+The builder shows the form, and your view reads `frame.settings.name`. Every tile has its own, so the same view can be
+on the wall twice. When the choices come from somewhere else, like a list of cities, use a
+[`lookup`](reference.md#settings).
+
+## 5. Add a server half
+
+Only if you need one: to save things, to use another service, or to do something on a schedule.
+
+```js
+export default function start(rails) {
+  const timer = setInterval(check, 10 * 60_000);
+  return {
+    fetch: (request) => Response.json({ hello: "wall" }), // answers frame.call("anything")
+    stop: () => clearInterval(timer),
+  };
+}
+```
+
+When something changes, call `rails.refresh()`. Views that asked with `frame.onRefresh` then load again, on every screen.
+
+All tiles of a module share one server half. If each needs something different, send it along from its settings, like the
+weather does with `frame.call("forecast?place=…")`.
+
+Two habits matter in the cloud, where a free host sleeps when no screen is open:
+
+- **Catch up when you're asked.** Timers stop during sleep. Check how old your data is when a view asks for it.
+- **Don't save on a timer.** Keep what you can fetch again in memory. Regular writes would use up a free database.
+
+## 6. Share with other modules
+
+Modules never call each other. They share through the frame, by naming what they share: one module writes a
+`calendar.entry`, and any module that reads those can show it. See [sharing](reference.md#sharing).
+
+## 7. Check it
+
+- Every size, in every theme: press your module's name in Settings.
+- A new tile that isn't set up yet, and the server half failing. Both should say what to do.
+- The full page, on a phone too.
+- Text you got from people or other services goes in with `textContent`, never `innerHTML`.
+
+To make pictures of every size and theme for your README (needs Chrome):
+
+```bash
+npm run pictures -- ../my-module
+```
+
+## 8. Share it
+
+1. Put the folder in a **public** GitHub repo, with `module.json` at the top.
+2. Tag the commit with the version from `module.json`, like `v1.0.0`.
+3. People install it by pasting `you/your-repo`. They get the newest version tag, pinned to that exact commit.
+
+For a new version, change `version`, commit, and add a new tag. Nobody's wall changes until they choose to. Keep view
+and setting ids the same between versions, because saved walls point at them.
+
+## Modules to learn from
+
+| Module | Shows how to |
+|---|---|
+| [Starter](starter/) | Do a bit of everything, in about 70 lines |
+| [Clock](https://github.com/atamsingh/family-frame-clock) | Fit text in every font, and use settings, with no server half |
+| [Weather](https://github.com/atamsingh/family-frame-weather) | Fetch on a schedule, search for a setting, and build a detailed full page |
+| [Quick entry](../examples/quick-entry/) | Take input, and write shared state |
+| [Next up](../examples/next-up/) | Show shared state, and hear when it changes |

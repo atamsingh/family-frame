@@ -170,7 +170,7 @@ export class Stream {
 
 /** Shared types every module may use (SPEC.md section 5). Checks what's written so readers can rely on it. */
 const isTime = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v);
-const SHARED_TYPES: Record<string, (data: any) => string | null> = {
+export const SHARED_TYPES: Record<string, (data: any) => string | null> = {
   "calendar.entry": (d) => {
     if (typeof d?.title !== "string" || !d.title.trim()) return "title is required";
     if (!isTime(d.start)) return 'start must look like "2027-01-12T10:00" or "2027-01-12"';

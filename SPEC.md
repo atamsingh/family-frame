@@ -1,6 +1,7 @@
 # Family Frame: rails and module contract
 
-Draft 7, 2026-12-25. The exact functions a module gets are in `src/contract.ts`.
+Draft 7, 2026-12-25. This is the design, including parts that aren't built yet. To build a module, start with
+[contributions/](contributions/README.md), which covers what works today.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
 

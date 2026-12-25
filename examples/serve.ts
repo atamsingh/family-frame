@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const port = Number(process.env.PORT ?? 4801);
 const folders = new Map(["quick-entry", "next-up"].map((id) => [id, fileURLToPath(new URL(`./${id}`, import.meta.url))]));
+folders.set("tally", fileURLToPath(new URL("../contributions/starter", import.meta.url)));
 for (const path of process.argv.slice(2)) folders.set(JSON.parse(readFileSync(join(path, "module.json"), "utf8")).id, resolve(path));
 
 createServer(async (req, res) => {

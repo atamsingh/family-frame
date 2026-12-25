@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { SHARED_TYPES } from "../src/server/stream.ts";
+import { THEMES } from "../src/themes.ts";
+import { files, link, open, testDb } from "./helper.ts";
+
+const folder = new URL("../contributions/", import.meta.url);
+const read = (name: string) => readFileSync(new URL(name, folder), "utf8");
+const [guide, reference] = [read("README.md"), read("reference.md")];
+const contract = readFileSync(new URL("../src/contract.ts", import.meta.url), "utf8");
+
+/** What an interface in the contract has, with "store.get" for what's inside "store". */
+function members(name: string): string[] {
+  const block = new RegExp(`export interface ${name}\\b[^{]*\\{\\n([\\s\\S]*?)\\n\\}`).exec(contract)?.[1];
+  assert.ok(block, `the contract has no ${name}`);
+  let group = "";
+  return block.split("\n").flatMap((line) => {
+    const [, indent, key, rest] = /^( {2}| {4})(\w+)\??([:(<].*)$/.exec(line) ?? [];
+    if (!key) return [];
+    if (indent.length === 4) return [`${group}.${key}`];
+    group = key;
+    return rest === ": {" ? [] : [key];
+  });
+}
+
+test("the reference names everything a module can use", () => {
+  const rails = members("ServerRails");
+  const frame = members("ViewFrame");
+  assert.ok(rails.includes("store.get") && rails.includes("refresh") && frame.includes("call") && frame.includes("example"));
+  const settings = [...contract.matchAll(/\{ type: "(\w+)"/g)].map((m) => m[1]);
+  assert.ok(settings.includes("lookup"));
+  const missing = [
+    ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").map((m) => `\`${m}(`),
+    ...[...members("Manifest"), ...settings, ...Object.keys(SHARED_TYPES), ...Object.keys(THEMES[0].look(12).vars)].map((m) => `\`${m}\``),
+  ].filter((name) => !reference.includes(name));
+  assert.deepEqual(missing, []);
+});
+
+test("the guide and the reference name nothing that's gone", () => {
+  const real = new Set([...members("ServerRails").flatMap((m) => [`rails.${m}`, `rails.${m.split(".")[0]}`]), ...members("ViewFrame").map((m) => `frame.${m}`)]);
+  const named = [...(guide + reference).matchAll(/\b(rails|frame)\.([a-z]\w*(?:\.(?:get|put|list|delete))?)/g)].map((m) => `${m[1]}.${m[2]}`);
+  assert.ok(named.length > 20);
+  assert.deepEqual([...new Set(named)].filter((n) => !real.has(n)), []);
+  for (const [, to] of (guide + reference).matchAll(/\]\((?!http|#)([^)#]+)/g)) assert.ok(existsSync(new URL(to, folder)), `${to} doesn't exist`);
+});
+
+test("the starter installs, counts, and says what's wrong", async () => {
+  for (const f of ["module.json", "icon.svg", "views.js", "server.js"]) files.set(`/tally/${f}`, read(`starter/${f}`));
+  const f = await open(await testDb());
+  await f.enter();
+  assert.equal((await f.call("POST", "/api/modules", { link: link("tally") })).status, 200);
+  assert.equal((await f.call("GET", "/api/frame")).body.modules.find((m: any) => m.id === "tally").error, null);
+  assert.deepEqual((await f.call("GET", "/modules/tally/count")).body, { count: 0 });
+  assert.deepEqual((await f.call("POST", "/modules/tally/add", { by: 2 })).body, { count: 2 });
+  assert.deepEqual((await f.call("POST", "/modules/tally/add", { by: "x" })), { status: 400, body: { error: "Add a whole number." }, cookie: "" });
+  assert.deepEqual((await f.call("GET", "/modules/tally/count")).body, { count: 2 });
+});

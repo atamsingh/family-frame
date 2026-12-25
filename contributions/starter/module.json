@@ -1,0 +1,14 @@
+{
+  "id": "tally",
+  "name": "Tally",
+  "description": "Counts something, one press at a time. A starter to copy.",
+  "version": "1.0.0",
+  "contract": 1,
+  "views": [
+    { "id": "count", "sizes": ["6x4", "4x3", "2x2"] },
+    { "id": "page", "sizes": ["full"] }
+  ],
+  "settings": [
+    { "id": "name", "label": "Name", "type": "text", "default": "So far", "hint": "Shown above the number." }
+  ]
+}
