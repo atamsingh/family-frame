@@ -1,0 +1,113 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import type { FrameState } from "../contract.ts";
+import { autoPlace, gridFor } from "../layout.ts";
+import { ApiError, api, goLive } from "./api.ts";
+import { ModuleView } from "./ModuleView.tsx";
+import { Settings } from "./Settings.tsx";
+import { useTheme } from "./theme.ts";
+
+/**
+ * The page's own size. Not innerWidth: a touch browser zooms out to fit anything too wide and then reports that wider
+ * size, so after a rotation the wall would stay drawn for the old one.
+ */
+function useScreen() {
+  const measure = () => ({ w: document.documentElement.clientWidth, h: document.documentElement.clientHeight });
+  const [screen, setScreen] = useState(measure);
+  useEffect(() => {
+    const watch = new ResizeObserver(() => setScreen(measure()));
+    watch.observe(document.documentElement);
+    return () => watch.disconnect();
+  }, []);
+  return screen;
+}
+
+const full = (views: { id: string; sizes: string[] }[]) => views.find((v) => v.sizes.includes("full"));
+
+export function Frame({ person, onSignedOut }: { person: { name: string }; onSignedOut(): void }) {
+  const [frame, setFrame] = useState<FrameState | null>(null);
+  const [online, setOnline] = useState(true);
+  /** "settings", or the id of the module whose full page is open. */
+  const [open, setOpen] = useState<string | null>(null);
+  const screen = useScreen();
+  const look = useTheme(frame?.theme);
+
+  const load = useCallback(async () => {
+    try {
+      setFrame(await api<FrameState>("GET", "/api/frame"));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onSignedOut();
+      else setOnline(false);
+    }
+  }, [onSignedOut]);
+
+  useEffect(() => {
+    void load();
+    return goLive(load, setOnline);
+  }, [load]);
+
+  const grid = useMemo(() => gridFor(screen.w, screen.h, frame?.grid ?? 12), [screen, frame?.grid]);
+  const wallRows = grid.rows - grid.barRows;
+  const { tiles, tray } = useMemo(() => autoPlace(frame?.modules ?? [], grid.cols, wallRows), [frame, grid, wallRows]);
+  // On the root as well, where the theme's own values that depend on the cell are worked out.
+  useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
+  if (!frame) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
+
+  const { cell } = grid;
+  const byId = new Map(frame.modules.map((m) => [m.id, m]));
+  const opened = open ? byId.get(open) : undefined;
+  const openedView = opened && full(opened.views);
+  const close = () => setOpen(null);
+
+  return (
+    <div class="frame" style={{ "--cell": `${cell}px`, "--cols": grid.cols, "--rows": wallRows, "--bar": grid.barRows }}>
+      <main class="wall" data-grid={`${grid.cols}x${grid.rows}`}>
+        {tiles.map((t, i) => {
+          const m = byId.get(t.module)!;
+          return (
+            <section
+              key={`${t.module}/${t.view}`} class="tile" aria-label={m.name} data-size={t.size}
+              style={{ gridArea: `${t.y + 1} / ${t.x + 1} / span ${t.h} / span ${t.w}`, ...(look?.cards && { "--card": look.cards[i % look.cards.length] }) }}
+            >
+              <ModuleView
+                module={m} view={t.view} size={t.size} cols={t.w} rows={t.h} cell={cell}
+                openFull={() => full(m.views) && setOpen(m.id)} close={close}
+              />
+            </section>
+          );
+        })}
+        {frame.modules.length === 0 && (
+          <div class="empty">
+            <h1>Your wall is empty</h1>
+            <p>Install a module to put something on it.</p>
+            <button class="primary" onClick={() => setOpen("settings")}>Open settings</button>
+          </div>
+        )}
+      </main>
+
+      {openedView && (
+        <div class="page">
+          <ModuleView
+            key={opened.id} module={opened} view={openedView.id} size="full" cols={grid.cols} rows={wallRows} cell={cell}
+            openFull={() => {}} close={close}
+          />
+        </div>
+      )}
+      {open === "settings" && <Settings frame={frame} person={person} tray={tray} onClose={close} onSignedOut={onSignedOut} />}
+
+      <nav class="bar" aria-label="Pages">
+        <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>
+          <svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></svg>
+        </button>
+        {frame.modules.filter((m) => full(m.views)).map((m) => (
+          <button key={m.id} aria-current={open === m.id ? "page" : undefined} aria-label={m.name} onClick={() => setOpen(m.id)}>
+            {m.hasIcon ? <i class="icon" style={{ "--icon": `url(/module-files/${m.id}/${m.hash}/icon.svg)` }} /> : <span>{m.name[0]}</span>}
+          </button>
+        ))}
+        <span class="gap">{!online && <span class="offline" role="status">Reconnecting…</span>}</span>
+        <button aria-current={open === "settings" ? "page" : undefined} aria-label="Settings" onClick={() => setOpen("settings")}>
+          <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+      </nav>
+    </div>
+  );
+}

@@ -1,0 +1,96 @@
+import { mkdirSync } from "node:fs";
+
+/** The little bit of a database client the rails need. node-postgres and PGlite both fit it. */
+export interface Db {
+  query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
+  close(): Promise<void>;
+}
+
+/** Only ever add to the end: each entry runs once per database, all or nothing. */
+const MIGRATIONS = [
+  `CREATE TABLE people (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     name text NOT NULL,
+     color text NOT NULL,
+     created_at timestamptz NOT NULL DEFAULT now()
+   );
+   -- A person who can sign in. People without a row here are in the family without a login.
+   CREATE TABLE accounts (
+     person_id uuid PRIMARY KEY REFERENCES people ON DELETE CASCADE,
+     email text NOT NULL UNIQUE,
+     password text NOT NULL
+   );
+   CREATE TABLE sessions (
+     token_hash text PRIMARY KEY,
+     person_id uuid NOT NULL REFERENCES people ON DELETE CASCADE,
+     created_at timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE settings (key text PRIMARY KEY, value jsonb NOT NULL);
+   CREATE TABLE modules (
+     id text PRIMARY KEY,
+     link text NOT NULL,
+     hash text NOT NULL,
+     manifest jsonb NOT NULL,
+     -- The last event this module has handled.
+     cursor bigint NOT NULL DEFAULT 0,
+     installed_at timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE module_files (
+     module_id text NOT NULL REFERENCES modules ON DELETE CASCADE,
+     name text NOT NULL,
+     body text NOT NULL,
+     PRIMARY KEY (module_id, name)
+   );
+   CREATE TABLE module_store (
+     module_id text NOT NULL REFERENCES modules ON DELETE CASCADE,
+     key text NOT NULL,
+     value jsonb NOT NULL,
+     PRIMARY KEY (module_id, key)
+   );
+   -- The family's, not the modules': no reference to modules, so rows outlive an uninstall.
+   CREATE TABLE shared_state (
+     type text NOT NULL,
+     id text NOT NULL,
+     by_module text NOT NULL,
+     at timestamptz NOT NULL DEFAULT now(),
+     data jsonb NOT NULL,
+     PRIMARY KEY (type, id)
+   );
+   CREATE TABLE events (
+     seq bigserial PRIMARY KEY,
+     type text NOT NULL,
+     from_module text NOT NULL,
+     at timestamptz NOT NULL DEFAULT now(),
+     data jsonb NOT NULL
+   );
+   CREATE INDEX events_at ON events (at);`,
+];
+
+/**
+ * Any Postgres when `url` is set. Otherwise PGlite, an embedded Postgres: kept in `dir`, or in memory without one.
+ */
+export async function openDb({ url, dir }: { url?: string; dir?: string } = {}): Promise<Db> {
+  let db: Db;
+  let script: (sql: string) => Promise<unknown>;
+  if (url) {
+    const { default: pg } = await import("pg");
+    const pool = new pg.Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 20_000 });
+    // A sleeping cloud database drops idle connections; the pool opens new ones.
+    pool.on("error", (e) => console.error("database connection:", e.message));
+    db = { query: (sql, params) => pool.query(sql, params) as never, close: () => pool.end() };
+    // Without parameters, one query may hold several statements, and Postgres runs them as one transaction.
+    script = (sql) => pool.query(sql);
+  } else {
+    const { PGlite } = await import("@electric-sql/pglite");
+    if (dir) mkdirSync(dir, { recursive: true });
+    const lite = await PGlite.create(dir);
+    db = { query: (sql, params) => lite.query(sql, params) as never, close: () => lite.close() };
+    script = (sql) => lite.transaction((tx) => tx.exec(sql));
+  }
+  await db.query("CREATE TABLE IF NOT EXISTS migrations (n int PRIMARY KEY)");
+  const done = new Set((await db.query<{ n: number }>("SELECT n FROM migrations")).rows.map((r) => r.n));
+  for (const [n, sql] of MIGRATIONS.entries()) {
+    if (!done.has(n)) await script(`${sql}\nINSERT INTO migrations (n) VALUES (${n});`);
+  }
+  return db;
+}

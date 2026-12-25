@@ -1,0 +1,262 @@
+# Family Frame: rails and module contract
+
+Draft 3, 2026-12-24. The exact functions a module gets are in `src/contract.ts`.
+
+**Goal for v1:** a friend sets it up in the cloud without messaging us.
+
+**Hands off:** this is a side project. It never touches the current frame, its kiosk app, homebase, the running board
+or its database. It gets its own database and its own address, and we check it in a browser at 1080x1920.
+
+## 1. What the rails do
+
+The test for anything new: would a family with no chores still need it? If not, it's a module.
+
+| The rails own | The rails don't know about |
+|---|---|
+| The grid and the builder | Chores, calendars, weather, lists |
+| Accounts: create one, sign in | AI |
+| Installing and removing modules, opening their setup | What a module draws |
+| Keys | Timers and scheduled jobs |
+| Private save and load for each module | What a module saves |
+| Shared state | What a module does with shared state |
+| The event stream | What a module does with an event |
+| Themes | Whether a module follows the theme |
+| Two surfaces: Frame (`/`) and Away (`/m`) | |
+
+## 2. The grid
+
+- Cells are always square. The short side of the screen is **6, 12 or 24** cells, set per screen. The default is 12.
+- The long side is however many whole cells fit. Leftover pixels become margin.
+- The icon bar takes the bottom row (two rows at 24).
+
+| Screen | 6 | 12 | 24 |
+|---|---|---|---|
+| 1080x1920 portrait | 6x10, 180px cells | 12x21, 90px cells | 24x42, 45px cells |
+| 1920x1080 landscape | 10x6 | 21x12 | 42x24 |
+
+- Sizes are always in cells, so a 4x4 is four cells by four on any grid. On the same screen, a 4x4 at 24 is half as
+  wide as a 4x4 at 12. Use 24 for big or high-resolution screens and 6 for small ones.
+- Modules size their text from the cell, not in fixed pixels, so a view looks the same at any density.
+- Changing the density keeps each tile's size in cells. Tiles that no longer fit go to a tray in the builder; nothing
+  is deleted.
+- The builder only offers sizes that fit. A module that wants to work everywhere should offer something 6 wide or less.
+
+## 3. Themes
+
+A theme is only data: colours, fonts, corners and a backdrop. The frame wears one, chosen in Settings.
+
+- **The rails pass the theme on to every view** as CSS variables, plus whether it is light or dark. Views redraw by
+  themselves when it changes. A view that draws another way, such as on a canvas, can ask and be told.
+- **Following it is optional.** A module can use all of it, some of it or none, and look however it likes inside its tile.
+- A module's `icon.svg` is used as a shape. The theme gives it its colour, so it shows on light and dark.
+- Every theme must keep text readable, and a test checks each one.
+- Themes ship with the rails for now. Because they are data, installing one from a link can come later.
+
+| Variables | For |
+|---|---|
+| `--ink`, `--dim`, `--line` | Text, quieter text, dividers |
+| `--accent`, `--on-accent`, `--danger` | Highlights, text on a highlight, errors |
+| `--card`, `--field`, `--bg` | The tile, inputs on it, full pages |
+| `--font`, `--font-display` | Text, and clocks or headings |
+| `--radius` | Corners of a tile |
+
+## 4. A module
+
+A module is a folder of already-built files. Installing means pasting a link to it.
+
+```
+module.json    the manifest
+icon.svg       used on the bar
+views.js       draws the views (runs in the browser)
+server.js      optional (runs in our container, JavaScript only)
+```
+
+```json
+{
+  "id": "calendar",
+  "name": "Calendar",
+  "version": "1.0.0",
+  "contract": 1,
+  "views": [
+    { "id": "a", "sizes": ["6x4", "12x4"] },
+    { "id": "b", "sizes": ["6x4"] },
+    { "id": "c", "sizes": ["full"] },
+    { "id": "d", "sizes": ["away"] }
+  ],
+  "setup": true,
+  "keys": [],
+  "reads": ["calendar.entry"],
+  "writes": ["calendar.entry"],
+  "emits": [],
+  "listens": []
+}
+```
+
+### Modules that come with the frame
+
+A new frame starts with one module, Clock, so the wall isn't empty. It uses the same contract as any other, with no
+special access. It can be removed, and added back from Settings.
+
+### Versions
+
+- Installing pins the exact version. The rails save that copy of the files in the database and always run it, even if
+  the link later points at something newer.
+- Modules never update themselves. The admin sees that an update exists and presses Update.
+- The rails keep the previous version's files, so an update that breaks can be undone. This puts the old code back; it
+  doesn't undo changes the new version made to saved data.
+
+### Views
+
+- A view is an id and the sizes it can draw. Several views can share a size, and one view can have several sizes.
+- The id is never shown. It keeps a saved wall pointing at the same view after the module updates. The builder shows
+  live previews.
+- Two sizes are special:
+  - **`full`** is a full page on the Frame. Having one puts the module's icon on the bar.
+  - **`away`** is a full page on `/m`. Having one puts the module's icon on the mobile icons. Any number of modules
+    can have one. The contract reserves this now; we build it later.
+- At most one `full` and one `away` per module, so one icon in each place.
+
+### Setup
+
+After installing, the rails open the module's own setup screen. What's on it is up to the module. The rails only
+remember whether setup is finished.
+
+### Keys
+
+- A module says "I need a key" and what it's for, such as "Reads your screenshots". It never names a saved key.
+- The rails show their own picker: choose a saved key, or quick add by pasting a new one there and then.
+- Picking a key is the approval. One saved key can be used by several modules.
+- Only the module's server code gets the key. It is stored encrypted and never sent to the browser.
+
+## 5. Sharing between modules
+
+There are two ways to share, and both go through the rails:
+
+| | Shared state | Event stream |
+|---|---|---|
+| Answers | What is true now? | What just happened? |
+| Example | The dentist is on January 12 at 10:00 | Someone pressed the doorbell |
+| Kept | Until removed | 7 days at most |
+
+If a module installed next month would still need it, it belongs in shared state.
+
+### Shared state
+
+One table for the whole family. Each row has a type, an id and its data.
+
+```json
+{
+  "type": "calendar.entry",
+  "id": "ai-screenshots:dentist-0112",
+  "by": "ai-screenshots",
+  "at": "2026-12-24T20:40:00Z",
+  "data": { "title": "Dentist", "start": "2027-01-12T10:00", "end": "2027-01-12T10:30", "allDay": false }
+}
+```
+
+- **Rows belong to the family, not the module.** Uninstalling a module removes its private data and leaves shared rows
+  alone. The admin can clear them.
+- **Any module that declares it writes a type can change any row of that type.** So the calendar can fix an entry that
+  came from a screenshot. The last write wins, and `by` says who made it.
+- **Ids start with the id of the module that created the row**, so two modules can't clash by accident.
+- **Every change goes on the event stream by itself**, as `<type>.set` or `<type>.removed`. Modules that read the type
+  get these without asking.
+
+### The event stream
+
+Modules emit events and subscribe to event types. What a module does with an event is its own business.
+
+- **Events are kept for 7 days at most**, then deleted. A module that was stopped first gets what it missed in that
+  time. Shared state covers anything older.
+- **A newly installed module starts from now.** It finds everything older in shared state.
+- **An event can arrive twice.** Handling it again must be harmless. One a module fails to handle is logged and skipped.
+- **A module never gets its own events back**, and shouldn't write or emit again what it just heard, so two modules
+  can't loop.
+
+### Names and access
+
+- Shared types are listed in this spec. Anything else starts with the module's own id, like `ai-screenshots.failed`.
+- `reads`, `writes`, `emits` and `listens` are declared from day one and everything passes through the rails. An on/off
+  switch per module and type can be added later without changing any module. Using a type that wasn't declared is an
+  error.
+
+### Shared types, version 1
+
+| Type | Data |
+|---|---|
+| `calendar.entry` | `title`, `start`, `end`, `allDay` |
+
+"Event" always means something on the stream. A thing on a calendar is an "entry".
+
+### Example: AI screenshots
+
+1. You send an image to the module's web address.
+2. It reads the image with the key you picked, and writes a `calendar.entry`.
+3. The rails put `calendar.entry.set` on the stream. The calendar hears it and redraws.
+
+Neither module knows the other exists. If the calendar is installed a month later, the entry is still there.
+
+## 6. What the rails give a module
+
+| To server code | What it does |
+|---|---|
+| `store` | Save, load, list and delete. Private to the module, removed when it is uninstalled. |
+| `shared` | Save, load, list and delete shared rows of the types it declared. They stay when it is uninstalled. |
+| `emit`, `on` | Use the event stream |
+| `key` | The key picked during setup |
+| `people` | Everyone in the family, with or without a login: id, name, colour |
+| `refresh` | Tell the module's open views to redraw |
+| A web address | `/modules/<id>/…` goes to the module. Signed-in people and screens only. |
+
+| To a view | What it does |
+|---|---|
+| Its view id, its size in cells, and the cell size in pixels | Draw to fit |
+| `call` | Talk to its own server code |
+| `openFull`, `close` | Open or leave its full page |
+| `onRefresh` | Redraw when its server says so |
+| `isDark`, `onTheme` | Follow the theme without CSS |
+
+The rails promise:
+
+- A view that fails shows an error in its own tile. The rest of the wall carries on.
+- One module's styles can't affect another's.
+
+A module promises:
+
+- To run its own timers, and to catch up on start. A free cloud host sleeps, and timers stop with it.
+- To keep nothing on disk. Cloud hosts wipe it.
+
+**Known limit:** installing a module means trusting it. Server code shares one process, so a badly broken module could
+slow or stop the whole app. The rails need a way to start with a module switched off.
+
+## 7. People and accounts
+
+- Someone can be in the family without a login, like a baby or a grandparent. An account is a person who also has a
+  password.
+- The first visit creates the first account, then open sign-up closes. That account adds everyone else.
+- Email and password. No email checks, resets or password rules yet. Ten wrong passwords in a row means a ten-minute wait.
+
+## 8. Where it runs
+
+- One container on Render's free tier, with a free Neon database. Any Postgres works.
+- All state is in the database, including the pinned files of installed modules. The container can be thrown away.
+- Render's free tier sleeps after 15 minutes without a request, so an open screen checks in every 10.
+- Neon's free compute has a monthly cap, so the rails answer screens from memory and use the database only when
+  something changes.
+- Home install uses the same container and comes later.
+
+## 9. Build order
+
+1. **This spec.**
+2. **Cloud proof.** The container on Render with Neon, one account, a fixed grid at 6, 12 and 24, and two tiny modules
+   installed from links: one writes shared state, the other hears the change and redraws.
+3. **Builder.** Add, move, resize and remove tiles, plus the bar.
+4. **Onboarding.** Then the friend tries it.
+5. **Real modules**, one at a time, `away` included.
+6. **Home install.**
+
+Each step is checked in a browser before the next one starts.
+
+## Not in v1
+
+AI in the rails, access switches, sandboxing, a module directory, Google sign-in, password resets, billing.

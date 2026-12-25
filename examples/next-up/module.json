@@ -1,0 +1,13 @@
+{
+  "id": "next-up",
+  "name": "Next up",
+  "version": "1.0.0",
+  "contract": 1,
+  "views": [
+    { "id": "a", "sizes": ["12x6", "6x4"] },
+    { "id": "b", "sizes": ["6x2"] },
+    { "id": "c", "sizes": ["full"] }
+  ],
+  "reads": ["calendar.entry"],
+  "writes": ["calendar.entry"]
+}

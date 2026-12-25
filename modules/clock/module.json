@@ -1,0 +1,10 @@
+{
+  "id": "clock",
+  "name": "Clock",
+  "version": "1.0.0",
+  "contract": 1,
+  "views": [
+    { "id": "digital", "sizes": ["12x5", "6x4", "6x2", "4x2"] },
+    { "id": "face", "sizes": ["6x6", "4x4"] }
+  ]
+}

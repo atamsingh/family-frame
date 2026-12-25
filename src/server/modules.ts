@@ -1,0 +1,351 @@
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import type { InstalledModule, Manifest, ModuleServer, ServerRails, StreamEvent } from "../contract.ts";
+import { parseSize } from "../layout.ts";
+import type { Accounts } from "./accounts.ts";
+import type { Db } from "./db.ts";
+import { Problem, messageOf } from "./errors.ts";
+import { type Stream, checkShape, mayName, plain } from "./stream.ts";
+
+const FILES = ["module.json", "icon.svg", "views.js", "server.js"] as const;
+type FileName = (typeof FILES)[number];
+type Files = Partial<Record<FileName, string>>;
+
+const MAX_FILE = 5 * 1024 * 1024;
+const FETCH_MS = 15_000;
+const START_MS = 10_000;
+
+interface Module {
+  link: string;
+  hash: string;
+  manifest: Manifest;
+  files: Files;
+  store: Map<string, unknown>;
+  server: ModuleServer | null;
+  error: string | null;
+}
+
+/** Reads and checks a manifest. Throws a Problem that says what to fix. */
+export function parseManifest(text: string): Manifest {
+  let m: any;
+  try {
+    m = JSON.parse(text);
+  } catch {
+    throw new Problem("That link's module.json isn't valid JSON.");
+  }
+  const bad = (what: string) => new Problem(`module.json: ${what}`);
+  const strings = (key: string): string[] => {
+    const v = m[key] ?? [];
+    if (!Array.isArray(v) || !v.every((x) => typeof x === "string" && x)) throw bad(`"${key}" must be a list of names`);
+    return v;
+  };
+  if (!m || typeof m !== "object") throw bad("must be an object");
+  if (typeof m.id !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(m.id)) throw bad('"id" must be lowercase letters, numbers and dashes');
+  if (typeof m.name !== "string" || !m.name.trim()) throw bad('"name" is required');
+  if (typeof m.version !== "string" || !m.version) throw bad('"version" is required');
+  if (m.contract !== 1) throw bad('"contract" must be 1, the version these rails support');
+  if (!Array.isArray(m.views) || !m.views.length) throw bad('"views" needs at least one view');
+  const seen = new Set<string>();
+  const special = { full: 0, away: 0 };
+  for (const v of m.views) {
+    if (typeof v?.id !== "string" || !/^[\w-]+$/.test(v.id)) throw bad("every view needs an id");
+    if (seen.has(v.id)) throw bad(`two views have the id "${v.id}"`);
+    seen.add(v.id);
+    if (!Array.isArray(v.sizes) || !v.sizes.length) throw bad(`view "${v.id}" needs sizes`);
+    for (const s of v.sizes) {
+      if (s === "full" || s === "away") special[s as "full" | "away"]++;
+      else if (typeof s !== "string" || !parseSize(s)) throw bad(`view "${v.id}": "${s}" isn't a size like "6x4", "full" or "away"`);
+    }
+  }
+  if (special.full > 1 || special.away > 1) throw bad('only one view can be "full" and only one "away"');
+  const writes = strings("writes");
+  const emits = strings("emits");
+  for (const type of [...writes, ...emits])
+    if (!mayName(m.id, type)) throw bad(`"${type}" isn't a shared type, so it must start with "${m.id}."`);
+  const keys = m.keys ?? [];
+  if (!Array.isArray(keys)) throw bad('"keys" must be a list');
+  return {
+    id: m.id, name: m.name.trim(), version: m.version, contract: 1, setup: m.setup === true, keys,
+    views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
+    reads: strings("reads"), writes, emits, listens: strings("listens"),
+  };
+}
+
+/** Modules that come with the frame. They install like any other, only from a folder in place of a web address. */
+const SHIPPED = new URL("../../modules/", import.meta.url);
+const SHIPPED_LINK = /^builtin:([a-z][a-z0-9-]*)$/;
+
+async function readShipped(id: string): Promise<Files> {
+  const read = (n: FileName) =>
+    readFile(new URL(`${id}/${n}`, SHIPPED), "utf8").catch((e) => {
+      if (e.code === "ENOENT") return undefined;
+      throw e;
+    });
+  const files: Files = Object.fromEntries(await Promise.all(FILES.map(async (n) => [n, await read(n)] as const)));
+  if (!files["module.json"]) throw new Problem("This frame doesn't come with that module.", 404);
+  return files;
+}
+
+async function listShipped() {
+  const ids = (await readdir(SHIPPED, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  return Promise.all(ids.map(async (id) => ({ id, name: parseManifest((await readShipped(id))["module.json"]!).name, link: `builtin:${id}` })));
+}
+
+async function download(link: string): Promise<Files> {
+  let base: URL;
+  try {
+    base = new URL(link);
+  } catch {
+    throw new Problem("Paste a full link, starting with http.");
+  }
+  if (base.protocol !== "http:" && base.protocol !== "https:") throw new Problem("Paste a full link, starting with http.");
+  if (!base.pathname.endsWith("/module.json") && !base.pathname.endsWith("/")) base.pathname += "/";
+  const get = async (name: FileName) => {
+    let r: Response;
+    try {
+      r = await fetch(new URL(name, base), { signal: AbortSignal.timeout(FETCH_MS), cache: "no-store" });
+    } catch {
+      throw new Problem(`Couldn't reach ${base.host}.`, 502);
+    }
+    if (r.status === 404) return undefined;
+    if (!r.ok) throw new Problem(`${base.host} answered ${r.status} for ${name}.`, 502);
+    if (Number(r.headers.get("content-length") ?? 0) > MAX_FILE) throw new Problem(`${name} is over 5 MB.`);
+    const text = await r.text();
+    if (text.length > MAX_FILE) throw new Problem(`${name} is over 5 MB.`);
+    return text;
+  };
+  const files: Files = Object.fromEntries(await Promise.all(FILES.map(async (n) => [n, await get(n)] as const)));
+  if (!files["module.json"]) throw new Problem("There's no module.json at that link.", 404);
+  if (!files["views.js"]) throw new Problem("There's no views.js at that link.", 404);
+  return files;
+}
+
+const within = <T>(ms: number, run: Promise<T>, message: string) => {
+  let timer: NodeJS.Timeout;
+  const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Error(message)), ms)));
+  return Promise.race([run, late]).finally(() => clearTimeout(timer));
+};
+
+let loads = 0;
+/**
+ * Imports module code straight from memory: the database is the only place it's kept. The counter makes every start a
+ * fresh copy, and sourceURL gives errors a readable name in place of the whole encoded file.
+ */
+function load(id: string, code: string): Promise<{ default?: unknown }> {
+  const named = `${code}\n//# sourceURL=module-${id}-${++loads}.js`;
+  return import(`data:text/javascript;base64,${Buffer.from(named).toString("base64")}`);
+}
+
+/** Installs, runs and removes modules. Their files are pinned: what runs is always the copy in the database. */
+export class Modules {
+  private modules = new Map<string, Module>();
+  private shipped: { id: string; name: string; link: string }[] = [];
+  /** Installs and removals go one at a time. */
+  private busy: Promise<unknown> = Promise.resolve();
+
+  private constructor(
+    private db: Db,
+    private stream: Stream,
+    private accounts: Accounts,
+    private tell: { changed(): void; refresh(module: string): void },
+    private off: (id: string) => boolean,
+  ) {}
+
+  static async open(
+    db: Db, stream: Stream, accounts: Accounts,
+    tell: { changed(): void; refresh(module: string): void }, off: (id: string) => boolean = () => false,
+  ) {
+    const all = new Modules(db, stream, accounts, tell, off);
+    all.shipped = await listShipped();
+    const [mods, files, store] = await Promise.all([
+      db.query<{ id: string; link: string; hash: string; manifest: Manifest }>("SELECT id, link, hash, manifest FROM modules ORDER BY installed_at"),
+      db.query<{ module_id: string; name: FileName; body: string }>("SELECT * FROM module_files"),
+      db.query<{ module_id: string; key: string; value: unknown }>("SELECT * FROM module_store"),
+    ]);
+    for (const { id, ...m } of mods.rows) all.modules.set(id, { ...m, files: {}, store: new Map(), server: null, error: null });
+    for (const f of files.rows) all.modules.get(f.module_id)!.files[f.name] = f.body;
+    for (const s of store.rows) all.modules.get(s.module_id)!.store.set(s.key, s.value);
+    await Promise.all([...all.modules.keys()].map((id) => all.start(id)));
+    return all;
+  }
+
+  list(): InstalledModule[] {
+    return [...this.modules].map(([id, m]) => ({
+      id, name: m.manifest.name, version: m.manifest.version, link: m.link, hash: m.hash,
+      views: m.manifest.views, hasIcon: m.files["icon.svg"] !== undefined, error: m.error,
+    }));
+  }
+
+  /** Modules that come with the frame and aren't installed. */
+  available() {
+    return this.shipped.filter((s) => !this.modules.has(s.id)).map(({ name, link }) => ({ name, link }));
+  }
+
+  /** A file for the browser. server.js is never handed out. */
+  file(id: string, hash: string, name: string): string | undefined {
+    const m = this.modules.get(id);
+    return m?.hash === hash && (name === "views.js" || name === "icon.svg") ? m.files[name] : undefined;
+  }
+
+  install(link: string): Promise<string> {
+    return this.oneAtATime(async () => {
+      const shipped = SHIPPED_LINK.exec(link.trim());
+      const files = shipped ? await readShipped(shipped[1]) : await download(link.trim());
+      const manifest = parseManifest(files["module.json"]!);
+      const { id } = manifest;
+      const there = this.modules.get(id);
+      if (there) throw new Problem(`${there.manifest.name} is already installed, pinned at ${there.manifest.version}.`, 409);
+      if (manifest.keys.length) throw new Problem(`${manifest.name} needs a key, and keys aren't built yet.`);
+      const hash = createHash("sha256").update(JSON.stringify(FILES.map((n) => files[n] ?? null))).digest("hex").slice(0, 16);
+      const names = FILES.filter((n) => files[n] !== undefined);
+      // One statement, so a module is never half installed. It starts from now: older events aren't replayed.
+      await this.db.query(
+        `WITH m AS (
+           INSERT INTO modules (id, link, hash, manifest, cursor)
+           VALUES ($1, $2, $3, $4::jsonb, (SELECT coalesce(max(seq), 0) FROM events)) RETURNING id
+         )
+         INSERT INTO module_files (module_id, name, body) SELECT m.id, f.name, f.body FROM m, unnest($5::text[], $6::text[]) AS f(name, body)`,
+        [id, link.trim(), hash, JSON.stringify(manifest), names, names.map((n) => files[n])],
+      );
+      this.modules.set(id, { link: link.trim(), hash, manifest, files, store: new Map(), server: null, error: null });
+      await this.start(id);
+      this.tell.changed();
+      return id;
+    });
+  }
+
+  remove(id: string): Promise<void> {
+    return this.oneAtATime(async () => {
+      if (!this.modules.has(id)) throw new Problem("That module isn't installed.", 404);
+      await this.stop(id);
+      await this.db.query("DELETE FROM modules WHERE id = $1", [id]);
+      this.modules.delete(id);
+      this.tell.changed();
+    });
+  }
+
+  async stopAll() {
+    await Promise.all([...this.modules.keys()].map((id) => this.stop(id)));
+  }
+
+  /** Passes a request on to the module's own server code. */
+  async fetch(id: string, request: Request): Promise<Response> {
+    const m = this.modules.get(id);
+    if (!m) throw new Problem("That module isn't installed.", 404);
+    if (m.error) throw new Problem(`${m.manifest.name} isn't running: ${m.error}`, 503);
+    if (!m.server?.fetch) throw new Problem(`${m.manifest.name} doesn't answer requests.`, 404);
+    try {
+      return await m.server.fetch(request);
+    } catch (e) {
+      console.error(`module ${id}:`, e);
+      throw new Problem(`${m.manifest.name} had a problem: ${messageOf(e)}`, 502);
+    }
+  }
+
+  private oneAtATime<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.busy.then(run);
+    this.busy = next.catch(() => {});
+    return next;
+  }
+
+  private async start(id: string) {
+    const m = this.modules.get(id)!;
+    m.error = null;
+    if (this.off(id)) {
+      m.error = "switched off when the app was started";
+      return;
+    }
+    const code = m.files["server.js"];
+    if (code === undefined) return;
+    // After a failed start, whatever that code still does must have no effect.
+    const life = { over: false };
+    try {
+      const handlers = new Map<string, ((event: StreamEvent<any>) => unknown)[]>();
+      const run = (async () => {
+        const { default: start } = await load(id, code);
+        if (typeof start !== "function") throw new Error("server.js has no default function");
+        return (await start(this.railsFor(id, m, handlers, life))) as ModuleServer | undefined;
+      })();
+      m.server = (await within(START_MS, run, "it took more than 10 seconds to start")) ?? {};
+      this.stream.listen(id, handlers);
+    } catch (e) {
+      life.over = true;
+      m.error = messageOf(e);
+      console.error(`module ${id} didn't start:`, e);
+    }
+    if (m.server) {
+      const { server } = m;
+      const stop = server.stop?.bind(server);
+      server.stop = async () => {
+        life.over = true;
+        await stop?.();
+      };
+    }
+  }
+
+  private async stop(id: string) {
+    const m = this.modules.get(id)!;
+    this.stream.unlisten(id);
+    try {
+      await within(START_MS, Promise.resolve(m.server?.stop?.()), "it took more than 10 seconds to stop");
+    } catch (e) {
+      console.error(`module ${id} didn't stop cleanly:`, messageOf(e));
+    }
+    m.server = null;
+  }
+
+  private railsFor(id: string, m: Module, handlers: Map<string, ((event: StreamEvent<any>) => unknown)[]>, life: { over: boolean }): ServerRails {
+    const { reads, writes, emits, listens } = m.manifest;
+    const alive = () => {
+      if (life.over) throw new Error(`${id} has been stopped`);
+    };
+    const need = (ok: boolean, type: string, list: string) => {
+      alive();
+      if (!ok) throw new Error(`add "${type}" to "${list}" in module.json first`);
+    };
+    const readable = (type: string) => need(reads.includes(type) || writes.includes(type), type, "reads");
+    const writable = (type: string) => need(writes.includes(type), type, "writes");
+    return {
+      store: {
+        get: async (key) => (alive(), structuredClone(m.store.get(key))),
+        list: async () => (alive(), [...m.store].map(([key, value]) => ({ key, value: structuredClone(value) }))),
+        put: async (key, value) => {
+          alive();
+          const v = plain(value);
+          await this.db.query(
+            `INSERT INTO module_store (module_id, key, value) VALUES ($1, $2, $3::jsonb)
+             ON CONFLICT (module_id, key) DO UPDATE SET value = excluded.value`,
+            [id, key, JSON.stringify(v)],
+          );
+          m.store.set(key, v);
+        },
+        delete: async (key) => {
+          alive();
+          await this.db.query("DELETE FROM module_store WHERE module_id = $1 AND key = $2", [id, key]);
+          m.store.delete(key);
+        },
+      },
+      shared: {
+        get: async (type, rowId) => (readable(type), this.stream.get(type, rowId.includes(":") ? rowId : `${id}:${rowId}`)),
+        list: async (type) => (readable(type), this.stream.list(type)),
+        put: async (type, rowId, data) => {
+          writable(type);
+          checkShape(type, data);
+          return this.stream.put(id, type, rowId, data);
+        },
+        delete: async (type, rowId) => (writable(type), this.stream.delete(id, type, rowId)),
+      },
+      emit: async (type, data) => (need(emits.includes(type), type, "emits"), this.stream.emit(id, type, data)),
+      on: (type, handler) => {
+        // Changes to a shared type come with reading it.
+        const from = type.replace(/\.(set|removed)$/, "");
+        need(listens.includes(type) || (from !== type && reads.includes(from)), type, "listens");
+        handlers.set(type, [...(handlers.get(type) ?? []), handler]);
+      },
+      people: async () => (alive(), this.accounts.list()),
+      refresh: () => {
+        if (!life.over) this.tell.refresh(id);
+      },
+    };
+  }
+}

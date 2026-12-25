@@ -1,0 +1,116 @@
+/** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
+
+/** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame; "away" is a page on /m. */
+export type Size = string;
+
+export interface ViewDef {
+  id: string;
+  sizes: Size[];
+}
+
+export interface Manifest {
+  id: string;
+  name: string;
+  version: string;
+  contract: 1;
+  views: ViewDef[];
+  setup: boolean;
+  keys: unknown[];
+  /** Shared state types. */
+  reads: string[];
+  writes: string[];
+  /** Event types. */
+  emits: string[];
+  listens: string[];
+}
+
+export interface SharedRow<T = unknown> {
+  type: string;
+  id: string;
+  /** The module that last wrote it. */
+  by: string;
+  at: string;
+  data: T;
+}
+
+export interface StreamEvent<T = unknown> {
+  type: string;
+  from: string;
+  at: string;
+  data: T;
+}
+
+/** What server.js gets: `export default async function start(rails) { … return { fetch, stop } }`. */
+export interface ServerRails {
+  store: {
+    get(key: string): Promise<unknown>;
+    put(key: string, value: unknown): Promise<void>;
+    list(): Promise<{ key: string; value: unknown }[]>;
+    delete(key: string): Promise<void>;
+  };
+  shared: {
+    get(type: string, id: string): Promise<SharedRow | undefined>;
+    /** A new row's id gets this module's id in front ("quick-entry:abc") if it isn't there already. */
+    put(type: string, id: string, data: unknown): Promise<SharedRow>;
+    list(type: string): Promise<SharedRow[]>;
+    delete(type: string, id: string): Promise<void>;
+  };
+  emit(type: string, data: unknown): Promise<void>;
+  /** Call during start, so events missed while stopped are delivered too. */
+  on(type: string, handler: (event: StreamEvent<any>) => unknown): void;
+  people(): Promise<{ id: string; name: string; color: string }[]>;
+  /** Tells this module's open views to redraw. */
+  refresh(): void;
+}
+
+export interface ModuleServer {
+  /** Answers requests to /modules/<id>/…; the path arrives without that prefix. */
+  fetch?(request: Request): Response | Promise<Response>;
+  stop?(): unknown;
+}
+
+/** What views.js gets: `export function mount(el, frame) { … return cleanup }`. */
+export interface ViewFrame {
+  view: string;
+  size: Size;
+  cols: number;
+  rows: number;
+  /** Cell size in pixels. Text already scales with it: 1em is 0.3 of a cell. */
+  cell: number;
+  /** Asks this module's server: GET, or POST when there is a body. Returns the JSON answer. */
+  call(path: string, body?: unknown): Promise<any>;
+  openFull(): void;
+  close(): void;
+  onRefresh(handler: () => void): void;
+  /**
+   * The theme reaches CSS by itself: see Vars in themes.ts for the variables, and light-dark() follows it too. These
+   * two are for views that draw another way, such as on a canvas. Following the theme is optional.
+   */
+  isDark(): boolean;
+  onTheme(handler: () => void): void;
+}
+
+/** What a signed-in screen loads. */
+export interface FrameState {
+  grid: Density;
+  theme: string;
+  modules: InstalledModule[];
+  /** Modules that come with the frame and aren't installed. */
+  available: { name: string; link: string }[];
+}
+
+export interface InstalledModule {
+  id: string;
+  name: string;
+  version: string;
+  link: string;
+  /** Which exact files are pinned; part of their address. */
+  hash: string;
+  views: ViewDef[];
+  hasIcon: boolean;
+  /** Why its server half isn't running, if it isn't. */
+  error: string | null;
+}
+
+export const DENSITIES = [6, 12, 24] as const;
+export type Density = (typeof DENSITIES)[number];

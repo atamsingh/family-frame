@@ -1,0 +1,10 @@
+# Render reads this to set the app up. The only thing to fill in is the database's connection string.
+services:
+  - type: web
+    name: family-frame
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false

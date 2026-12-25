@@ -1,0 +1,8 @@
+{
+  "id": "quick-entry",
+  "name": "Quick entry",
+  "version": "1.0.0",
+  "contract": 1,
+  "views": [{ "id": "a", "sizes": ["12x4", "6x5"] }],
+  "writes": ["calendar.entry"]
+}

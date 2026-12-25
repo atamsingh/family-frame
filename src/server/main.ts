@@ -1,0 +1,51 @@
+/**
+ * The family frame.
+ *
+ *   PORT          default 4800
+ *   HOST          default 127.0.0.1, this computer only; 0.0.0.0 to be reachable from others
+ *   DATABASE_URL  any Postgres; without it, an embedded one
+ *   DATA_DIR      where the embedded one keeps its files; default .data/db. In production one of these two must be set
+ *   MODULES_OFF   "all", or module ids with commas: start with those switched off, to get past one that breaks the app
+ */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { createApp } from "./app.ts";
+import { openDb } from "./db.ts";
+
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+const port = Number(process.env.PORT ?? 4800);
+const hostname = process.env.HOST ?? "127.0.0.1";
+const offList = (process.env.MODULES_OFF ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+// A container's own disk is wiped on every restart, so don't quietly keep a family's data there.
+if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL && !process.env.DATA_DIR) {
+  console.error("Set DATABASE_URL to a Postgres connection string (or DATA_DIR to a folder that is kept).");
+  process.exit(1);
+}
+const db = await openDb({ url: process.env.DATABASE_URL, dir: process.env.DATA_DIR ?? here("../../.data/db") });
+// The page names its scripts by their contents, so this changes with every new build.
+const build = createHash("sha256").update(readFileSync(here("../../dist/index.html"))).digest("hex").slice(0, 12);
+const { app, modules } = await createApp(db, { build, off: (id) => offList.includes("all") || offList.includes(id) });
+
+app.use("*", async (c, next) => {
+  await next();
+  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", c.req.path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+});
+app.use("*", serveStatic({ root: here("../../dist") }));
+
+const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`family frame: http://localhost:${port}`));
+
+let closing = false;
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, async () => {
+    if (closing) return;
+    closing = true;
+    server.close();
+    await modules.stopAll();
+    await db.close();
+    process.exit(0);
+  });
+}

@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { InstalledModule, Size, ViewFrame } from "../contract.ts";
+import { api, onRefresh } from "./api.ts";
+import { isDark, onTheme } from "./theme.ts";
+
+interface Props {
+  module: InstalledModule;
+  view: string;
+  size: Size;
+  cols: number;
+  rows: number;
+  cell: number;
+  openFull(): void;
+  close(): void;
+}
+
+/** One view, drawn by its module inside a shadow root so its styles can't get out, or the wall's in. */
+export function ModuleView({ module, view, size, cols, rows, cell, openFull, close }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  // The newest callbacks, without drawing the view again each time they change.
+  const doors = useRef({ openFull, close });
+  doors.current = { openFull, close };
+
+  useEffect(() => {
+    let gone = false;
+    let cleanup: unknown;
+    const offs: (() => void)[] = [];
+    const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
+    const base = document.createElement("style");
+    base.textContent = ":host{display:block;height:100%}*{box-sizing:border-box}.module{height:100%;font:inherit;color:inherit}";
+    const el = document.createElement("div");
+    el.className = "module";
+    root.replaceChildren(base, el);
+    setError(null);
+
+    const frame: ViewFrame = {
+      view, size, cols, rows, cell,
+      call: (path, body) => api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body),
+      openFull: () => doors.current.openFull(),
+      close: () => doors.current.close(),
+      onRefresh: (handler) => {
+        if (!gone) offs.push(onRefresh(module.id, handler));
+      },
+      isDark,
+      onTheme: (handler) => {
+        if (!gone) offs.push(onTheme(handler));
+      },
+    };
+    (async () => {
+      const code = await import(/* @vite-ignore */ `/module-files/${module.id}/${module.hash}/views.js`);
+      if (gone) return;
+      if (typeof code.mount !== "function") throw new Error("views.js doesn't export mount");
+      cleanup = await code.mount(el, frame);
+      if (gone && typeof cleanup === "function") cleanup();
+    })().catch((e) => {
+      console.error(`module ${module.id}, view ${view}:`, e);
+      if (!gone) setError(e instanceof Error ? e.message : String(e));
+    });
+
+    return () => {
+      gone = true;
+      for (const off of offs) off();
+      try {
+        if (typeof cleanup === "function") cleanup();
+      } catch (e) {
+        console.error(`module ${module.id}, view ${view}, closing:`, e);
+      }
+    };
+  }, [module.id, module.hash, view, size, cols, rows, cell]);
+
+  const problem = module.error ?? error;
+  return (
+    <>
+      <div class="module-host" ref={host} hidden={!!problem} />
+      {problem && (
+        <div class="module-problem" role="alert">
+          <strong>{module.name} has a problem</strong>
+          <span>{problem}</span>
+        </div>
+      )}
+    </>
+  );
+}
