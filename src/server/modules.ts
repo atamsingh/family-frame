@@ -18,7 +18,7 @@ type FileName = (typeof FILES)[number];
 type Files = Partial<Record<FileName, string>>;
 
 const START_MS = 10_000;
-/** How long to remember what GitHub said: it limits how often a frame can ask. */
+/** How long to remember what GitHub said, so opening Settings doesn't ask about every module again. */
 const CHECK_MS = 10 * 60_000;
 
 /** One exact copy of a module. */

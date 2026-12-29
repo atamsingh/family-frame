@@ -117,6 +117,16 @@ A module is a folder of already-built files. Installing means pasting where it i
 
 GitHub repos have to be public.
 
+**Asking GitHub without its API.** GitHub's API allows 60 questions an hour for each internet address. On a host like Render many
+people's programs share an address, so a frame can be refused without having asked much itself: "GitHub is limiting how
+often this frame can ask", seen on 2026-12-29 when adding a screensaver. So the rails read a repo's tags and branches the way
+`git ls-remote` does, from `github.com/owner/repo.git/info/refs`. That's one question instead of two, needs no key, and
+doesn't count towards that limit. Files come from `raw.githubusercontent.com`, which can ask to wait too, but rarely.
+
+- What it costs: a short commit (`@2ff3794`) no longer works, only all 40 characters. Tags and branches work as before.
+- An optional GitHub key in Settings, Keys was considered: 5,000 questions an hour, and no permissions needed for public repos. It's
+  not built, because this way nobody needs one. It would be the next step if GitHub limits this too, or for private repos.
+
 ```
 module.json    the manifest
 icon.svg       used on the bar

@@ -43,6 +43,7 @@ export async function download({ base }: Source, name: string, most = 5): Promis
     throw new Problem(`Couldn't reach ${at.host}.`, 502);
   }
   if (r.status === 404) return undefined;
+  if (r.status === 429) throw new Problem(`${at.host.endsWith("githubusercontent.com") ? "GitHub" : at.host} is busy and asks to wait. Try again in a few minutes.`, 502);
   if (!r.ok) throw new Problem(`${at.host} answered ${r.status} for ${name}.`, 502);
   if (body.length > most * MB) throw tooBig;
   return body;

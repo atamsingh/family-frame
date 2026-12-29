@@ -48,31 +48,60 @@ export function newest<T extends { name: string }>(tags: T[]): T | undefined {
 }
 
 /**
+ * Every branch and tag with its commit, from the answer git itself gets: lines that start with their own length in hex.
+ * A tag with a message is an object of its own; the line after it, ending in ^{}, has the commit.
+ */
+export function readRefs(answer: string): Map<string, string> {
+  const refs = new Map<string, string>();
+  for (let at = 0; at + 4 <= answer.length; ) {
+    const length = parseInt(answer.slice(at, at + 4), 16);
+    if (Number.isNaN(length)) break;
+    const line = /^([0-9a-f]{40,64}) ([^\0\n]+)/.exec(answer.slice(at + 4, at + length));
+    if (line) refs.set(line[2].replace(/\^\{\}$/, ""), line[1]);
+    at += Math.max(length, 4);
+  }
+  return refs;
+}
+
+const MOST = 5 * 1024 * 1024;
+
+/**
  * Finds the exact commit a link means right now, and where that commit's files are. People use tags because they can be
  * read; the commit is what's pinned, because a tag can be moved.
+ *
+ * It asks the way "git ls-remote" does. GitHub's API allows 60 questions an hour for each internet address, and on a
+ * shared host other people's programs use those up.
  */
 export async function locate(at: GitHubLink, get: typeof fetch = fetch): Promise<{ base: string; commit: string; tag: string | null }> {
   const name = `${at.owner}/${at.repo}`;
-  const ask = async (path: string, accept: string) => {
-    let r: Response;
-    try {
-      r = await get(`https://api.github.com/repos/${name}/${path}`, {
-        headers: { accept, "user-agent": "family-frame" },
-        signal: AbortSignal.timeout(15_000),
-      });
-    } catch {
-      throw new Problem("Couldn't reach GitHub.", 502);
-    }
-    if (r.status === 404 || r.status === 422)
-      throw new Problem(`GitHub has no public repo at ${name}${at.ref ? ` with a version called ${at.ref}` : ""}. Private repos can't be installed.`, 404);
-    if (r.status === 403 || r.status === 429) throw new Problem("GitHub is limiting how often this frame can ask. Try again in an hour.", 502);
-    if (!r.ok) throw new Problem(`GitHub answered ${r.status} for ${name}.`, 502);
-    return r;
-  };
-  const latest = at.ref ? undefined : newest((await (await ask("tags?per_page=100", "application/vnd.github+json")).json()) as { name: string; commit: { sha: string } }[]);
-  const commit = latest?.commit.sha ?? (await (await ask(`commits/${encodeURIComponent(at.ref ?? "HEAD")}`, "application/vnd.github.sha")).text()).trim();
-  if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Problem(`GitHub gave an answer for ${name} that makes no sense.`, 502);
   const folder = at.path ? `${at.path.split("/").map(encodeURIComponent).join("/")}/` : "";
-  const tag = latest?.name ?? (at.ref && versionOf(at.ref) ? at.ref : null);
-  return { base: `https://raw.githubusercontent.com/${name}/${commit}/${folder}`, commit, tag };
+  const found = (commit: string, tag: string | null) => ({ base: `https://raw.githubusercontent.com/${name}/${commit}/${folder}`, commit, tag });
+  if (at.ref && /^[0-9a-f]{40}$/.test(at.ref)) return found(at.ref, null);
+
+  let r: Response;
+  let answer: string;
+  try {
+    r = await get(`https://github.com/${name}.git/info/refs?service=git-upload-pack`, { headers: { "user-agent": "family-frame" }, signal: AbortSignal.timeout(15_000) });
+    // Bytes as they are: lengths are counted in bytes, and names can have any letters.
+    answer = r.ok && Number(r.headers.get("content-length") ?? 0) <= MOST ? Buffer.from(await r.arrayBuffer()).toString("latin1") : "";
+  } catch {
+    throw new Problem("Couldn't reach GitHub.", 502);
+  }
+  // For a repo that isn't there, it asks for a password.
+  if (r.status === 401 || r.status === 404) throw new Problem(`GitHub has no public repo at ${name}. Private repos can't be installed.`, 404);
+  if (r.status === 403 || r.status === 429) throw new Problem("GitHub is busy and asks to wait. Try again in a few minutes.", 502);
+  if (!r.ok) throw new Problem(`GitHub answered ${r.status} for ${name}.`, 502);
+  const refs = readRefs(answer);
+  if (!refs.size) throw new Problem(answer.includes("service=git-upload-pack") ? `The repo ${name} is empty.` : `GitHub gave an answer for ${name} that makes no sense.`, 502);
+
+  if (at.ref) {
+    const ref = Buffer.from(at.ref).toString("latin1");
+    const commit = refs.get(`refs/tags/${ref}`) ?? refs.get(`refs/heads/${ref}`);
+    if (!commit) throw new Problem(`${name} has no version or branch called ${at.ref}. For a commit, use all 40 characters of it.`, 404);
+    return found(commit, versionOf(at.ref) ? at.ref : null);
+  }
+  const latest = newest([...refs].filter(([ref]) => ref.startsWith("refs/tags/")).map(([ref, commit]) => ({ name: ref.slice(10), commit })));
+  const commit = latest?.commit ?? refs.get("HEAD");
+  if (!commit) throw new Problem(`The repo ${name} has no main branch.`, 502);
+  return found(commit, latest?.name ?? null);
 }

@@ -80,7 +80,7 @@ test("installs from a GitHub repo, pinned to the commit behind its newest tag", 
   const sha = "c".repeat(40);
   const real = globalThis.fetch;
   const answers: Record<string, string> = {
-    "https://api.github.com/repos/pat/hello/tags?per_page=100": JSON.stringify([{ name: "v1.2.0", commit: { sha } }]),
+    "https://github.com/pat/hello.git/info/refs?service=git-upload-pack": `001e# service=git-upload-pack\n0000${`003e${sha} refs/tags/v1.2.0\n`}0000`,
     [`https://raw.githubusercontent.com/pat/hello/${sha}/module.json`]: JSON.stringify({ id: "hello", name: "Hello", description: "Says hello.", version: "1.2.0", contract: 1, views: [{ id: "a", sizes: ["2x2"] }] }),
     [`https://raw.githubusercontent.com/pat/hello/${sha}/views.js`]: "export function mount() {}",
   };
