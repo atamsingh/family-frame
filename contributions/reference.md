@@ -72,6 +72,8 @@ views open it with `frame.openSetup()`, like from an **Add a calendar** button i
   or your module's page in Settings, wherever it was opened.
 - **Give each form its own Cancel.** The way back leaves the whole screen, without asking. Keep what's half typed outside `mount`, as in
   [any view](#in-a-view), but never a link or a password.
+- **Saving goes on when someone leaves.** `frame.call()` still finishes after your screen is gone. So clear what you kept of the form when
+  it does, also then, or the form they just saved is waiting for them the next time.
 - **It's as tall as you make it, and Settings scrolls**, not the window. After swapping a list for a form, bring its top into view with
   `scrollIntoView()`. `frame.cols` and `frame.rows` are `0`.
 - **Settings is wide.** Keep forms to about `42em`. Make it for a computer first, but it has to work on a phone and on the wall.
