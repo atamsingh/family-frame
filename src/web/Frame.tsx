@@ -49,8 +49,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
     setOpenOnly(page);
     setOpener(tile);
   };
-  /** Back to the full page that opened the setup screen, if one did. */
-  const comeBack = useRef<(() => void) | undefined>(undefined);
+  /** Back to what opened the setup screen: the wall, or a full page. */
+  const comeBack = useRef({ back: "The wall", onBack: () => {} });
   const screen = useScreen();
   useFonts(frame?.themes);
   const look = useTheme(frame);
@@ -116,7 +116,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   // On the root as well, where the theme's own values that depend on the cell are worked out.
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
-  const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), onBack: comeBack.current } : undefined;
+  const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...comeBack.current } : undefined;
   if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} onArrange={() => setOpen("builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
   if (open === "builder") return <Builder frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
@@ -136,7 +136,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   const openSetup = (m: InstalledModule, page = false) => {
     if (!setupView(m)) return;
     const [tile, given] = [opener, handed.current];
-    comeBack.current = page ? () => setOpen(m.id, tile, given) : undefined;
+    comeBack.current = page ? { back: m.name, onBack: () => setOpen(m.id, tile, given) } : { back: "The wall", onBack: () => setOpen(null) };
     setOpen(SETUP + m.id);
   };
   const saving = open === SAVER && saver;

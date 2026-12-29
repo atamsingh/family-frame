@@ -16,8 +16,8 @@ interface Props {
   frame: FrameState;
   look: Worn;
   person: { id: string; name: string };
-  /** Opened by a module, to set itself up. `onBack` is there when that was from its full page. */
-  start?: { module: string; onBack?(): void };
+  /** Opened by a module, to set itself up, and the way back to where that was. */
+  start?: { module: string; back: string; onBack(): void };
   onArrange(): void;
   onClose(): void;
   onSignedOut(): void;
@@ -70,7 +70,7 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
       </nav>
       <main key={`${tab} ${module?.id} ${setUp}`}>
         {module && setUp && setupView(module) ? (
-          <SetupPage module={module} back={module.name} onBack={(setUp === "start" && start?.onBack) || (() => show(module.id))} />
+          <SetupPage module={module} {...(setUp === "start" && start ? { back: start.back, onBack: start.onBack } : { back: module.name, onBack: () => show(module.id) })} />
         ) : module ? (
           <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("keys")} onScreensaver={() => go("screensaver")} onSetup={() => show(module.id, true)} onBack={() => show(null)} />
         ) : tab === "modules" ? (

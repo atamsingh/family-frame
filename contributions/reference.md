@@ -68,14 +68,18 @@ size `setup`, and draw what you like in it, as with any view. A module can have 
 It opens right after your module is added, from its page in Settings, and from any of its tiles while people arrange the wall. Your own
 views open it with `frame.openSetup()`, like from an **Add a calendar** button in a tile that's still empty.
 
-- **The frame draws the title and the way back.** Start with your own content. `frame.close()` goes back too.
-- **It's as wide as Settings and as tall as you make it**, and the page scrolls. `frame.cols` and `frame.rows` are `0`. Make it for a
-  computer first, but it has to work on a phone and on the wall.
+- **The frame draws the title and the way back.** Start with your own content. `frame.close()` goes back too: to the wall, your full page,
+  or your module's page in Settings, wherever it was opened.
+- **Give each form its own Cancel.** The way back leaves the whole screen, without asking. Keep what's half typed outside `mount`, as in
+  [any view](#in-a-view), but never a link or a password.
+- **It's as tall as you make it, and Settings scrolls**, not the window. After swapping a list for a form, bring its top into view with
+  `scrollIntoView()`. `frame.cols` and `frame.rows` are `0`.
+- **Settings is wide.** Keep forms to about `42em`. Make it for a computer first, but it has to work on a phone and on the wall.
 - **`1em` is the size of text in Settings**, not a part of a cell.
 - **Buttons and fields are yours to style**, with the [theme's variables](#theme-variables), and 44px tall for fingers.
 - **Save with `frame.call()`**, then `rails.refresh()` so your tiles follow. Keep links and passwords in
   [`rails.secrets`](#private-links-and-passwords), and never send them back to a screen.
-- `frame.settings` has only the defaults, `frame.who()` gives `null`, and `frame.openFull()` does nothing.
+- `frame.settings` has only the defaults, `frame.example` is always `false`, `frame.who()` gives `null`, and `frame.openFull()` does nothing.
 - On a shared screen, one that was opened from a tile or your full page goes back to the wall by itself, like a full page.
 
 ## In a view
@@ -104,7 +108,7 @@ by then it's someone else at the wall.
 | `frame.face(id)` | Someone's initial on their colour, as an element to put in your view |
 | `frame.openFull(opened)` | Opens your full page, which gets the settings of this tile. What you give it, like `{ add: true }`, is `frame.opened` there |
 | `frame.opened` | In a full page: what the tile gave to `openFull`, or `null` |
-| `frame.openSetup()` | Opens your [setup screen](#a-setup-screen). From your full page, going back returns to it |
+| `frame.openSetup()` | Opens your [setup screen](#a-setup-screen). From your full page, going back opens it again with the same `frame.opened`, mounted anew |
 | `frame.stayOpen(true)` | Keeps your full page open while nobody touches it, like for a film. `false` when it's over |
 | `frame.close()` | From the full page back to the wall, or from the setup screen to where it was opened |
 | `frame.isDark()`, `frame.onTheme(handler)` | For drawing without CSS, such as on a canvas. CSS follows the theme by itself |
