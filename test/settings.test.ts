@@ -102,3 +102,12 @@ test("a lookup's search reaches the module's own server", async () => {
   await f.call("POST", "/api/modules", { link: link("finder") });
   assert.deepEqual((await f.call("GET", "/modules/finder/things?q=caf%C3%A9")).body, [{ value: "1", label: "You typed café" }]);
 });
+
+test("a lookup for several keeps a list, and an empty one is the default", () => {
+  const defs = manifest([{ id: "who", label: "Who", type: "lookup", from: "groups", several: true }]).settings;
+  const [a, b] = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
+  assert.deepEqual(fillSettings(defs, {}), { who: [] });
+  assert.deepEqual(keepSettings(defs, { who: [{ ...a, more: 1 }, b] }), { who: [a, b] });
+  for (const bad of [[], null, a, [a, a], [a, { value: "b" }], "a", Array.from({ length: 31 }, (_, i) => ({ value: `${i}`, label: "x" }))]) assert.deepEqual(keepSettings(defs, { who: bad }), {});
+  assert.throws(() => manifest([{ id: "who", label: "Who", type: "lookup", from: "groups", several: "yes" }]), /"several" that isn't true or false/);
+});

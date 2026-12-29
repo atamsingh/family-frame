@@ -49,9 +49,12 @@ that have it (all of them without it).
 | `choice` | The `value` of the chosen option | The first one | `options`: a list of `{ "value", "label" }` |
 | `timezone` | Like `Asia/Kolkata`, or empty for the screen's own | Empty | |
 | `lookup` | `{ "value", "label" }`, or `null` until something is picked | `null` | `from`: where your server answers searches |
+| `lookup` with `"several": true` | A list of those, at most 30 | An empty list | `from` |
 
 A `lookup` is a search box. With `"from": "places"`, the frame asks your server `GET /places?q=tor` as people type, and
 with an empty `q` at first. Answer with a list of `{ "value", "label" }`: people see the label, you use the value.
+With `several` they can add as many as they like, such as which calendars a tile shows. Say in the `hint` what an empty list means,
+like "Empty shows all of them". The label is kept as it was, so look up the name by the value, and skip what's gone.
 
 Settings are visible to every signed-in screen, so never ask for a password or key in one. Use [`keys`](#ai-and-keys).
 

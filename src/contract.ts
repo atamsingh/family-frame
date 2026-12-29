@@ -29,7 +29,9 @@ export type SettingDef = {
    * Found by searching. The rails ask this module's server: GET <from>?q=<what was typed>, which is empty at first, and
    * it answers with a list of Found.
    */
-  | { type: "lookup"; default: null; from: string }
+  | { type: "lookup"; default: null; from: string; several?: undefined }
+  /** The same, for choosing any number of things. */
+  | { type: "lookup"; default: Found[]; from: string; several: true }
 );
 export interface Found {
   /** For the module. */
@@ -38,7 +40,7 @@ export interface Found {
   label: string;
 }
 /** A lookup nobody has filled in yet is null. */
-export type SettingValue = string | boolean | Found | null;
+export type SettingValue = string | boolean | Found | Found[] | null;
 export type SettingValues = Record<string, SettingValue>;
 
 /** An AI job a module has. People choose the key and the model for each one. */

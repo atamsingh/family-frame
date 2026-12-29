@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Found, SettingDef, SettingValue, SettingValues } from "../contract.ts";
-import { MAX_TEXT, isFound } from "../settings.ts";
+import { MAX_SEVERAL, MAX_TEXT, isFound } from "../settings.ts";
 import { api } from "./api.ts";
 
 /** Browsers still list these places under old names. Both names work everywhere. */
@@ -41,7 +41,7 @@ export function TimeZones({ id, label, value, empty, onChange }: { id: string; l
 }
 
 /** A search box whose answers come from the module's server. */
-function Lookup({ id, address, value, onChange }: { id: string; address: string; value: Found | null; onChange(value: Found | null): void }) {
+function Lookup({ id, address, value, not, onChange }: { id: string; address: string; value: Found | null; not?: Found[]; onChange(value: Found | null): void }) {
   /** What's being typed; null when they aren't searching. */
   const [query, setQuery] = useState<string | null>(null);
   const [found, setFound] = useState<Found[] | null>(null);
@@ -66,6 +66,7 @@ function Lookup({ id, address, value, onChange }: { id: string; address: string;
     };
   }, [query, address]);
 
+  const left = found?.filter((f) => !not?.some((n) => n.value === f.value));
   const stop = () => {
     setQuery(null);
     setFound(null);
@@ -79,26 +80,43 @@ function Lookup({ id, address, value, onChange }: { id: string; address: string;
     <>
       <div class="search">
         <input
-          id={id} type="search" autocomplete="off" spellcheck={false} placeholder="Search" value={query ?? value?.label ?? ""}
+          id={id} type="search" autocomplete="off" spellcheck={false} placeholder={not ? "Add" : "Search"} value={query ?? value?.label ?? ""}
           onFocus={(e) => {
             e.currentTarget.select();
             if (query === null) setQuery("");
           }}
           onInput={(e) => setQuery(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && found?.length) pick(found[0]);
+            if (e.key === "Enter" && left?.length) pick(left[0]);
             else if (e.key === "Escape") stop();
           }}
         />
         {value && <button class="quiet" onClick={() => pick(null)}>Clear</button>}
       </div>
       {error && <p class="error" role="alert">{error}</p>}
-      {!error && found && (found.length > 0 || query?.trim()) && (
+      {!error && left && (left.length > 0 || query?.trim()) && (
         <ul class="found" aria-label="Found">
-          {found.map((f) => <li key={f.value + f.label}><button onClick={() => pick(f)}>{f.label}</button></li>)}
-          {!found.length && <li class="hint">Nothing found.</li>}
+          {left.map((f) => <li key={f.value + f.label}><button onClick={() => pick(f)}>{f.label}</button></li>)}
+          {!left.length && <li class="hint">Nothing found.</li>}
         </ul>
       )}
+    </>
+  );
+}
+
+/** The same search, for a list of things. */
+function Several({ id, address, value, onChange }: { id: string; address: string; value: Found[]; onChange(value: Found[]): void }) {
+  return (
+    <>
+      {value.length > 0 && (
+        <ul class="several">
+          {value.map((f) => (
+            <li key={f.value}><button class="quiet" aria-label={`Remove ${f.label}`} onClick={() => onChange(value.filter((v) => v.value !== f.value))}>{f.label} <span aria-hidden="true">×</span></button></li>
+          ))}
+        </ul>
+      )}
+      {/* A new one each time, so the box is empty again. */}
+      {value.length < MAX_SEVERAL && <Lookup key={value.length} id={id} address={address} value={null} not={value} onChange={(f) => f && onChange([...value, f])} />}
     </>
   );
 }
@@ -124,7 +142,8 @@ export function TileSettings({ module, tile, defs, values, onChange }: {
               </select>
             )}
             {d.type === "timezone" && <TimeZones id={id} empty="Same as this screen" value={value as string} onChange={set} />}
-            {d.type === "lookup" && <Lookup id={id} address={`/modules/${module}/${d.from}`} value={value as Found | null} onChange={set} />}
+            {d.type === "lookup" && d.several && <Several id={id} address={`/modules/${module}/${d.from}`} value={value as Found[]} onChange={set} />}
+            {d.type === "lookup" && !d.several && <Lookup id={id} address={`/modules/${module}/${d.from}`} value={value as Found | null} onChange={set} />}
             {d.hint && <small>{d.hint}</small>}
           </div>
         );

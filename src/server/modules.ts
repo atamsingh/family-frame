@@ -138,7 +138,8 @@ function parseSettings(list: unknown, views: Set<string>, bad: (what: string) =>
     else if (s.type === "switch") def = { ...base, type: "switch", default: s.default ?? false };
     else if (s.type === "lookup") {
       if (typeof s.from !== "string" || !/^[\w-]+(\/[\w-]+)*$/.test(s.from)) throw no('needs "from", the address on its own server that it searches, like "places"');
-      def = { ...base, type: "lookup", from: s.from, default: null };
+      if (s.several !== undefined && typeof s.several !== "boolean") throw no('has a "several" that isn\'t true or false');
+      def = s.several ? { ...base, type: "lookup", from: s.from, several: true, default: [] } : { ...base, type: "lookup", from: s.from, default: null };
     } else if (s.type === "choice") {
       const options = s.options;
       if (!Array.isArray(options) || !options.length || !options.every((o) => typeof o?.value === "string" && isText(o.label, 60)) || new Set(options.map((o) => o.value)).size < options.length)
