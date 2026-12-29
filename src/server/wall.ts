@@ -1,7 +1,7 @@
 import { type Bar, DENSITIES, type Density, type InstalledModule, type Layout, SAVER_AFTER, type ScreensaverChoice, SIDES, type Tile } from "../contract.ts";
 import { type Saver, addView, isPlaced, settle, tileSizes, wallFor } from "../layout.ts";
 import { keepSettings, settingsOf } from "../settings.ts";
-import { AS_IT_IS, CLEAREST, MODES, type Style } from "../themes.ts";
+import { AS_IT_IS, CLEAREST, MODES, type Style, WIDEST } from "../themes.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
 
@@ -30,6 +30,8 @@ export class Wall {
     for (const { key, value } of saved.rows) if (key in now) now[key as keyof Settings] = value;
     // Tiles from before they had settings.
     now.tiles = now.tiles.map((t) => ({ ...t, settings: t.settings ?? {} }));
+    // Changes from before there was a choice of spacing.
+    now.style = { ...AS_IT_IS, ...now.style };
     const wall = new Wall(db, now);
     // A frame from before there was a builder: put up what it would have shown.
     if (!saved.rows.some((r) => r.key === "tiles")) for (const m of modules) await wall.show(m);
@@ -59,11 +61,16 @@ export class Wall {
     await this.save({ theme, style: { ...this.now.style, backdrop: null } });
   }
 
-  async setStyle({ clear, backdrop, mode }: Record<string, unknown>, isBackdrop: (id: string) => boolean) {
+  /** What isn't given stays as it is. */
+  async setStyle(change: Record<string, unknown>, isBackdrop: (id: string) => boolean) {
+    const { clear, backdrop, mode, edge, gap }: Record<string, unknown> = { ...this.now.style, ...change };
     if (!Number.isInteger(clear) || (clear as number) < 0 || (clear as number) > CLEAREST) throw new Problem(`Tiles can be 0 to ${CLEAREST} percent see-through.`);
     if (backdrop !== null && (typeof backdrop !== "string" || !isBackdrop(backdrop))) throw new Problem("That background is gone.");
     if (!MODES.includes(mode as Style["mode"])) throw new Problem("Choose light, dark, or by the time.");
-    await this.save({ style: { clear: clear as number, backdrop, mode: mode as Style["mode"] } });
+    const upTo = (v: unknown, most: number, step: number): v is number => typeof v === "number" && v >= 0 && v <= most && Number.isInteger(v / step);
+    if (!upTo(edge, WIDEST.edge, 0.5)) throw new Problem(`The space around the edge can be 0 to ${WIDEST.edge} percent, in halves.`);
+    if (!upTo(gap, WIDEST.gap, 1)) throw new Problem(`The space between tiles can be 0 to ${WIDEST.gap} percent of a cell.`);
+    await this.save({ style: { clear: clear as number, backdrop, mode: mode as Style["mode"], edge, gap } });
   }
 
   /** `settings` are those of the chosen one. */

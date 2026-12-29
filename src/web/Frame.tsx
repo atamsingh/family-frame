@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
-import { boxOf, fullView, gridFor, isPlaced, onBar, screensaverOf, wallFor } from "../layout.ts";
+import { boxOf, fitGrid, fullView, gridFor, isPlaced, onBar, screensaverOf, wallFor } from "../layout.ts";
 import { ApiError, api, goLive, refreshAll } from "./api.ts";
-import { pageVars, tileVars } from "../themes.ts";
+import { AS_IT_IS, pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Screensaver } from "./Screensaver.tsx";
@@ -106,8 +106,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   // The wall has the shape of its own screen. Any other screen shows that same wall, as big as fits.
   const grid = useMemo(() => {
     const g = gridFor(frame?.screen.w ?? screen.w, frame?.screen.h ?? screen.h, frame?.grid ?? 12);
-    return { ...g, cell: Math.max(1, Math.floor(Math.min(screen.w / g.cols, screen.h / g.rows))) };
-  }, [screen, frame?.screen.w, frame?.screen.h, frame?.grid]);
+    return { ...g, ...fitGrid(screen, g, frame?.style ?? AS_IT_IS), size: `${g.cols}x${g.rows}` };
+  }, [screen, frame?.screen.w, frame?.screen.h, frame?.grid, frame?.style.edge, frame?.style.gap]);
   // On the root as well, where the theme's own values that depend on the cell are worked out.
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
@@ -116,6 +116,12 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
 
   const { cell } = grid;
   const { cols, rows, bar } = wallFor(frame);
+  const { side } = frame.bar;
+  const upright = side === "left" || side === "right";
+  const skip = side === "left" || side === "top" ? bar : 0;
+  const [across, down] = upright ? [grid.cols.slice(skip, skip + cols), grid.rows] : [grid.cols, grid.rows.slice(skip, skip + rows)];
+  const px = (lengths: number[]) => `${lengths.reduce((a, b) => a + b, 0)}px`;
+  const deep = upright ? grid.cols : grid.rows;
   const byId = new Map(frame.modules.map((m) => [m.id, m]));
   const opened = open ? byId.get(open) : undefined;
   const openedView = opened && fullView(opened);
@@ -126,8 +132,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   const from = opened && (tiles.find((t) => t.id === opener) ?? tiles.filter((t) => t.module === opened.id).sort((a, b) => a.y - b.y || a.x - b.x)[0]);
 
   return (
-    <div class="frame" data-bar={frame.bar.side} style={{ "--cell": `${cell}px`, "--cols": cols, "--rows": rows, "--bar": bar }}>
-      <main class="wall" data-covered={!!openedView || !!saving} data-grid={`${grid.cols}x${grid.rows}`}>
+    <div class="frame" data-bar={side} style={{ "--cell": `${cell}px`, "--bar": bar, "--w": px(across), "--h": px(down), "--b": px(skip ? deep.slice(0, bar) : deep.slice(-bar)) }}>
+      <main class="wall" data-covered={!!openedView || !!saving} data-grid={grid.size} style={{ gridTemplate: `${down.map((l) => `${l}px`).join(" ")} / ${across.map((l) => `${l}px`).join(" ")}` }}>
         {tiles.map((t, i) => {
           const m = byId.get(t.module)!;
           const { x, y, w, h } = boxOf(t);

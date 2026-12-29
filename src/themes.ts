@@ -198,10 +198,15 @@ export interface Style {
   backdrop: string | null;
   /** Which of a theme's looks to use: by the hour, or only its light or dark ones. */
   mode: (typeof MODES)[number];
+  /** The space between the wall and the edge of the screen, in percent of its short side, from 0 to 6 in halves. */
+  edge: number;
+  /** The space between two tiles, in percent of a cell, from 0 to 30. */
+  gap: number;
 }
-export const AS_IT_IS: Style = { clear: 0, backdrop: null, mode: "auto" };
+export const AS_IT_IS: Style = { clear: 0, backdrop: null, mode: "auto", edge: 0.5, gap: 14 };
+export const WIDEST = { edge: 6, gap: 30 };
 /** A look with those changes. */
-export type Worn = Look & { clear?: number };
+export type Worn = Look & { clear?: number; gap?: number };
 
 type HasLooks = { id: string; looks: (Look & { from: number })[] };
 
@@ -219,7 +224,8 @@ export function dress(themes: HasLooks[], id: string, style: Style, hour: number
   const borrowed = lender && lookFor(lender, hour, style.mode).vars;
   // Any of its own colours the backdrop is made of come along.
   const backdrop = style.backdrop === PLAIN ? "var(--bg)" : borrowed?.["--backdrop"].replace(/var\((--[a-z-]+)\)/g, (all, name) => ((COLORS as readonly string[]).includes(name) ? borrowed[name as keyof Vars] : all));
-  return { ...look, vars: backdrop ? { ...look.vars, "--backdrop": backdrop } : look.vars, ...(style.clear > 0 && { clear: style.clear }) };
+  const vars = { ...look.vars, ...(backdrop && { "--backdrop": backdrop }), "--gap": String(style.gap / 100) };
+  return { ...look, vars, gap: style.gap, ...(style.clear > 0 && { clear: style.clear }) };
 }
 
 const alphaOf = (color: string) => { const hex = HEX.exec(color); return hex ? (hex[2] ? parseInt(hex[2], 16) / 255 : 1) : Number(RGB.exec(color)![4] ?? 1); };

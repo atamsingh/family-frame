@@ -1,6 +1,6 @@
 import type { InstalledModule, SettingValues, Size } from "../contract.ts";
 import { parseSize } from "../layout.ts";
-import { type Worn, tileVars } from "../themes.ts";
+import { AS_IT_IS, type Worn, tileVars } from "../themes.ts";
 import { ModuleView } from "./ModuleView.tsx";
 
 interface Props {
@@ -19,8 +19,9 @@ interface Props {
 /** A tile to look at, at any scale: live, but nothing in it can be pressed. */
 export function Preview({ module, view, size, cell, look, settings, example, index = 0 }: Props) {
   const { w, h } = parseSize(size)!;
+  const gap = (look.gap ?? AS_IT_IS.gap) / 100;
   return (
-    <div class="tile" inert style={{ ...look.vars, "--cell": `${cell}px`, colorScheme: look.dark ? "dark" : "light", color: "var(--ink)", fontFamily: "var(--font)", width: `${(w - 0.14) * cell}px`, height: `${(h - 0.14) * cell}px`, margin: 0, ...tileVars(look, index) }}>
+    <div class="tile" inert style={{ ...look.vars, "--cell": `${cell}px`, colorScheme: look.dark ? "dark" : "light", color: "var(--ink)", fontFamily: "var(--font)", width: `${(w - gap) * cell}px`, height: `${(h - gap) * cell}px`, margin: 0, ...tileVars(look, index) }}>
       <ModuleView module={module} view={view} size={size} cols={w} rows={h} cell={cell} look={look} settings={settings} example={example} openFull={() => {}} close={() => {}} />
     </div>
   );

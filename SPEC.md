@@ -27,7 +27,8 @@ The test for anything new: would a family with no chores still need it? If not, 
 ## 2. The grid
 
 - Cells are always square. The short side of the screen is **6, 12 or 24** cells. The default is 12.
-- The long side is however many whole cells fit. Leftover pixels become margin.
+- The long side is however many whole cells fit. Leftover pixels make cells up to a tenth longer, so the space around the wall is
+  the same on every side.
 - The icon bar takes one row or column of the grid (two at 24), at the bottom unless it's moved to the top or a side.
   Tiles can't use it.
 
@@ -86,7 +87,9 @@ A theme is data: colours, fonts, corners and a backdrop. The frame wears one, ch
   always one. The ones that came with the frame can be added back.
 - A theme has nothing saved to lose, so updating one is adding its link again.
 - **People's own changes go on top of any theme**, in Settings, Themes: how see-through the tiles, full pages and Settings are (0 to 90%), which
-  backdrop is behind them (any theme's, or plain), and whether it's always light, always dark or follows the time.
+  backdrop is behind them (any theme's, or plain), whether it's always light, always dark or follows the time, and how much space
+  there is around the wall and between tiles. Spacing is people's choice, not the theme's, because it depends on their screen. It
+  never changes how many cells there are, so nothing on the wall moves.
   Picking another theme brings back that theme's own backdrop and keeps the rest.
 - **Text stays readable on glass, whatever is behind it.** The rails work out how bright (or, on a light look, how dark)
   the backdrop may get for `--ink` to keep 7 to 1, and the glass never lets more through. Quieter colours move towards

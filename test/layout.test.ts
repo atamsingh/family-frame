@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Tile } from "../src/contract.ts";
-import { addView, arrange, boxOf, gridFor, isPlaced, onBar, type Placed, settle, wallFor } from "../src/layout.ts";
+import { addView, arrange, boxOf, fitGrid, gridFor, isPlaced, onBar, type Placed, settle, wallFor } from "../src/layout.ts";
 
 test("the grid matches the spec's table", () => {
   const shape = (w: number, h: number, d: 6 | 12 | 24) => {
@@ -103,4 +103,23 @@ test("icons are in the chosen order, and new ones come last", () => {
   const modules = ["a", "b", "c", "d", "tiles"].map((id) => ({ id, views: [{ id: "v", sizes: [id === "tiles" ? "1x1" : "full"] }] })) as any;
   const ids = (order: string[], hidden: string[]) => onBar(modules, { side: "bottom", order, hidden }).map((m) => m.id).join("");
   assert.deepEqual([ids([], []), ids(["c", "gone", "a"], []), ids(["c"], ["a", "c"])], ["abcd", "cabd", "bd"]);
+});
+
+test("space around the edge is as asked on every side, and never moves a tile to another cell", () => {
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+  for (const [w, h] of [[1080, 1920], [1920, 1080], [1280, 800], [800, 1280]]) for (const d of [12, 24] as const) for (const edge of [0, 0.5, 3, 6]) for (const gap of [0, 14, 30]) {
+    const g = gridFor(w, h, d), fit = fitGrid({ w, h }, g, { edge, gap }), where = `${w}x${h}, ${d}, edge ${edge}, gap ${gap}`;
+    assert.deepEqual([fit.cols.length, fit.rows.length], [g.cols, g.rows]);
+    const want = (Math.min(w, h) * edge) / 100;
+    for (const [length, cells] of [[w, fit.cols], [h, fit.rows]] as const) {
+      // From the edge of the screen to the first tile, which keeps half a gap inside its cell.
+      const space = (length - sum(cells) + (fit.cell * gap) / 100) / 2;
+      assert.ok(Math.abs(space - want) <= 1, `${where}: ${space} instead of ${want}`);
+      assert.ok(cells.every((c) => Number.isInteger(c) && c >= fit.cell && c <= fit.cell * 1.1 + 1), where);
+    }
+  }
+  assert.equal(fitGrid({ w: 1080, h: 1920 }, gridFor(1080, 1920, 12), { edge: 0.5, gap: 14 }).cell, 90, "as big as before there was a choice");
+  // A screen with another shape than the wall's: nothing is pulled out of shape to fill it.
+  const phone = fitGrid({ w: 390, h: 844 }, { cols: 21, rows: 12 }, { edge: 0.5, gap: 14 });
+  assert.ok(sum(phone.cols) <= 390 && sum(phone.rows) < 250);
 });

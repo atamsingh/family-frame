@@ -88,8 +88,8 @@ Put pictures next to `theme.json` and name them in `--backdrop`, like `url(waves
 sharp on any screen. PNG, JPG and WebP work too, up to 3 MB each. Pictures can't come from other sites. File names can have letters, numbers,
 dashes and underscores, and a theme can have 20 files, fonts included.
 
-- **Tiles cover most of it.** They go almost to the edges: a 1080 by 1920 wall has about 20 pixels above them, and 6
-  at the sides. You see the backdrop between tiles, where there are none, and at the bottom. Make shapes big and
+- **Tiles cover most of it.** They go almost to the edges: about 5 pixels are left on a 1080 by 1920 wall, unless
+  people ask for more. You see the backdrop between tiles and where there are none. Make shapes big and
   calm, and don't count on a border along an edge.
 - **It has to work tall, wide and on a phone.** There are two good ways to place a picture:
 
@@ -162,6 +162,8 @@ helps to know:
   the point of your theme, so people start from something clear.
 - **Your backdrop can be used with another theme's tiles**, and theirs with yours. So don't draw anything in it that
   only makes sense with your own card colours.
+- **The space around the wall and between tiles is theirs to choose**, from none to wide. So corners may touch, or a lot of your
+  backdrop may show.
 - **A wall can be always light or always dark.** Then only your looks with that `dark` value are used, still by the hour.
   A theme with both kinds works for everyone. One with a single kind shows that one whatever people pick.
 

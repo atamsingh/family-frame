@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { DENSITIES, type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
+import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
 import { addView, arrange, boxOf, isPlaced, onBar, parseSize, type Placed, settle, tileSizes, wallFor } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { type Worn, tileVars } from "../themes.ts";
@@ -7,10 +7,8 @@ import { api } from "./api.ts";
 import { BarPanel } from "./BarPanel.tsx";
 import { Icon, ModuleIcon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
+import { ScreenPanel } from "./ScreenPanel.tsx";
 import { TileSettings } from "./TileSettings.tsx";
-
-const SHAPES = [{ name: "Portrait", w: 1080, h: 1920 }, { name: "Landscape", w: 1920, h: 1080 }];
-const GRID_NOTE = { 6: "Bigger tiles", 12: "Most screens", 24: "Smaller tiles" } as const;
 
 interface Drag {
   id: string;
@@ -67,7 +65,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
   const [draft, setDraft] = useState<Layout>(() => ({ grid: frame.grid, screen: frame.screen, bar: frame.bar, tiles: frame.tiles.filter(view) }));
   const [past, setPast] = useState<Layout[]>([]);
-  /** The tile being changed, or "bar". */
+  /** The tile being changed, "bar" or "screen". */
   const [picked, setPicked] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -189,8 +187,6 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   const pickedTile = draft.tiles.find((t): t is Placed => t.id === picked && isPlaced(t));
   const pickedModule = pickedTile && frame.modules.find((m) => m.id === pickedTile.module);
   const pickedSettings = pickedTile && pickedModule ? settingsOf(pickedModule, pickedTile.view) : [];
-  const screens = [...SHAPES, { name: "This screen", w: document.documentElement.clientWidth, h: document.documentElement.clientHeight }];
-  const current = screens.find((s) => s.w === draft.screen.w && s.h === draft.screen.h);
 
   return (
     <div class="builder">
@@ -204,6 +200,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
           <>
             <button class="up" onClick={() => (past.length ? setLeaving(true) : onDone())}><Icon name="back" /> Back to {back}</button>
             <button class="quiet" disabled={!past.length} onClick={undo}>Undo</button>
+            <button class="quiet" aria-pressed={picked === "screen"} onClick={() => setPicked(picked === "screen" ? null : "screen")}>Screen: {draft.screen.w} × {draft.screen.h}</button>
           </>
         )}
         <span class="gap" role="status">{message}</span>
@@ -255,6 +252,8 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
       <aside>
         {picked === "bar" ? (
           <BarPanel bar={draft.bar} modules={frame.modules} onChange={(bar) => change({ bar })} onMove={(to) => reshape({ bar: { ...draft.bar, side: to } })} onDone={() => setPicked(null)} />
+        ) : picked === "screen" ? (
+          <ScreenPanel screen={draft.screen} grid={draft.grid} onChange={reshape} onDone={() => setPicked(null)} />
         ) : pickedTile && pickedModule ? (
           <>
             <div class="picked">
@@ -320,23 +319,6 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
               <h2>Icon bar</h2>
               <p class="hint">Move it, hide icons you don't need, or change their order.</p>
               <button class="quiet" onClick={() => setPicked("bar")}>Change the icon bar</button>
-            </section>
-            <section>
-              <h2>Grid</h2>
-              <div class="choices" role="group" aria-label="Grid">
-                {DENSITIES.map((d) => (
-                  <button key={d} aria-pressed={draft.grid === d} onClick={() => draft.grid !== d && reshape({ grid: d })}><b>{d}</b><span>{GRID_NOTE[d]}</span></button>
-                ))}
-              </div>
-            </section>
-            <section>
-              <h2>The wall's screen</h2>
-              <p class="hint">{draft.screen.w} × {draft.screen.h} pixels. Other screens show the same wall, scaled to fit.</p>
-              <div class="tabs" role="group" aria-label="The wall's screen">
-                {screens.map((s) => (
-                  <button key={s.name} aria-pressed={s === current} onClick={() => s !== current && reshape({ screen: { w: s.w, h: s.h } })}>{s.name}</button>
-                ))}
-              </div>
             </section>
           </>
         )}

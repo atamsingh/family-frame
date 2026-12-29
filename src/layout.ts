@@ -17,6 +17,27 @@ export function gridFor(width: number, height: number, density: Density): Grid {
   return { cols: portrait ? density : long, rows: portrait ? long : density, bar: density === 24 ? 2 : 1, cell };
 }
 
+/** How much longer than wide a cell may get, or the other way round, to fill a screen evenly. */
+const STRETCH = 1.1;
+
+/**
+ * The grid on a real screen, as big as fits. `edge` is the space around it in percent of the short side, `gap` the space
+ * between two tiles in percent of a cell. Neither changes how many cells there are, so nothing on the wall moves.
+ * The pixels that are left over make cells a little longer, so there's as much space above the wall as next to it.
+ */
+export function fitGrid(screen: { w: number; h: number }, { cols, rows }: Pick<Grid, "cols" | "rows">, { edge, gap }: { edge: number; gap: number }) {
+  const out = (Math.min(screen.w, screen.h) * edge) / 100;
+  // The outermost tiles have half a gap on the outside, which counts as part of the edge.
+  const across = (length: number, n: number) => (length - 2 * out) / (n - gap / 100);
+  const cell = Math.max(1, Math.floor(Math.min(across(screen.w, cols), across(screen.h, rows))));
+  /** Where each cell ends, in whole pixels, as lengths. */
+  const lengths = (length: number, n: number) => {
+    const each = Math.min((length - 2 * out + (cell * gap) / 100) / n, cell * STRETCH);
+    return Array.from({ length: n }, (_, i) => Math.round((i + 1) * each) - Math.round(i * each));
+  };
+  return { cell, cols: lengths(screen.w, cols), rows: lengths(screen.h, rows) };
+}
+
 /** What's left of the grid for tiles, next to the icon bar. */
 export function wallFor({ grid, screen, bar }: Pick<Layout, "grid" | "screen" | "bar">) {
   const g = gridFor(screen.w, screen.h, grid);

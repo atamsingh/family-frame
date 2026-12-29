@@ -169,12 +169,20 @@ test("people's changes are kept, checked, and only the backdrop goes when they p
   await f.enter();
   const style = async () => (await f.call("GET", "/api/frame")).body.style;
   assert.deepEqual(await style(), AS_IT_IS);
-  const want = { clear: 40, backdrop: "blocks", mode: "light" };
+  const want = { clear: 40, backdrop: "blocks", mode: "light", edge: 2.5, gap: 20 };
   assert.equal((await f.call("PUT", "/api/style", want)).status, 200);
-  for (const bad of [{ clear: 95 }, { clear: "40" }, { backdrop: "gone" }, { backdrop: 5 }, { mode: "dim" }]) assert.equal((await f.call("PUT", "/api/style", { ...want, ...bad })).status, 400);
+  for (const bad of [{ clear: 95 }, { clear: "40" }, { backdrop: "gone" }, { backdrop: 5 }, { mode: "dim" }, { edge: 6.5 }, { edge: -1 }, { edge: 0.3 }, { edge: "2" }, { gap: 31 }, { gap: 1.5 }, { gap: null }]) assert.equal((await f.call("PUT", "/api/style", { ...want, ...bad })).status, 400);
   f = await open(db);
   await f.enter("/api/sign-in");
   assert.deepEqual(await style(), want);
   await f.call("PUT", "/api/theme", { theme: "notebook" });
   assert.deepEqual(await style(), { ...want, backdrop: null });
+  // One change by itself leaves the rest.
+  await f.call("PUT", "/api/style", { gap: 0 });
+  assert.deepEqual(await style(), { ...want, backdrop: null, gap: 0 });
+  // Saved before there was a choice of spacing.
+  await db.query(`UPDATE settings SET value = '{"clear":30,"backdrop":null,"mode":"dark"}' WHERE key = 'style'`);
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  assert.deepEqual(await style(), { ...AS_IT_IS, clear: 30, mode: "dark" });
 });

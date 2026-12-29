@@ -55,6 +55,8 @@ export function mount(el, frame) {
 }
 ```
 
+- **A tile isn't exactly its number of cells.** People choose the space between tiles, and cells can be a tenth longer than wide.
+  Fill the element you get, and use `min()` or `aspect-ratio` for what has to stay round.
 - **Draw to fit.** `frame.cols` and `frame.rows` are the size in cells, and `1em` is 0.3 of a cell. Sized in `em`, a
   view looks the same on every screen.
 - **Offer several sizes**, with at least one 6 wide or less, so it fits every grid.
@@ -209,6 +211,7 @@ const { grid, screen, bar } = await fetch("/api/frame").then((r) => r.json());
 await send("PUT", "layout", { grid, screen, bar, tiles: [{ id: "one", module: "my-module", view: "tile", size: "6x4", x: 0, y: 0, settings: {} }] }); // the whole wall
 await send("PUT", "theme", { theme: "blocks" });
 await send("PUT", "style", { clear: 50, backdrop: null, mode: "dark" }); // see-through, 0 to 90; mode: auto, light or dark
+await send("PUT", "style", { edge: 6, gap: 30 }); // the least room for tiles: space around the wall, 0 to 6, and between tiles, 0 to 30
 ```
 
 To make pictures of every size and theme for your README (needs Chrome):
