@@ -66,7 +66,7 @@ and OpenRouter for AI, or anything else a module asks for. Then choose, on each 
 with which model. A module that isn't given a key can't use one, and you can see how much AI each one used this month.
 
 Keys are encrypted in the database. What opens them is `KEYS_SECRET`, which Render makes for you. At home it's in the
-file `.data/db-keys-secret`; keep it with your backups. If it's lost, paste your keys in again.
+file `.data/db-keys-secret`; keep it with your backups. If it's lost, paste your keys and private links in again.
 
 If Keys says a frame on Render can't keep keys yet, it was set up before keys existed: open its Blueprint in Render and
 sync it once.

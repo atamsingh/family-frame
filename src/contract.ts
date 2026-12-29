@@ -137,6 +137,14 @@ export interface ServerRails {
     list(): Promise<{ key: string; value: unknown }[]>;
     delete(key: string): Promise<void>;
   };
+  /** For what people give the module that opens something else, like a calendar's private link. Encrypted in the database. */
+  secrets: {
+    get(name: string): Promise<string | undefined>;
+    put(name: string, text: string): Promise<void>;
+    /** Only the names. */
+    list(): Promise<string[]>;
+    delete(name: string): Promise<void>;
+  };
   shared: {
     get(type: string, id: string): Promise<SharedRow | undefined>;
     /** A new row's id gets this module's id in front ("quick-entry:abc") if it isn't there already. */

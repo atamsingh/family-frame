@@ -247,6 +247,8 @@ remember whether setup is finished.
 - Keys are encrypted in the database, and the secret that opens them is kept outside it. Browsers only ever get a key's
   name and last four characters.
 - An AI key is tried when it's saved, so a wrong one is noticed right away.
+- **Private links and passwords that people type into a module** are encrypted the same way, for that module alone. It's for
+  lists that people make themselves, like the private link of each calendar. Removing the module deletes them.
 - Another key is handed to the module's server code as it is. An AI key never is: the module asks the rails.
 
 ### AI

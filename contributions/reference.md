@@ -131,6 +131,8 @@ can reach a module, and its own [helpers](#helpers).
 |---|---|
 | `rails.store.get(key)`, `rails.store.put(key, value)` | Private storage for any JSON. Kept through updates, deleted when the module is removed |
 | `rails.store.list()`, `rails.store.delete(key)` | Everything in it as `{ key, value }`, and removing one |
+| `rails.secrets.get(name)`, `rails.secrets.put(name, text)` | The same for passwords and private links that people type in, but encrypted. [More below](#private-links-and-passwords) |
+| `rails.secrets.list()`, `rails.secrets.delete(name)` | The names, without what's in them, and removing one |
 | `rails.refresh()` | Tells your views on every screen to load again |
 | `rails.people()` | The family, each with an `id`, `name` and `color`. [More below](#people-and-days) |
 | `rails.timezone()` | The family's time zone, like `Asia/Kolkata` |
@@ -276,6 +278,25 @@ For anything that isn't AI, like a weather service or a private calendar link, l
 server half: never send it to a view, log it or put it in shared state.
 
 Your server half is started again when someone changes any of these choices.
+
+### Private links and passwords
+
+`keys` are for a fixed list that people choose in Settings. When they add as many as they like on your own page, such as the private
+link of each calendar, keep those in `rails.secrets`. It holds text of at most 5000 characters by name, 200 of them.
+
+```js
+const id = crypto.randomUUID();
+await rails.secrets.put(id, link);                       // encrypted
+await rails.store.put(`calendar:${id}`, { name, group }); // everything that isn't secret
+```
+
+- **Never send one back to a view**, not even to the person who typed it. Show "Link saved", with a way to replace it.
+- **Keep it out of errors and logs.** An error from `fetch` can have the whole address in it, so write your own words.
+- **Save the secret first and the rest after it.** If `put` fails, its message says why and is meant for people: a frame without
+  `KEYS_SECRET` can't keep any. Pass it on.
+- **`get` can fail too**, when the frame's secret has changed. Then people have to paste it again, so say which one.
+- **A link someone types can point anywhere**, also at the computer the frame runs on. Only accept `https`, don't show what came
+  back when it isn't what you expected, and stop reading after a few MB.
 
 
 ## Screensavers

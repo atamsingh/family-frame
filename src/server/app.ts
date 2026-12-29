@@ -13,6 +13,7 @@ import { Modules } from "./modules.ts";
 import { Stream } from "./stream.ts";
 import { PLAIN } from "../themes.ts";
 import { Themes } from "./themes.ts";
+import { Secrets } from "./secrets.ts";
 import { Vault } from "./vault.ts";
 import { screensavers } from "../layout.ts";
 import { Wall } from "./wall.ts";
@@ -32,10 +33,11 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
   const tell = (n: Notice) => screens.emit("notice", n);
   const accounts = await Accounts.open(db);
   const stream = await Stream.open(db, (module, message) => console.error(`module ${module}:`, message));
-  const keys = await Keys.open(db, new Vault(secret));
+  const vault = new Vault(secret);
+  const [keys, secrets] = [await Keys.open(db, vault), await Secrets.open(db, vault)];
   // It shows on the module's page too, so screens load the frame again as well.
   const helpers = await Helpers.open(db, (module) => (tell({ what: "frame" }), tell({ what: "refresh", module })), times);
-  const modules = await Modules.open(db, stream, accounts, keys, helpers, {
+  const modules = await Modules.open(db, stream, accounts, keys, secrets, helpers, {
     changed: () => tell({ what: "frame" }),
     refresh: (module) => tell({ what: "refresh", module }),
   }, off);

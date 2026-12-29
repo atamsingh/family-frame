@@ -31,7 +31,7 @@ export class Vault {
   }
 
   private need() {
-    if (!this.key) throw new Problem("This frame can't keep keys yet: set KEYS_SECRET where it's hosted, then restart it.", 503);
+    if (!this.key) throw new Problem("This frame can't keep keys and private links yet: set KEYS_SECRET where it's hosted, then restart it.", 503);
     return this.key;
   }
 
@@ -50,7 +50,7 @@ export class Vault {
       const d = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 }).setAAD(Buffer.from(owner)).setAuthTag(tag);
       return Buffer.concat([d.update(body), d.final()]).toString("utf8");
     } catch {
-      throw new Problem("This key can't be opened, because the frame's KEYS_SECRET has changed. Paste the key in again.", 409);
+      throw new Problem("This can't be opened, because the frame's KEYS_SECRET has changed. Paste the key or link in again.", 409);
     }
   }
 }

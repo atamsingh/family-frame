@@ -120,6 +120,13 @@ const MIGRATIONS = [
      secret_hash text NOT NULL,
      PRIMARY KEY (module_id, helper)
    );`,
+  // What people gave a module that opens something else, locked like keys are.
+  `CREATE TABLE module_secrets (
+     module_id text NOT NULL REFERENCES modules ON DELETE CASCADE,
+     name text NOT NULL,
+     secret text NOT NULL,
+     PRIMARY KEY (module_id, name)
+   );`,
 ];
 
 /**

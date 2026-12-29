@@ -10,6 +10,7 @@ import { Problem, messageOf } from "./errors.ts";
 import { parseGitHub } from "./github.ts";
 import type { Helpers } from "./helpers.ts";
 import type { Keys } from "./keys.ts";
+import type { Secrets } from "./secrets.ts";
 import { type Source, download, findSource, inLine } from "./source.ts";
 import { type Stream, checkShape, mayName, plain } from "./stream.ts";
 
@@ -221,16 +222,17 @@ export class Modules {
     private stream: Stream,
     private accounts: Accounts,
     private keys: Keys,
+    private secrets: Secrets,
     private helpers: Helpers,
     private tell: { changed(): void; refresh(module: string): void },
     private off: (id: string) => boolean,
   ) {}
 
   static async open(
-    db: Db, stream: Stream, accounts: Accounts, keys: Keys, helpers: Helpers,
+    db: Db, stream: Stream, accounts: Accounts, keys: Keys, secrets: Secrets, helpers: Helpers,
     tell: { changed(): void; refresh(module: string): void }, off: (id: string) => boolean = () => false,
   ) {
-    const all = new Modules(db, stream, accounts, keys, helpers, tell, off);
+    const all = new Modules(db, stream, accounts, keys, secrets, helpers, tell, off);
     all.shipped = await listShipped();
     const [mods, files, store] = await Promise.all([
       db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest; previous: Copy | null }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest, previous FROM modules ORDER BY installed_at"),
@@ -420,6 +422,7 @@ export class Modules {
       await this.db.query("DELETE FROM modules WHERE id = $1", [id]);
       this.modules.delete(id);
       this.keys.forget(id);
+      this.secrets.forget(id);
       this.helpers.forget(id);
       this.tell.changed();
     });
@@ -519,6 +522,12 @@ export class Modules {
           await this.db.query("DELETE FROM module_store WHERE module_id = $1 AND key = $2", [id, key]);
           m.store.delete(key);
         },
+      },
+      secrets: {
+        get: async (name) => (alive(), this.secrets.get(id, name)),
+        list: async () => (alive(), this.secrets.list(id)),
+        put: async (name, text) => (alive(), this.secrets.put(id, name, text)),
+        delete: async (name) => (alive(), this.secrets.delete(id, name)),
       },
       shared: {
         get: async (type, rowId) => (readable(type), this.stream.get(type, rowId.includes(":") ? rowId : `${id}:${rowId}`)),

@@ -192,3 +192,49 @@ test("a locked key opens only with the same secret, for the same row", () => {
     rmSync(dir, { recursive: true });
   }
 });
+
+test("what people give a module in private is locked, its own, and gone with it", async () => {
+  const db = await testDb();
+  const secret = "a long enough secret";
+  const server = `export default (rails) => ({ async fetch(r) {
+    const { do: what, name, text } = await r.json();
+    try { return Response.json({ got: (await rails.secrets[what](name, text)) ?? null }); } catch (e) { return Response.json({ error: e.message }, { status: 400 }); }
+  } })`;
+  for (const id of ["cal", "other"]) publish(id, server);
+  let f = await open(db, { secret });
+  await f.enter();
+  for (const id of ["cal", "other"]) await f.call("POST", "/api/modules", { link: link(id) });
+  const ask = async (id: string, what: string, name?: string, text?: unknown) => (await f.call("POST", `/modules/${id}/x`, { do: what, name, text })).body;
+
+  await ask("cal", "put", "work", "https://calendar.example/private-abc/basic.ics");
+  await ask("cal", "put", "home", "https://calendar.example/private-def/basic.ics");
+  assert.deepEqual(await ask("cal", "get", "work"), { got: "https://calendar.example/private-abc/basic.ics" });
+  assert.deepEqual((await ask("cal", "list")).got.sort(), ["home", "work"]);
+  assert.deepEqual([await ask("other", "get", "work"), await ask("other", "list")], [{ got: null }, { got: [] }]);
+  const rows = async () => (await db.query<{ module_id: string; name: string; secret: string }>("SELECT * FROM module_secrets ORDER BY name")).rows;
+  assert.ok(!JSON.stringify(await rows()).includes("private-"));
+  assert.ok(!JSON.stringify((await f.call("GET", "/api/frame")).body).includes("private-"));
+
+  // Copied to another module's row, it doesn't open there.
+  await f.call("POST", "/api/modules/cal/update");
+  await db.query("INSERT INTO module_secrets SELECT 'other', name, secret FROM module_secrets WHERE name = 'work'");
+  f = await open(db, { secret });
+  await f.enter("/api/sign-in");
+  assert.equal((await ask("cal", "get", "work")).got, "https://calendar.example/private-abc/basic.ics");
+  assert.match((await ask("other", "get", "work")).error, /Paste the key or link in again/);
+
+  for (const bad of ["", 5, null, "x".repeat(5001)]) {
+    const { error } = await ask("cal", "put", "work", bad);
+    assert.ok(error && !error.includes("xxx"));
+  }
+  await ask("cal", "delete", "home");
+  assert.deepEqual((await rows()).filter((r) => r.module_id === "cal").map((r) => r.name), ["work"]);
+  await f.call("DELETE", "/api/modules/cal");
+  assert.deepEqual((await rows()).map((r) => r.module_id), ["other"]);
+  await f.call("POST", "/api/modules", { link: link("cal") });
+  assert.deepEqual(await ask("cal", "list"), { got: [] });
+
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  assert.match((await ask("cal", "put", "work", "https://x.example")).error, /set KEYS_SECRET/);
+});
