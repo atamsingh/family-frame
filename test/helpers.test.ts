@@ -143,3 +143,19 @@ test("the frame uses https in the code behind a proxy, and checks module.json", 
   const big = f.helper(await f.make());
   assert.equal((await big.say({ body: "x".repeat(300_000) })).status, 400);
 });
+
+test("a helper can say how to set it up, and a frame shows it as it is", async () => {
+  const f = await open(await testDb());
+  await f.enter();
+  const steps = [{ text: "Install Docker." }, { text: "Run this:", run: "sh setup" }];
+  const add = async (id: string, steps: unknown) => {
+    publish(id, null, { helpers: [{ id: "home", for: "Reaches it", steps }] });
+    return f.call("POST", "/api/modules", { link: link(id) });
+  };
+  assert.equal((await add("told", steps)).status, 200);
+  assert.equal((await add("silent", undefined)).status, 200);
+  const { modules } = (await f.call("GET", "/api/frame")).body;
+  assert.deepEqual(["told", "silent"].map((id) => modules.find((m: any) => m.id === id).helpers[0].steps), [steps, []]);
+  // Nothing in a command that people wouldn't see, like a line break or a character that turns text around.
+  for (const bad of ["Run it", [{ run: "x" }], [{ text: "x".repeat(301) }], Array(9).fill(steps[0]), [{ text: "x", run: "a\nb" }], [{ text: "x", run: "a \u202e b" }]]) assert.match((await add("bad", bad)).body.error, /at most 8 "steps"/);
+});

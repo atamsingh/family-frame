@@ -112,7 +112,12 @@ function parseNeeds(m: any, bad: (what: string) => Problem): { models: ModelDef[
     return { id: x.id, for: x.for.trim(), optional: x.optional === true, needs: [...needs], size, suggest: { ...suggest } };
   });
   const plainly = (x: any) => ({ id: x.id as string, for: x.for.trim() as string, optional: x.optional === true });
-  return { models, keys: list("keys").map(plainly), helpers: list("helpers").map(plainly) };
+  return { models, keys: list("keys").map(plainly), helpers: list("helpers").map((x) => {
+    const { steps = [] } = x;
+    if (!Array.isArray(steps) || steps.length > 8 || !steps.every((s) => isText(s?.text, 300) && (s.run === undefined || (isText(s.run, 500) && !/[\p{Cc}\p{Cf}]/u.test(s.run)))))
+      throw bad(`"${x.id}" can have at most 8 "steps", each with a "text" of at most 300 characters and maybe a "run", a command on one line`);
+    return { ...plainly(x), steps: steps.map((s) => ({ text: s.text.trim(), ...(s.run && { run: s.run.trim() }) })) };
+  }) };
 }
 
 function parseSettings(list: unknown, views: Set<string>, bad: (what: string) => Problem): SettingDef[] {

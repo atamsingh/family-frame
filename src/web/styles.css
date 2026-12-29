@@ -203,6 +203,11 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .needs .state.connected { color: var(--accent); font-weight: 600; }
 .needs .state.away { color: var(--danger); }
 .needs .fields { gap: 0.6em; }
+.steps { grid-column: 1 / -1; }
+.steps summary { cursor: pointer; font-weight: 600; padding: 0.3em 0; }
+.steps ol { margin: 0.4em 0 0; padding-left: 1.4em; display: grid; gap: 0.7em; }
+.command { margin-top: 0.4em; display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; }
+.command code { flex: 1 1 20em; min-width: 0; padding: 0.6em 0.8em; border-radius: 0.6em; background: var(--field); font-size: 0.85em; overflow-wrap: anywhere; user-select: all; }
 .needs .fields > .chosen { display: flex; }
 @media (max-width: 860px) { .needs > li { grid-template-columns: minmax(0, 1fr); } }
 

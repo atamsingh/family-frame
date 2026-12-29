@@ -17,6 +17,17 @@ export function HelperList({ module: m }: { module: InstalledModule }) {
 
 const STATES = { new: "Not set up yet", away: "Not connected", connected: "Connected" };
 
+function Command({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div class="command">
+      <code>{text}</code>
+      {/* Without a clipboard, on a plain http address, a press on the command selects all of it. */}
+      {navigator.clipboard && <button class="quiet small" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? "Copied" : "Copy"}</button>}
+    </div>
+  );
+}
+
 function Helper({ module: m, helper: h }: { module: InstalledModule; helper: ModuleHelper }) {
   const { busy, error, run } = useWork();
   /** Only here, and only until this page closes: the frame doesn't keep it. */
@@ -34,6 +45,7 @@ function Helper({ module: m, helper: h }: { module: InstalledModule; helper: Mod
     // Browsers have no clipboard on a plain http address; the text is selected there, ready to copy.
     void navigator.clipboard?.writeText(field.value).then(() => setCopied(true), () => {});
   };
+  const steps = h.steps ?? [];
   return (
     <li>
       <div><b>{h.for}</b><small class={`state ${h.state}`} role="status">{STATES[h.state]}{h.state === "new" && h.optional && ". Optional"}</small></div>
@@ -42,7 +54,7 @@ function Helper({ module: m, helper: h }: { module: InstalledModule; helper: Mod
           <div>
             <label for={`code-${h.id}`}>Connection code</label>
             <input id={`code-${h.id}`} readOnly value={code} onFocus={(e) => e.currentTarget.select()} />
-            <small>{h.state === "connected" ? "It's connected. You can close this page." : "Paste it in the helper's settings. It's like a password, and you only see it now."}</small>
+            <small>{h.state === "connected" ? "It's connected. You can close this page." : `${steps.length ? "Give it to the helper" : "Paste it in the helper's settings"}. It's like a password, and you only see it now.`}</small>
             <div class="last"><button class="primary" onClick={() => copy(document.getElementById(`code-${h.id}`) as HTMLInputElement)}>{copied ? "Copied" : "Copy"}</button></div>
           </div>
         )}
@@ -62,6 +74,12 @@ function Helper({ module: m, helper: h }: { module: InstalledModule; helper: Mod
         )}
         {error && <p class="error" role="alert">{error}</p>}
       </div>
+      {steps.length > 0 && (
+        <details class="steps" open={h.state !== "connected"}>
+          <summary>How to set it up</summary>
+          <ol>{steps.map((s) => <li key={s.text}>{s.text}{s.run && <Command text={s.run} />}</li>)}</ol>
+        </details>
+      )}
     </li>
   );
 }

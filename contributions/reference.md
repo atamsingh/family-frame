@@ -316,8 +316,18 @@ that people run at home and that talks to your module. Use one only when there's
 to install. List it in `module.json`:
 
 ```json
-"helpers": [{ "id": "home", "for": "Reaches your cameras. Runs on a computer at home that's always on" }]
+"helpers": [{
+  "id": "home",
+  "for": "Reaches your cameras. Runs on a computer at home that's always on",
+  "steps": [
+    { "text": "On that computer, open Terminal and run this:", "run": "sh setup" },
+    { "text": "When it asks, press Make a connection code here, copy it, and paste it there." }
+  ]
+}]
 ```
+
+`steps` is how to set it up, at most 8, and shows next to the button. `run` is a command on one line with its own Copy button. Ask
+for the code only after the last command: copying a command takes the code's place on the clipboard.
 
 On your module's page, people press Make a connection code and paste it in your helper's settings. The code is one line, an
 address and a secret:
@@ -369,7 +379,8 @@ In the server half, with `const home = rails.helper("home")`:
 - **Do less when something stays away.** Each try costs the frame a few kB: every 30 seconds is 500 MB a month. After ten minutes, once
   in five minutes is enough, or when someone touches the screen.
 - A helper that's always on also keeps a free host awake. [Cameras](https://github.com/atamsingh/family-frame-module-cameras) has a complete one.
-- Say in your README how to install it, in as few steps as you can. A folder with a `compose.yml` works on most computers.
+- Make it easy to install: a folder with a `compose.yml`, and a script that asks for the code, starts it and waits until it's
+  connected. Put the same in `steps` and in your README.
 - `409`, the frame being away for a minute, a code that was replaced: try each, and say in the helper's log what to do.
 
 ## Sharing

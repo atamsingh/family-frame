@@ -69,6 +69,8 @@ export interface HelperDef {
   for: string;
   /** Whether the module is useful without it. */
   optional: boolean;
+  /** How to set it up, in order, next to where people make its connection code. `run` is a command they can copy. */
+  steps?: { text: string; run?: string }[];
 }
 
 export interface Manifest {
