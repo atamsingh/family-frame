@@ -63,7 +63,7 @@ export function parseManifest(text: string): Manifest {
   if (m.contract !== 1) throw bad('"contract" must be 1, the version these rails support');
   if (!Array.isArray(m.views) || !m.views.length) throw bad('"views" needs at least one view');
   const seen = new Set<string>();
-  const special = { full: 0, away: 0, screensaver: 0 };
+  const special = { full: 0, away: 0, screensaver: 0, setup: 0 };
   for (const v of m.views) {
     if (typeof v?.id !== "string" || !/^[\w-]+$/.test(v.id)) throw bad("every view needs an id");
     if (seen.has(v.id)) throw bad(`two views have the id "${v.id}"`);
@@ -71,7 +71,7 @@ export function parseManifest(text: string): Manifest {
     if (!Array.isArray(v.sizes) || !v.sizes.length) throw bad(`view "${v.id}" needs sizes`);
     for (const s of v.sizes) {
       if (typeof s === "string" && Object.hasOwn(special, s)) special[s as keyof typeof special]++;
-      else if (typeof s !== "string" || !parseSize(s)) throw bad(`view "${v.id}": "${s}" isn't a size like "6x4", "full", "screensaver" or "away"`);
+      else if (typeof s !== "string" || !parseSize(s)) throw bad(`view "${v.id}": "${s}" isn't a size like "6x4", "full", "screensaver", "setup" or "away"`);
     }
   }
   for (const [size, n] of Object.entries(special)) if (n > 1) throw bad(`only one view can be "${size}"`);
@@ -81,7 +81,7 @@ export function parseManifest(text: string): Manifest {
     if (!mayName(m.id, type)) throw bad(`"${type}" isn't a shared type, so it must start with "${m.id}."`);
   const { models, keys, helpers } = parseNeeds(m, bad);
   return {
-    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, setup: m.setup === true, models, keys, helpers,
+    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers,
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
     settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),

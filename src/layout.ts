@@ -47,6 +47,9 @@ export function wallFor({ grid, screen, bar }: Pick<Layout, "grid" | "screen" | 
 
 export const fullView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("full"));
 
+/** Where people set up the whole module, for all of its tiles. */
+export const setupView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("setup"));
+
 export const screensaverView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("screensaver"));
 
 export interface Saver {

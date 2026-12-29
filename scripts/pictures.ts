@@ -80,7 +80,7 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
     const nothing = () => {};
     const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.className = "ff-face"; e.style.background = p.color; e.innerHTML = "<span></span>"; e.firstChild.textContent = p.name[0]; return e; };
     try {
-      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => [], face, isDark: () => dark, onTheme: nothing });
+      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, openSetup: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => [], face, isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
   document.title = String(Math.ceil(document.body.getBoundingClientRect().height));

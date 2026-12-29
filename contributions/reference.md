@@ -9,7 +9,6 @@ These are planned, so don't rely on them:
 
 | | Today |
 |---|---|
-| `setup`: a setup screen for the whole module | Accepted, but nothing opens it. Use settings, or your full page |
 | `away`: a page for phones | Accepted as a size, but not shown anywhere |
 
 ## module.json
@@ -27,11 +26,10 @@ These are planned, so don't rely on them:
 | `emits`, `listens` | The events it uses. Optional |
 | `models`, `keys` | The [AI and keys](#ai-and-keys) it asks for. Optional, at most 10 of each |
 | `helpers` | Programs of yours that people run somewhere else, like at home. [More below](#helpers) |
-| `setup` | Not built yet |
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
-bar; a module can have one. `screensaver` covers the whole screen. [More below](#screensavers). People can hide the icon and move the bar to any side, so open the page from your tiles too,
+bar; a module can have one. `screensaver` covers the whole screen. [More below](#screensavers). `setup` is for [setting up the whole module](#a-setup-screen). People can hide the icon and move the bar to any side, so open the page from your tiles too,
 and don't count on its shape. A view's id is never shown, but saved walls point at it.
 
 **Limits:** each file is one file of at most 5 MB. `views.js` and `server.js` can't import other files of yours.
@@ -57,6 +55,28 @@ With `several` they can add as many as they like, such as which calendars a tile
 like "Empty shows all of them". The label is kept as it was, so look up the name by the value, and skip what's gone.
 
 Settings are visible to every signed-in screen, so never ask for a password or key in one. Use [`keys`](#ai-and-keys).
+
+### A setup screen
+
+Settings are for one tile. What all your tiles share, like which calendars there are, belongs on a setup screen. Add a view with the
+size `setup`, and draw what you like in it, as with any view. A module can have one:
+
+```json
+"views": [{ "id": "tile", "sizes": ["6x4"] }, { "id": "setup", "sizes": ["setup"] }]
+```
+
+It opens right after your module is added, from its page in Settings, and from any of its tiles while people arrange the wall. Your own
+views open it with `frame.openSetup()`, like from an **Add a calendar** button in a tile that's still empty.
+
+- **The frame draws the title and the way back.** Start with your own content. `frame.close()` goes back too.
+- **It's as wide as Settings and as tall as you make it**, and the page scrolls. `frame.cols` and `frame.rows` are `0`. Make it for a
+  computer first, but it has to work on a phone and on the wall.
+- **`1em` is the size of text in Settings**, not a part of a cell.
+- **Buttons and fields are yours to style**, with the [theme's variables](#theme-variables), and 44px tall for fingers.
+- **Save with `frame.call()`**, then `rails.refresh()` so your tiles follow. Keep links and passwords in
+  [`rails.secrets`](#private-links-and-passwords), and never send them back to a screen.
+- `frame.settings` has only the defaults, `frame.who()` gives `null`, and `frame.openFull()` does nothing.
+- On a shared screen, one that was opened from a tile or your full page goes back to the wall by itself, like a full page.
 
 ## In a view
 
@@ -84,8 +104,9 @@ by then it's someone else at the wall.
 | `frame.face(id)` | Someone's initial on their colour, as an element to put in your view |
 | `frame.openFull(opened)` | Opens your full page, which gets the settings of this tile. What you give it, like `{ add: true }`, is `frame.opened` there |
 | `frame.opened` | In a full page: what the tile gave to `openFull`, or `null` |
+| `frame.openSetup()` | Opens your [setup screen](#a-setup-screen). From your full page, going back returns to it |
 | `frame.stayOpen(true)` | Keeps your full page open while nobody touches it, like for a film. `false` when it's over |
-| `frame.close()` | From the full page, back to the wall |
+| `frame.close()` | From the full page back to the wall, or from the setup screen to where it was opened |
 | `frame.isDark()`, `frame.onTheme(handler)` | For drawing without CSS, such as on a canvas. CSS follows the theme by itself |
 
 Opened from the bar, a full page gets the settings of the module's first tile on the wall. It fills

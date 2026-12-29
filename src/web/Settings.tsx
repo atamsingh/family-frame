@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { FrameState, Newer } from "../contract.ts";
+import { setupView } from "../layout.ts";
 import { type Worn, pageVars } from "../themes.ts";
 import { api } from "./api.ts";
 import { FamilyPage } from "./FamilyPage.tsx";
@@ -8,12 +9,15 @@ import { ModulePage } from "./ModulePage.tsx";
 import { isWaiting } from "./Needs.tsx";
 import { AddLink, Icon, ModuleIcon, Page, useWork } from "./parts.tsx";
 import { ScreensaverPage } from "./ScreensaverPage.tsx";
+import { SetupPage } from "./SetupPage.tsx";
 import { ThemesPage } from "./ThemesPage.tsx";
 
 interface Props {
   frame: FrameState;
   look: Worn;
   person: { id: string; name: string };
+  /** Opened by a module, to set itself up. `onBack` is there when that was from its full page. */
+  start?: { module: string; onBack?(): void };
   onArrange(): void;
   onClose(): void;
   onSignedOut(): void;
@@ -22,10 +26,12 @@ interface Props {
 type Tab = "modules" | "themes" | "screensaver" | "keys" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
-export function Settings({ frame, look, person, onArrange, onClose, onSignedOut }: Props) {
+export function Settings({ frame, look, person, start, onArrange, onClose, onSignedOut }: Props) {
   const [tab, setTab] = useState<Tab>("modules");
   /** The module whose page is open. */
-  const [about, setAbout] = useState<string | null>(null);
+  const [about, setAbout] = useState<string | null>(start?.module ?? null);
+  /** Whether that's its setup screen, and if so, whether going back leaves Settings. */
+  const [setUp, setSetUp] = useState<"start" | "here" | null>(start ? "start" : null);
   const [updates, setUpdates] = useState<Record<string, Newer>>({});
   const [keys, setKeys] = useState<KeyList | null>(null);
   const loadKeys = () => api("GET", "/api/keys").then(setKeys);
@@ -37,9 +43,13 @@ export function Settings({ frame, look, person, onArrange, onClose, onSignedOut 
     // Not being able to check only means there's nothing to show.
     api("GET", "/api/updates").then(setUpdates, () => {});
   }, [installed]);
+  const show = (id: string | null, setting = false) => {
+    setAbout(id);
+    setSetUp(setting ? "here" : null);
+  };
   const go = (to: Tab) => {
     setTab(to);
-    setAbout(null);
+    show(null);
   };
   /** Where adding a key started, to go back to. */
   const asking = tab === "keys" ? frame.modules.find((m) => m.id === about) : undefined;
@@ -58,15 +68,17 @@ export function Settings({ frame, look, person, onArrange, onClose, onSignedOut 
         <button aria-current={tab === "keys" ? "page" : undefined} onClick={() => go("keys")}><Icon name="key" /> Keys</button>
         <button aria-current={tab === "family" ? "page" : undefined} onClick={() => go("family")}><Icon name="person" /> Family</button>
       </nav>
-      <main key={`${tab} ${module?.id}`}>
-        {module ? (
-          <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("keys")} onScreensaver={() => go("screensaver")} onBack={() => setAbout(null)} />
+      <main key={`${tab} ${module?.id} ${setUp}`}>
+        {module && setUp && setupView(module) ? (
+          <SetupPage module={module} back={module.name} onBack={(setUp === "start" && start?.onBack) || (() => show(module.id))} />
+        ) : module ? (
+          <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("keys")} onScreensaver={() => go("screensaver")} onSetup={() => show(module.id, true)} onBack={() => show(null)} />
         ) : tab === "modules" ? (
           <Page title="Modules">
             <ul class="rows">
               {frame.modules.map((m) => (
                 <li key={m.id}>
-                  <button onClick={() => setAbout(m.id)}>
+                  <button onClick={() => show(m.id)}>
                     <ModuleIcon module={m} />
                     <span class="what"><b>{m.name}</b><small>{m.description}</small></span>
                     {m.error ? <span class="error">Not running</span> : isWaiting(m) ? <span class="error">Needs a key</span> : m.helpers.some((h) => h.state === "new" && !h.optional) ? <span class="error">Needs its helper</span> : updates[m.id] && <span class="badge">Update</span>}
@@ -78,7 +90,11 @@ export function Settings({ frame, look, person, onArrange, onClose, onSignedOut 
             {error && <p class="error" role="alert">{error}</p>}
             <div class="last">
               <AddLink what="module" hint="Only add modules you trust. They can read and change this frame's data."
-                onAdd={async (link) => setAbout((await api("POST", "/api/modules", { link })).id)} />
+                onAdd={async (link) => {
+                  const { id } = await api("POST", "/api/modules", { link });
+                  // A new one starts with its setup, if it has any.
+                  show(id, !frame.modules.some((m) => m.id === id));
+                }} />
               {frame.available.map((a) => (
                 <button key={a.link} class="quiet add" disabled={!!busy} onClick={() => run(a.link, () => api("POST", "/api/modules", { link: a.link }))}><Icon name="plus" /> Add {a.name}</button>
               ))}

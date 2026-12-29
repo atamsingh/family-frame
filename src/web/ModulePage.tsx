@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FrameState, InstalledModule, Newer } from "../contract.ts";
-import { parseSize, screensaverView, tileSizes } from "../layout.ts";
+import { parseSize, screensaverView, setupView, tileSizes } from "../layout.ts";
 import { dress } from "../themes.ts";
 import { api } from "./api.ts";
 import { HelperList } from "./HelperList.tsx";
 import type { KeyList } from "./KeysPage.tsx";
 import { Needs } from "./Needs.tsx";
-import { LinkForm, ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
+import { Icon, LinkForm, ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { useHour } from "./theme.ts";
 
 /** One module: what it looks like, one view at a time, then the few things you can do with it. */
-export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensaver, onBack }: { module: InstalledModule; frame: FrameState; newer?: Newer; keys: KeyList | null; onAddKey(): void; onScreensaver(): void; onBack(): void }) {
+export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensaver, onSetup, onBack }: { module: InstalledModule; frame: FrameState; newer?: Newer; keys: KeyList | null; onAddKey(): void; onScreensaver(): void; onSetup(): void; onBack(): void }) {
   const views = m.views.map((v) => ({ id: v.id, sizes: tileSizes(v) })).filter((v) => v.sizes.length);
   const [picked, setPicked] = useState({ view: views[0]?.id, size: views[0]?.sizes[0] });
   const [worn, setWorn] = useState(frame.theme);
@@ -61,6 +61,7 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensa
           from={m.link.startsWith("builtin:") ? "" : m.link} onLink={source} onClose={() => setMoving(false)} />
       )}
       {error && <p class="error" role="alert">{error}</p>}
+      {setupView(m) && <button class="quiet onward" onClick={onSetup}>Set up {m.name} <Icon name="next" /></button>}
       <Needs module={m} keys={keys} onAddKey={onAddKey} />
       <HelperList module={m} />
 

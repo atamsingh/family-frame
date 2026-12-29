@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import { setupView } from "../src/layout.ts";
 import { files, link, open, publish, testDb } from "./helper.ts";
 
 test("an installed module stays at its version when the link changes, also after a restart with the link gone", async () => {
@@ -93,4 +94,20 @@ test("installs from a GitHub repo, pinned to the commit behind its newest tag", 
   }
   const { link, tag, commit, description } = (await f.call("GET", "/api/frame")).body.modules.find((m: any) => m.id === "hello");
   assert.deepEqual({ link, tag, commit, description }, { link: "pat/hello", tag: "v1.2.0", commit: sha, description: "Says hello." });
+});
+
+test("a module can have one setup screen, which isn't a tile", async () => {
+  const f = await open(await testDb());
+  await f.enter();
+  publish("planner", null, { views: [{ id: "set", sizes: ["setup"] }, { id: "tile", sizes: ["4x4"] }] });
+  publish("only-setup", null, { views: [{ id: "set", sizes: ["setup"] }] });
+  const add = (id: string) => f.call("POST", "/api/modules", { link: link(id) });
+  for (const id of ["planner", "only-setup"]) assert.equal((await add(id)).status, 200);
+  const now = (await f.call("GET", "/api/frame")).body;
+  const [planner, clock] = ["planner", "clock"].map((id) => now.modules.find((m: any) => m.id === id));
+  assert.equal(setupView(planner)?.id, "set");
+  assert.equal(setupView(clock), undefined);
+  assert.deepEqual(now.tiles.filter((t: any) => t.module !== "clock").map((t: any) => [t.module, t.view]), [["planner", "tile"]]);
+  publish("two-setups", null, { views: [{ id: "a", sizes: ["setup"] }, { id: "b", sizes: ["setup"] }] });
+  assert.match((await add("two-setups")).body.error, /only one view can be "setup"/);
 });

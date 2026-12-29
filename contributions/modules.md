@@ -118,6 +118,10 @@ The builder shows the form, and your view reads `frame.settings.name`. Every til
 on the wall twice. When the choices come from somewhere else, like a list of cities, use a
 [`lookup`](reference.md#settings).
 
+That's for one tile. What the whole module needs, like an account or a list of calendars, goes on a
+[setup screen](reference.md#a-setup-screen): a view with the size `setup` that you draw yourself. People get to it from your module's page
+in Settings and from its tiles while arranging the wall.
+
 ## 5. Add a server half
 
 Only if you need one: to save things, to use another service, or to do something on a schedule.

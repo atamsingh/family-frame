@@ -145,9 +145,9 @@ server.js      optional (runs in our container, JavaScript only)
     { "id": "a", "sizes": ["6x4", "12x4"] },
     { "id": "b", "sizes": ["6x4"] },
     { "id": "c", "sizes": ["full"] },
-    { "id": "d", "sizes": ["away"] }
+    { "id": "d", "sizes": ["away"] },
+    { "id": "e", "sizes": ["setup"] }
   ],
-  "setup": true,
   "models": [],
   "keys": [],
   "reads": ["calendar.entry"],
@@ -184,11 +184,13 @@ Settings.
 - The id is never shown. It keeps a saved wall pointing at the same view after the module updates.
 - Each module has a page in Settings with its description and every view at every size, live, in any theme. The builder
   uses the same previews.
-- Two sizes are special:
+- Four sizes are special:
   - **`full`** is a full page on the Frame. Having one puts the module's icon on the bar.
   - **`away`** is a full page on `/m`. Having one puts the module's icon on the mobile icons. Any number of modules
     can have one. The contract reserves this now; we build it later.
-- At most one `full` and one `away` per module, so one icon in each place.
+  - **`screensaver`** covers the whole screen while nobody uses it.
+  - **`setup`** is where people set up the whole module, in Settings.
+- At most one of each per module.
 
 ### Settings for each tile
 
@@ -234,8 +236,15 @@ and the server answers with a list of `{ "value", "label" }`. People see the lab
 
 ### Setup
 
-After installing, the rails open the module's own setup screen. What's on it is up to the module. The rails only
-remember whether setup is finished.
+One tile's settings are in the builder. What the whole module needs is on its setup screen, a view with the size `setup`.
+The module draws all of it and keeps the answers. The rails only give it a place and a way in:
+
+- right after installing,
+- from the module's page in Settings,
+- from any of its tiles in the builder, on top of it, so a wall that isn't saved yet stays,
+- from the module's own tiles and full page, with `frame.openSetup()`.
+
+A module without one shows none of this.
 
 ### Keys
 

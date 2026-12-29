@@ -20,6 +20,7 @@ interface Props {
   /** Not a tile of theirs, only what one would look like. */
   example?: boolean;
   openFull(opened?: unknown): void;
+  openSetup?(): void;
   close(): void;
   opened?: unknown;
   stayOpen?(stay: boolean): void;
@@ -31,15 +32,16 @@ interface Props {
 const AGAIN = 30_000;
 
 /** One view, drawn by its module inside a shadow root so its styles can't get out, or the wall's in. */
-export function ModuleView({ module, view, size, cols, rows, cell, settings, example = false, openFull, close, opened, stayOpen, look }: Props) {
+export function ModuleView({ module, view, size, cols, rows, cell, settings, example = false, openFull, openSetup, close, opened, stayOpen, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   // The newest callbacks, without drawing the view again each time they change.
-  const doors = useRef({ openFull, close, stayOpen });
-  doors.current = { openFull, close, stayOpen };
+  const doors = useRef({ openFull, openSetup, close, stayOpen });
+  doors.current = { openFull, openSetup, close, stayOpen };
 
-  const alone = example || size === "screensaver";
+  // Only the wall can ask who's there.
+  const alone = example || size === "screensaver" || size === "setup";
 
   // As text, so the view is only drawn again when a value really changes.
   const values = JSON.stringify(fillSettings(settingsOf(module, view), settings));
@@ -65,6 +67,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
         return api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body);
       },
       openFull: (given) => doors.current.openFull(given),
+      openSetup: () => doors.current.openSetup?.(),
       opened: opened ?? null,
       stayOpen: (stay) => {
         if (!gone) doors.current.stayOpen?.(stay);

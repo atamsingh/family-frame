@@ -3,7 +3,7 @@ import type { Look, Style } from "./themes.ts";
 
 /** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
 
-/** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame, "screensaver" covers the whole screen, "away" is a page on /m. */
+/** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame, "screensaver" covers the whole screen, "setup" is a page in Settings, "away" is a page on /m. */
 export type Size = string;
 
 export interface ViewDef {
@@ -83,9 +83,8 @@ export interface Manifest {
   version: string;
   contract: 1;
   views: ViewDef[];
-  /** For each tile. What the whole module needs, such as an account, belongs in its setup screen. */
+  /** For each tile. What the whole module needs, such as an account, belongs in its "setup" view. */
   settings: SettingDef[];
-  setup: boolean;
   models: ModelDef[];
   keys: KeyDef[];
   helpers: HelperDef[];
@@ -197,11 +196,14 @@ export interface ViewFrame {
   openFull(opened?: unknown): void;
   /** In a full page: what the tile gave to openFull, or null. */
   opened: unknown;
+  /** Opens this module's setup screen, in Settings. Does nothing without one. */
+  openSetup(): void;
   /**
    * A full page goes back to the wall when nobody has touched the screen for two minutes, or ten with something half
    * written. `true` keeps it open, like while a film plays, until `false` or until it's closed.
    */
   stayOpen(stay: boolean): void;
+  /** From a full page to the wall, or from the setup screen to where it was opened. */
   close(): void;
   onRefresh(handler: () => void): void;
   /**

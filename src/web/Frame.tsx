@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { FrameState } from "../contract.ts";
-import { boxOf, fitGrid, fullView, gridFor, isPlaced, onBar, screensaverOf, wallFor } from "../layout.ts";
+import type { FrameState, InstalledModule } from "../contract.ts";
+import { boxOf, fitGrid, fullView, gridFor, isPlaced, onBar, screensaverOf, setupView, wallFor } from "../layout.ts";
 import { ApiError, api, goLive, refreshAll } from "./api.ts";
 import { AS_IT_IS, pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
@@ -15,6 +15,8 @@ import { WhoButton, WhoDialog } from "./WhoDialog.tsx";
 
 /** Not a module's id, which can't have a #. */
 const SAVER = "#screensaver";
+/** In front of the id of the module that's being set up. */
+const SETUP = "#setup ";
 
 /**
  * The page's own size. Not innerWidth: a touch browser zooms out to fit anything too wide and then reports that wider
@@ -34,7 +36,7 @@ function useScreen() {
 export function Frame({ person, onSignedOut }: { person: { id: string; name: string }; onSignedOut(): void }) {
   const [frame, setFrame] = useState<FrameState | null>(null);
   const [online, setOnline] = useState(true);
-  /** "settings", "builder", SAVER, or the id of the module whose full page is open. */
+  /** "settings", "builder", SAVER, SETUP and a module's id, or the id of the module whose full page is open. */
   const [open, setOpenOnly] = useState<string | null>(null);
   /** The tile that opened it, if one did, or "settings" for a builder opened from there. */
   const [opener, setOpener] = useState<string | null>(null);
@@ -47,6 +49,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
     setOpenOnly(page);
     setOpener(tile);
   };
+  /** Back to the full page that opened the setup screen, if one did. */
+  const comeBack = useRef<(() => void) | undefined>(undefined);
   const screen = useScreen();
   useFonts(frame?.themes);
   const look = useTheme(frame);
@@ -87,8 +91,9 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
     if (!pageOpen) return;
     stir();
     const timer = setInterval(() => {
-      if (staying.current) return stir();
-      const page = document.querySelector(".page > .module-host")?.shadowRoot;
+      const page = document.querySelector(":is(.page, .setup) > .module-host")?.shadowRoot;
+      // From a setup screen, someone may have gone on to the rest of Settings, which stays.
+      if (staying.current || (!page && open.startsWith(SETUP))) return stir();
       if (!alwaysHere() && idleFor() > (isWriting(page) ? HOME_WRITING : HOME)) setOpen(null);
     }, 5000);
     return () => clearInterval(timer);
@@ -111,7 +116,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   // On the root as well, where the theme's own values that depend on the cell are worked out.
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
-  if (open === "settings") return <Settings frame={frame} look={look} person={person} onArrange={() => setOpen("builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
+  const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), onBack: comeBack.current } : undefined;
+  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} onArrange={() => setOpen("builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
   if (open === "builder") return <Builder frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;
@@ -126,6 +132,13 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   const opened = open ? byId.get(open) : undefined;
   const openedView = opened && fullView(opened);
   const close = () => setOpen(null);
+  /** A page is there again afterwards, as it was. */
+  const openSetup = (m: InstalledModule, page = false) => {
+    if (!setupView(m)) return;
+    const [tile, given] = [opener, handed.current];
+    comeBack.current = page ? () => setOpen(m.id, tile, given) : undefined;
+    setOpen(SETUP + m.id);
+  };
   const saving = open === SAVER && saver;
   const tiles = frame.tiles.filter(isPlaced).filter((t) => byId.get(t.module)?.views.some((v) => v.id === t.view));
   // Opened from the bar, a page shows what the module's first tile on the wall does.
@@ -144,7 +157,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
             >
               <ModuleView
                 module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings}
-                openFull={(given) => fullView(m) && setOpen(m.id, t.id, given)} close={close}
+                openFull={(given) => fullView(m) && setOpen(m.id, t.id, given)} openSetup={() => openSetup(m)} close={close}
               />
             </section>
           );
@@ -168,7 +181,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
         <div class="page" style={pageVars(look)}>
           <ModuleView
             key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={cols} rows={rows} cell={cell} settings={from?.settings}
-            openFull={() => {}} close={close} opened={handed.current} stayOpen={(stay) => (staying.current = stay)}
+            openFull={() => {}} openSetup={() => openSetup(opened, true)} close={close} opened={handed.current} stayOpen={(stay) => (staying.current = stay)}
           />
         </div>
       )}

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
-import { addView, arrange, boxOf, isPlaced, onBar, parseSize, type Placed, settle, tileSizes, wallFor } from "../layout.ts";
+import { addView, arrange, boxOf, isPlaced, onBar, parseSize, type Placed, setupView, settle, tileSizes, wallFor } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
-import { type Worn, tileVars } from "../themes.ts";
+import { type Worn, pageVars, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
 import { BarPanel } from "./BarPanel.tsx";
 import { Icon, ModuleIcon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { ScreenPanel } from "./ScreenPanel.tsx";
+import { SetupPage } from "./SetupPage.tsx";
 import { TileSettings } from "./TileSettings.tsx";
 
 interface Drag {
@@ -71,6 +72,8 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   const [message, setMessage] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** The module whose setup is open on top, so the wall being arranged stays as it is. */
+  const [settingUp, setSettingUp] = useState<string | null>(null);
   const lastChange = useRef<string | null>(null);
   const start = useRef<{ x: number; y: number; tile: Placed } | null>(null);
   const [room, roomSize] = useSize();
@@ -188,8 +191,16 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   const pickedModule = pickedTile && frame.modules.find((m) => m.id === pickedTile.module);
   const pickedSettings = pickedTile && pickedModule ? settingsOf(pickedModule, pickedTile.view) : [];
 
+  const beingSetUp = frame.modules.find((m) => m.id === settingUp && setupView(m));
+
   return (
-    <div class="builder">
+    <>
+    {beingSetUp && (
+      <div class="behind over">
+        <div class="settings" style={pageVars(look)}><main><SetupPage module={beingSetUp} back="Arrange the wall" onBack={() => setSettingUp(null)} /></main></div>
+      </div>
+    )}
+    <div class="builder" inert={!!beingSetUp}>
       <header>
         {leaving ? (
           <>
@@ -266,6 +277,12 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
                 <TileSettings key={pickedTile.id} module={pickedModule.id} tile={pickedTile.id} defs={pickedSettings} values={fillSettings(pickedSettings, pickedTile.settings)} onChange={(id, v) => setSetting(pickedTile, id, v)} />
               </section>
             )}
+            {setupView(pickedModule) && (
+              <section>
+                <h3>For all of {pickedModule.name}</h3>
+                <button class="quiet onward" onClick={() => setSettingUp(pickedModule.id)}>Set up {pickedModule.name} <Icon name="next" /></button>
+              </section>
+            )}
             <section>
               <h3>Size</h3>
               <div class="tabs" role="group" aria-label="Size">
@@ -324,5 +341,6 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
         )}
       </aside>
     </div>
+    </>
   );
 }
