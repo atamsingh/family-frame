@@ -77,7 +77,7 @@ by then it's someone else at the wall.
 | `frame.settings` | This tile's settings, with the defaults filled in |
 | `frame.example` | `true` while people are choosing between views. Show made-up data then if you'd be empty. Never do that when it's `false` |
 | `frame.call(path, body)` | Asks your server half, and gives you its JSON. A GET, or a POST when there's a body. Fails with the server's `error` message |
-| `frame.onRefresh(handler)` | Runs when your server half calls `rails.refresh()`, and after a lost connection comes back |
+| `frame.onRefresh(handler)` | Runs when your server half calls `rails.refresh()`, and after a lost connection comes back. It stops by itself when the view goes away |
 | `frame.who()` | Who is using this screen. [More below](#people-and-days) |
 | `frame.pick(question)` | Choose someone, for something that's already there |
 | `frame.people()` | The family, each with an `id`, `name` and `color`. At once, not a promise |
@@ -145,6 +145,14 @@ can reach a module, and its own [helpers](#helpers).
 
 There's no scheduler: use `setInterval`, and catch up after a sleep. Keep nothing on disk, because cloud hosts wipe it.
 Reading is from memory and free; every write goes to the database.
+
+`server.js` is one file that can only `import` what comes with Node, not other files of yours. To use a library, bundle it in, and
+keep its licence text next to it. It shares one program with the frame and every other module, so a loop without an end or a file that
+takes all the memory stops everything. Do heavy work on things from outside in a `worker_threads` worker made from text, with a time
+limit and `resourceLimits`, and never read something without a limit on its size.
+
+Answers aren't compressed for you. If you send more than a few kB often, compress it yourself with `node:zlib` when the request's
+`accept-encoding` allows it.
 
 **What you saved can come back with its fields in another order**, so don't compare it as text with `JSON.stringify`. Compare
 the fields, or build both objects the same way first.
@@ -298,8 +306,9 @@ await rails.store.put(`calendar:${id}`, { name, group }); // everything that isn
 - **Save the secret first and the rest after it.** If `put` fails, its message says why and is meant for people: a frame without
   `KEYS_SECRET` can't keep any. Pass it on.
 - **`get` can fail too**, when the frame's secret has changed. Then people have to paste it again, so say which one.
-- **A link someone types can point anywhere**, also at the computer the frame runs on. Only accept `https`, don't show what came
-  back when it isn't what you expected, and stop reading after a few MB.
+- **A link someone types can point anywhere**, also at the computer the frame runs on or the network it's in. Only accept `https`, and
+  check that again after every redirect. Look the name up yourself, refuse private addresses, and connect to exactly the address you
+  checked. Limit the time and the size, counted after unpacking. Don't show what came back when it isn't what you expected.
 
 
 ## Screensavers
@@ -421,7 +430,7 @@ module that wrote it is gone. **Events** are for what just happened, like the do
 | `rails.on(type, handler)` | Hears events. The handler gets `{ type, from, at, data }`. Call it inside `start`, so nothing is missed |
 
 - **Say what you use** in `reads`, `writes`, `emits` and `listens`. Anything else is refused.
-- **Changes are events too.** If you read `calendar.entry`, you can listen for `calendar.entry.set`, whose data is
+- **Changes are events too.** If `calendar.entry` is in your `reads`, you can use `rails.on` without adding anything to `listens`, for `calendar.entry.set`, whose data is
   `{ id, data }`, and `calendar.entry.removed`, whose data is `{ id }`.
 - **You don't hear yourself.** After your own change, call `rails.refresh()`.
 - **An event can arrive twice**, so handling it again must be harmless. After a stop, you get what you missed.
@@ -434,6 +443,6 @@ Any module can use these, and the frame checks their data. Anything else must st
 
 | Type | Data |
 |---|---|
-| `calendar.entry` | `title`, and `start` like `2027-01-12T10:00` or `2027-01-12`. Optional: `end`, and `allDay` as `true` or `false` |
+| `calendar.entry` | `title`, and `start` like `2027-01-12T10:00` or `2027-01-12`, in the family's time zone. Optional: `end`, and `allDay` as `true` or `false`. With `allDay`, `end` is the last day itself, not the day after |
 
 If a type would be useful to several modules, suggest adding it here.

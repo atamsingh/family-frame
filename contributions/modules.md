@@ -204,9 +204,10 @@ To set up a frame for this quickly, sign in once and paste this in the browser's
 
 ```js
 const send = (method, path, body) => fetch(`/api/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
-await send("POST", "people", { name: "Sam", color: "#b4552d" }); // one of the colours in src/people.ts
+await send("POST", "people", { name: "Sam", color: "#b4552d" }); // or #2f7d6b, #5b5fc7, #a23b72, #8a6d1a, #2b6cb0, #3f7d3a, #c0392b, #7a4fb5, #5d6470
 await send("PUT", "timezone", { timezone: "Asia/Kolkata" });
 await send("POST", "modules", { link: "http://localhost:4801/my-module" }); // also puts its first view on the wall
+await send("POST", "modules/my-module/update"); // after you change your files
 const { grid, screen, bar } = await fetch("/api/frame").then((r) => r.json());
 await send("PUT", "layout", { grid, screen, bar, tiles: [{ id: "one", module: "my-module", view: "tile", size: "6x4", x: 0, y: 0, settings: {} }] }); // the whole wall
 await send("PUT", "theme", { theme: "blocks" });
