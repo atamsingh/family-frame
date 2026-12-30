@@ -54,13 +54,15 @@ export interface ModelDef {
   for: string;
   /** Whether the module is useful without it. */
   optional: boolean;
-  /** "json" when it needs answers in an exact shape. */
-  needs: "json"[];
+  /** What the model has to be able to do: "json" for answers in an exact shape, "pictures" to look at them, "tools" for `work`. */
+  needs: AiSkill[];
   /** How good a model it takes, to help people choose by budget. */
   size: "small" | "large";
   /** A model that works well, by service. */
   suggest: Partial<Record<Service, string>>;
 }
+export const AI_SKILLS = ["json", "pictures", "tools"] as const;
+export type AiSkill = (typeof AI_SKILLS)[number];
 /** A key for anything that isn't AI. The module gets it as it is. */
 export interface KeyDef {
   id: string;
@@ -94,11 +96,16 @@ export interface ActionDef {
   /** JSON Schema of an object. A text property with the format "person" takes a name and gives the module an id. */
   input: Record<string, any>;
 }
-/** What an action returns to show pictures, instead of plain JSON. `data` is base64. */
+/** `data` is base64. */
+export interface Picture {
+  type: "image/jpeg" | "image/png" | "image/webp";
+  data: string;
+}
+/** What an action returns to show pictures, instead of plain JSON. */
 export interface Pictures {
   /** What's in them, like which camera and when. */
   text: string;
-  pictures: { type: "image/jpeg" | "image/png" | "image/webp"; data: string }[];
+  pictures: Picture[];
 }
 /** Which assistant did something, and for whom. */
 export interface Actor {
@@ -119,6 +126,46 @@ export interface Askable {
   description: string;
   input: Record<string, any>;
 }
+/** Something AI can do while it works. */
+export interface Tool {
+  name: string;
+  description: string;
+  /** JSON Schema of an object. */
+  input: Record<string, any>;
+  /** Does it, and gives the answer: any JSON. An error's message goes to the AI, which can try something else. */
+  run(input: any): unknown;
+}
+/** An action of another module that people let this one use, ready to hand to `work`. */
+export type ModuleTool = Askable & Tool & { kind: ActionKind };
+
+export const TAKES = ["pictures", "text", "json"] as const;
+/** Where things outside the frame can send something to a module, once people have made a key for them. */
+export interface AddressDef {
+  id: string;
+  /** For people: what it's for, and what happens with what arrives. */
+  for: string;
+  takes: (typeof TAKES)[number][];
+  /** A short address of its own, like "photos" for /photos. When another module has it already, the usual one is used. */
+  path: string | null;
+  /** The question over a field where people say more about a sender, for the module. Without it there's no field. */
+  note: string | null;
+}
+/** What arrived at one of a module's addresses. */
+export interface Parcel {
+  text: string;
+  pictures: Picture[];
+  /** Undefined when it wasn't JSON. */
+  json?: unknown;
+  from: {
+    /** Stays the same when people change its name. */
+    id: string;
+    name: string;
+    /** Who made its key: a person's id. */
+    person: string;
+    /** What they wrote about it, or "". */
+    note: string;
+  };
+}
 
 export interface Manifest {
   id: string;
@@ -136,6 +183,9 @@ export interface Manifest {
   actions: ActionDef[];
   /** Whether it uses `rails.look`. */
   looks: boolean;
+  /** Whether it uses `rails.tools`. */
+  uses: boolean;
+  addresses: AddressDef[];
   /** Shared state types. */
   reads: string[];
   writes: string[];
@@ -160,14 +210,33 @@ export interface StreamEvent<T = unknown> {
   data: T;
 }
 
-/** What server.js gets: `export default async function start(rails) { … return { fetch, stop } }`. */
+export interface Asking {
+  /** What the model should be or know, before the prompt. */
+  system?: string;
+  /** For it to look at. At most 6, and 7 MB each. */
+  pictures?: Picture[];
+}
+/** What AI did while it worked. */
+export interface Worked {
+  /** What it said at the end. */
+  text: string;
+  /** Each tool it used, in order, with the answer or what went wrong. */
+  did: { name: string; input: any; answer?: unknown; error?: string }[];
+  /** False when it was stopped because it needed too many rounds. */
+  done: boolean;
+}
 /** One of a module's AI jobs, with the key and model people chose for it. */
 export interface Model {
   /** Whether a key and a model have been chosen. */
   ready: boolean;
-  text(prompt: string, options?: { system?: string }): Promise<string>;
+  text(prompt: string, options?: Asking): Promise<string>;
   /** An answer in exactly this shape, given as JSON Schema. Every property is always filled in. */
-  json(prompt: string, schema: object, options?: { system?: string }): Promise<any>;
+  json(prompt: string, schema: object, options?: Asking): Promise<any>;
+  /**
+   * Lets it use tools until it's done. Each round is a question that costs money: 8 at most, or `rounds`, up to 20. When
+   * it fails halfway, the error's `did` says what was done already.
+   */
+  work(prompt: string, options: Asking & { tools: Tool[]; rounds?: number }): Promise<Worked>;
 }
 
 /** One of a module's helpers. Views get onRefresh when it connects or goes away. */
@@ -179,6 +248,7 @@ export interface Helper {
   on(handler: (body: any) => unknown): void;
 }
 
+/** What server.js gets: `export default async function start(rails) { … return { fetch, stop } }`. */
 export interface ServerRails {
   store: {
     get(key: string): Promise<unknown>;
@@ -217,6 +287,11 @@ export interface ServerRails {
   looks(): Promise<Askable[]>;
   /** Asks one of them, and gives its answer. An error's message is written for people. */
   look(name: string, input?: object): Promise<any>;
+  /**
+   * What people let this module do with the others, like they choose for an assistant. Nothing until they have. Needs
+   * `"uses": true`. `for` is who it's done for, like a parcel's `from.person`.
+   */
+  tools(options?: { for?: string }): Promise<ModuleTool[]>;
   /** Tells this module's open views to redraw. */
   refresh(): void;
 }
@@ -226,6 +301,8 @@ export interface ModuleServer {
   fetch?(request: Request): Response | Promise<Response>;
   /** One for each of "actions", by id. What it returns is the answer, any JSON. An error's message goes to the assistant. */
   actions?: Record<string, (input: any, by: Actor) => unknown>;
+  /** One for each of "addresses", by id. What it returns is one short line for the sender. So is an error's message. */
+  addresses?: Record<string, (parcel: Parcel) => unknown>;
   stop?(): unknown;
 }
 
@@ -394,7 +471,7 @@ export interface SavedKey {
 /** Something a module asks for, and what was chosen. */
 export type ModuleNeed = { id: string; for: string; optional: boolean; key: string | null } & (
   | { kind: "key" }
-  | { kind: "model"; size: "small" | "large"; json: boolean; suggest: Partial<Record<Service, string>>; model: string | null; using: string | null }
+  | { kind: "model"; size: "small" | "large"; needs: AiSkill[]; suggest: Partial<Record<Service, string>>; model: string | null; using: string | null }
 );
 
 /** A key that lets an assistant use the frame. The key itself is shown once. */
@@ -414,6 +491,23 @@ export interface AccessKey {
   /** About when it was last used. */
   used: string | null;
 }
+/** What someone chose for an assistant, or for a module that uses others: how much it may do, and with which modules. */
+export type Allowed = Pick<AccessKey, "can" | "without" | "also">;
+
+/** Minutes between two things from one sender that are let through. 0 is all of them. */
+export const EVERY = [0, 5, 15, 60, 240];
+/** Something outside that may send to one of a module's addresses. Its key is shown once. */
+export interface Sender {
+  id: string;
+  name: string;
+  note: string;
+  person: string;
+  every: number;
+  ending: string;
+  used: string | null;
+}
+/** `at` is where to send to, like "/in/photos". */
+export type ModuleAddress = AddressDef & { at: string; senders: Sender[] };
 
 /** "new": it has no connection code yet. "away": it has one, but it isn't connected now. */
 export type ModuleHelper = HelperDef & { state: "new" | "away" | "connected" };
@@ -443,6 +537,11 @@ export interface InstalledModule {
   actions: Pick<ActionDef, "id" | "title" | "kind" | "private">[];
   /** Whether it can ask other modules what they know. */
   looks: boolean;
+  /** Whether it can use other modules, as far as people let it. */
+  uses: boolean;
+  /** What they let it do; null until they've chosen. */
+  may: Allowed | null;
+  addresses: ModuleAddress[];
   /** How much AI it has used this month: questions, and tokens in and out. */
   usage: { asked: number; in: number; out: number } | null;
   /** Why its server half isn't running, if it isn't. */

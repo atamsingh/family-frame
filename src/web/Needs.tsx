@@ -46,7 +46,7 @@ function Need({ module: m, need: n, keys, onAddKey }: { module: InstalledModule;
           </select>
         ) : <button class="quiet" onClick={onAddKey}>Add {n.kind === "model" ? "an AI key" : "a key"}</button>}
         {n.kind === "model" && chosen && chosen.service !== "other" && (
-          <ModelField key={chosen.id} keyId={chosen.id} service={chosen.service} value={n.model} usual={usual} json={n.json} suggested={suggested} onPick={(model) => pick({ key: chosen.id, model })} />
+          <ModelField key={chosen.id} keyId={chosen.id} service={chosen.service} value={n.model} usual={usual} needs={n.needs} suggested={suggested} onPick={(model) => pick({ key: chosen.id, model })} />
         )}
         {error && <p class="error" role="alert">{error}</p>}
       </div>

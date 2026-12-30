@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Access, Allowed } from "./access.ts";
+import type { Allowed } from "../contract.ts";
+import type { Access } from "./access.ts";
 import { Problem } from "./errors.ts";
 
 /**

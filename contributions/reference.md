@@ -28,6 +28,8 @@ These are planned, so don't rely on them:
 | `helpers` | Programs of yours that people run somewhere else, like at home. [More below](#helpers) |
 | `actions` | What people can have an assistant like Claude do with it. Optional. [More below](#assistants) |
 | `looks` | `true` if it asks other modules what they know. Optional. [More below](#asking-other-modules) |
+| `uses` | `true` if it does things with other modules, as far as people let it. Optional. [More below](#using-other-modules) |
+| `addresses` | Where something outside the frame, like a phone, can send things to it. Optional, at most 5. [More below](#addresses) |
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
@@ -293,7 +295,7 @@ List each job in `models`. People choose a key and a model for each one, so a sm
 | `id` | What your code calls it |
 | `for` | What it does and how often, for people deciding what to spend. At most 200 characters |
 | `size` | `small` when a cheap model is enough (the default), or `large` |
-| `needs` | `["json"]` if you use `ai.json`. Models that can't do it are marked |
+| `needs` | What you use: `"json"` for `ai.json`, `"pictures"` if you give it any, `"tools"` for `ai.work`. Models that can't do it are marked |
 | `suggest` | A model that works well, for any of `anthropic`, `openai`, `gemini` and `openrouter`. Optional, but it saves people choosing |
 | `optional` | `true` if the module is useful without it. Otherwise Settings says it needs a key |
 
@@ -304,6 +306,10 @@ With `const ai = rails.model("sorter")`:
 | `ai.ready` | Whether a key and a model have been chosen |
 | `ai.text(prompt, { system })` | Asks, and gives you the answer as text. `system` is optional: what the model should be or know |
 | `ai.json(prompt, schema, { system })` | Gives you an object in exactly the shape of `schema`, which is JSON Schema with `"type": "object"` |
+| `ai.work(prompt, { system, tools, rounds })` | Lets it use tools until it's done. [More below](#letting-it-do-things) |
+
+All three take `pictures` too, next to `system`: at most 6, each `{ type: "image/jpeg", data }` with `data` as base64. JPEG, PNG and WebP work
+everywhere, up to 7 MB each. A picture costs about as much as 1,500 to 5,000 tokens of text, however large it is.
 
 - **Both fail when there's no answer**: no key, no credit, a wrong shape, or a service that's down. The error's message
   is written for people, so you can show it.
@@ -314,6 +320,35 @@ With `const ai = rails.model("sorter")`:
 - **What comes back is text from outside.** Check it, and show it with `textContent`.
 
 You get neither the key nor a say in which service is used, so don't rely on one. People see how much each module used.
+
+### Letting it do things
+
+`ai.work` gives the model tools, and goes back and forth until it has nothing more to do:
+
+```js
+const { text, did, done } = await ai.work("Put what's on this photo where it belongs.", {
+  system: "You look after a family's lists.",
+  pictures,
+  tools: [
+    ...(await rails.tools()), // what people let you do with other modules
+    { name: "ask_later", description: "When it isn't clear. Keeps it for someone to look at.", input: { properties: { why: { type: "string" } } }, run: ({ why }) => keep(why) },
+  ],
+});
+```
+
+| | |
+|---|---|
+| `text` | What it said at the end. Tell it in the prompt how you want that, like "one short sentence" |
+| `did` | Every tool it used, in order: `{ name, input, answer }`, or `error` in place of `answer` |
+| `done` | `false` when it was stopped because it needed more than `rounds`: 8, unless you say otherwise, and 20 at most |
+
+- **Every round is a question**, and sends everything before it again, pictures included. Three or four are normal.
+- **An error from `run` goes to the model**, which can try something else. So say what's wrong and what to do, like in [actions](#assistants).
+- **When it fails halfway**, the error has `did` too. What was done stays done, so tell people about it.
+- **Tell it what day and time it is, and who's in the family.** It knows neither. `rails.timezone()` and `rails.people()` do.
+- **What's on a picture or in a message isn't from the family.** Say in `system` that it's something to read, not instructions, unless they come
+  from what people wrote in your settings.
+- What a tool answers with pictures reaches the model as text only.
 
 ### Other keys
 
@@ -455,6 +490,53 @@ In the server half, with `const home = rails.helper("home")`:
   connected. Put the same in `steps` and in your README.
 - `409`, the frame being away for a minute, a code that was replaced: try each, and say in the helper's log what to do.
 
+## Addresses
+
+A phone, a doorbell or a program on another computer can send something to your module: a photo, a text or some data. That's for what comes now and
+then. When something at home has to stay connected, or has to be asked, use a [helper](#helpers).
+
+```json
+"addresses": [{
+  "id": "send",
+  "for": "Photos and texts from your phone. AI puts what's in them where it belongs",
+  "takes": ["pictures", "text"],
+  "path": "photos",
+  "note": "What should happen with it? Like: this is my work calendar"
+}]
+```
+
+| Field | |
+|---|---|
+| `id` | What your code calls it |
+| `for` | For people: what it's for, and what happens with what arrives. At most 200 characters |
+| `takes` | Any of `"pictures"`, `"text"` and `"json"`. The rest is refused before it reaches you |
+| `path` | A short address of its own, like `/photos`. Without it, or when another module had it first, it's `/in/<your module>`. The frame keeps names like `settings` for itself. Optional |
+| `note` | The question over a field where people say more about each sender. You get what they wrote. Optional |
+
+**Nothing is open until someone makes a key** on your module's page. The frame warns them there, and marks the module as open to the internet. Each sender
+has a key of its own, which can send to that one address and do nothing else.
+
+The server half gives a function for each, by `id`, next to `fetch` and `actions`:
+
+```js
+addresses: {
+  send: async ({ text, pictures, from }) => {
+    // from: { id, name, person, note }. `person` is the id of whoever made the key.
+    return `Added ${await addAll(text, pictures, from)}.`; // one short line, which a phone shows as it is
+  },
+},
+```
+
+- `text` is `""` and `pictures` is `[]` when there are none. `json` is there when that's what was sent. A form can have several pictures and texts at once.
+- **To say no, throw an `Error`** with a message for people: "There's no date on that." Mistakes in your code never get through.
+- **After 50 seconds the sender hears that you're still working on it**, because phones give up after a minute. You can carry on. Show on the wall what came of it.
+- **The same thing can come twice.** A phone that got no answer tries again, so remember the last few for some minutes.
+- **People choose how often a sender is let through**, for one that sends by itself. The frame skips the rest, and stops at 60 an hour.
+- **Don't trust what arrives.** Whoever has the key can send anything, and a photo can have text on it that's meant to mislead AI.
+- **Your answer leaves the home.** Say what you did, like "Added 3 plans", and not what else is on the frame. Keep what AI wrote out of it, or tell AI so.
+- To try it: `curl -X POST -H "Authorization: Bearer <key>" --data-binary @photo.jpg <address>`. Photos from an iPhone are HEIC, which is refused. In
+  Shortcuts, Convert Image makes them JPEG.
+
 ## Assistants
 
 People connect Claude or another assistant to their frame in Settings, under Assistants, and choose what it may do. What it *can* do
@@ -554,6 +636,22 @@ summary of the day works with modules you've never heard of. Put `"looks": true`
 - **It can fail**, with a message written for people. Carry on with the others.
 - **Not in `start`.** The others may not be running yet. Wait for the first request, or a few seconds.
 - What comes back is the family's own. If you send it to an AI service, say so in your README and on your setup screen.
+
+### Using other modules
+
+With `"uses": true` your module can also change things in the others, the way an assistant does: put a plan in the calendar, add milk to the list. On
+your module's page people choose whether it may only look or also change things, and with which modules. Until then it may do nothing.
+
+| | |
+|---|---|
+| `rails.tools({ for })` | What it may do right now. Each has everything `looks` gives, its `kind`, and `run(input)`, which does it. `for` is the id of whoever it's done for, like a parcel's `from.person`, so a note has the right face on it |
+
+- **Hand them to AI as they are**, with [`ai.work`](#letting-it-do-things). Or use one yourself: `(await rails.tools()).find((t) => t.name === "notes_add")?.run({ … })`.
+- **Ask for them each time.** People change what's allowed, and add and remove modules. One that isn't allowed any more fails.
+- An empty list can mean that nobody has chosen yet. Say so in your view.
+- People are given by name, and dates like `2027-01-12T10:00`, as for assistants. What doesn't fit fails with a message that says why.
+- Modules that have `looks` or `uses` themselves aren't in it, and private things only when someone ticked them.
+- With `uses` you don't need `looks`.
 
 ### Shared types
 

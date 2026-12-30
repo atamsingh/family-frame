@@ -3,6 +3,7 @@ import type { FrameState, InstalledModule, Newer } from "../contract.ts";
 import { hasSize, parseSize, screensaverView, setupView, tileSizes } from "../layout.ts";
 import { dress } from "../themes.ts";
 import { api } from "./api.ts";
+import { Addresses, Uses } from "./Reach.tsx";
 import { HelperList } from "./HelperList.tsx";
 import type { KeyList } from "./KeysPage.tsx";
 import { Needs } from "./Needs.tsx";
@@ -65,6 +66,8 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensa
       {setupView(m) && <button class="quiet onward" onClick={onSetup}>Set up {m.name} <Icon name="next" /></button>}
       <Needs module={m} keys={keys} onAddKey={onAddKey} />
       <HelperList module={m} />
+      <Uses key={JSON.stringify(m.may)} module={m} modules={frame.modules} />
+      <Addresses module={m} />
 
       <div class="about">
         {view && (

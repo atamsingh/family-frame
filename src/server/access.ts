@@ -1,21 +1,22 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import type { AccessKey, ActionDef } from "../contract.ts";
+import type { AccessKey, ActionDef, Allowed } from "../contract.ts";
 import { toolName } from "./actions.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
 
 const PREFIX = "ff_";
+/** Something that sends to a module, from senders.ts. Easy to tell from an assistant's when someone finds one. */
+export const SENDS = "ff_send_";
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 const LENGTH = 40; // 238 bits
 const MOST = 30;
 const PER_MINUTE = 120;
 const DAY = 24 * 60 * 60_000;
 
-const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
-const makeKey = () => PREFIX + Array.from({ length: LENGTH }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+export const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
+export const makeKey = (prefix = PREFIX) => prefix + Array.from({ length: LENGTH }, () => LETTERS[randomInt(LETTERS.length)]).join("");
 
-/** What someone chose for a key: how much it may do, and with which modules. */
-export type Allowed = Pick<AccessKey, "can" | "without" | "also">;
+export const bearer = (header: string | undefined) => /^Bearer +(\S+)$/i.exec(header ?? "")?.[1];
 
 export function readAllowed(want: Record<string, unknown>): Allowed {
   const { can, without = [], also = [] } = want;
@@ -92,7 +93,7 @@ export class Access {
 
   /** Whose key this is, from an "Authorization: Bearer …" header. */
   open(header: string | undefined): AccessKey | null {
-    const given = /^Bearer +(\S+)$/i.exec(header ?? "")?.[1];
+    const given = bearer(header);
     if (!given?.startsWith(PREFIX)) return null;
     const hash = hashOf(given); // comparing hashes tells nothing about the key, however long it takes
     for (const key of this.keys.values()) if (key.hash === hash) return key;

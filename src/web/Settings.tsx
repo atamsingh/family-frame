@@ -82,8 +82,8 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
                 <li key={m.id}>
                   <button onClick={() => show(m.id)}>
                     <ModuleIcon module={m} />
-                    <span class="what"><b>{m.name}</b><small>{m.description}</small></span>
-                    {m.error ? <span class="error">Not running</span> : isWaiting(m) ? <span class="error">Needs a key</span> : m.helpers.some((h) => h.state === "new" && !h.optional) ? <span class="error">Needs its helper</span> : updates[m.id] && <span class="badge">Update</span>}
+                    <span class="what"><b>{m.name}{m.addresses.some((a) => a.senders.length) && <em class="open">Open to the internet</em>}</b><small>{m.description}</small></span>
+                    {m.error ? <span class="error">Not running</span> : isWaiting(m) ? <span class="error">Needs a key</span> : m.helpers.some((h) => h.state === "new" && !h.optional) ? <span class="error">Needs its helper</span> : m.uses && !m.may ? <span class="error">Choose what it may use</span> : updates[m.id] && <span class="badge">Update</span>}
                     <Icon name="next" />
                   </button>
                 </li>

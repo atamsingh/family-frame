@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import type { FrameState } from "../contract.ts";
-import { type Allow, AllowFields } from "./AssistantsPage.tsx";
+import type { Allowed, FrameState } from "../contract.ts";
+import { AllowFields } from "./AssistantsPage.tsx";
 import { api } from "./api.ts";
 import { useWork } from "./parts.tsx";
 
@@ -8,7 +8,7 @@ import { useWork } from "./parts.tsx";
 export function ConnectPage({ person }: { person: { name: string } }) {
   const [asks, setAsks] = useState<{ name: string; to: string | null } | null>(null);
   const [frame, setFrame] = useState<FrameState | null>(null);
-  const [allow, setAllow] = useState<Allow>({ can: "change", without: [], also: [] });
+  const [allow, setAllow] = useState<Allowed>({ can: "change", without: [], also: [] });
   /** Someone chose, and the browser is on its way back to the app. */
   const [done, setDone] = useState(false);
   const { busy, error, run } = useWork();

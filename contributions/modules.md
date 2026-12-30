@@ -186,6 +186,9 @@ npm run build && npx tsx --import ./test/pretend-ai.ts src/server/main.ts
 
 **Something at home**, like a camera? Your module can have a [helper](reference.md#helpers): a small program people run themselves.
 
+**Something people send**, like a photo from their phone? Your module can have an [address](reference.md#addresses) for it, AI can look at
+pictures, and it can [put what it finds in other modules](reference.md#using-other-modules).
+
 ## 7. Share with other modules
 
 Modules never call each other. They share through the frame, by naming what they share: one module writes a

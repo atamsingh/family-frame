@@ -34,7 +34,7 @@ test("the reference names everything a module can use", () => {
   const services = Object.keys(SERVICES);
   const missing = [
     ...members("Model").map((m) => `\`ai.${m}`), ...members("ModelDef").map((m) => `\`${m}\``), ...members("Helper").map((m) => `\`home.${m}`), ...services.map((m) => `\`${m}\``),
-    ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").filter((m) => m !== "actions").map((m) => `\`${m}(`), ...members("ActionDef").map((m) => `\`${m}\``), ...members("Pictures").filter((m) => !m.includes(".")).map((m) => m), ...members("Actor").map((m) => `\`by.${m}\``),
+    ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").filter((m) => m !== "actions" && m !== "addresses").map((m) => `\`${m}(`), ...members("ActionDef").map((m) => `\`${m}\``), ...members("Pictures").filter((m) => !m.includes(".")).map((m) => m), ...members("Actor").map((m) => `\`by.${m}\``), ...[...members("AddressDef"), ...members("Worked")].map((m) => `\`${m}\``), ...members("Parcel").filter((m) => !m.includes(".")),
     ...[...members("Manifest"), ...settings, ...Object.keys(SHARED_TYPES), ...COLORS, ...Object.keys(STYLES)].map((m) => `\`${m}\``),
   ].filter((name) => !reference.includes(name));
   assert.deepEqual(missing, []);
