@@ -65,6 +65,17 @@ full pages, are for touch.
 - A newly installed module goes on the wall by itself if there's room. One that's removed and installed again goes back
   where it was.
 
+### The phone
+
+`/m` is the frame on someone's own phone: the same app and the same data, with a home page and an icon bar at the bottom.
+
+- **The home page is arranged like the wall**, in the same builder, with the same views, settings and text size. It's always 6 cells wide,
+  so letters are as large as in a tile on a wall seen from close by, and it scrolls, so there's always room. Empty rows close up.
+- **It's separate from the wall.** Until someone arranges it, it follows the wall: one tile of each module, in the same order.
+- **Everything else is a page**, the module's `away` or else its `full`. The phone's own way back goes to the home page.
+- **It's always one person's.** Modules that ask who's there get whoever signed in. Nothing closes by itself and there's no screensaver.
+- There's one home page for now, because there's one login. Links that let someone else's phone in, with only some of the pages, come later.
+
 ### Back to the wall
 
 - A page that's left open goes back to the wall, so the wall is what people see when they walk by. After two minutes without a touch,
@@ -209,8 +220,7 @@ Settings.
   uses the same previews.
 - Four sizes are special:
   - **`full`** is a full page on the Frame. Having one puts the module's icon on the bar.
-  - **`away`** is a full page on `/m`. Having one puts the module's icon on the mobile icons. Any number of modules
-    can have one. The contract reserves this now; we build it later.
+  - **`away`** is a full page made for a phone. Without one, the phone shows `full`, which already has to work 6 cells wide.
   - **`screensaver`** covers the whole screen while nobody uses it.
   - **`setup`** is where people set up the whole module, in Settings.
 - At most one of each per module.
@@ -487,7 +497,7 @@ phone's Shortcut with a photo. The rails don't know what a photo is for: they gi
    installed from links: one writes shared state, the other hears the change and redraws.
 3. **Builder.** Add, move, resize and remove tiles. And the bar: its side, its icons and their order. Built.
 4. **Onboarding.** Then the friend tries it.
-5. **Real modules**, one at a time, `away` included.
+5. **Real modules**, one at a time, and [the phone](#the-phone). Built.
 6. **Home install.**
 
 Each step is checked in a browser before the next one starts.

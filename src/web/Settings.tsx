@@ -20,7 +20,9 @@ interface Props {
   person: { id: string; name: string };
   /** Opened by a module, to set itself up, and the way back to where that was. */
   start?: { module: string; back: string; onBack(): void };
-  onArrange(): void;
+  onArrange(what: "wall" | "phone"): void;
+  /** Where closing goes. */
+  home?: string;
   onClose(): void;
   onSignedOut(): void;
 }
@@ -28,7 +30,7 @@ interface Props {
 type Tab = "modules" | "themes" | "seasons" | "screensaver" | "keys" | "assistants" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
-export function Settings({ frame, look, person, start, onArrange, onClose, onSignedOut }: Props) {
+export function Settings({ frame, look, person, start, home = "the wall", onArrange, onClose, onSignedOut }: Props) {
   const [tab, setTab] = useState<Tab>("modules");
   /** The module whose page is open. */
   const [about, setAbout] = useState<string | null>(start?.module ?? null);
@@ -86,8 +88,9 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
     <div class="behind">
     <div class="settings" style={pageVars(look)}>
       <nav aria-label="Settings">
-        <button class="up" onClick={onClose}><Icon name="back" /> Back to the wall</button>
-        <button onClick={onArrange}><Icon name="wall" /> Arrange the wall</button>
+        <button class="up" onClick={onClose}><Icon name="back" /> Back to {home}</button>
+        <button onClick={() => onArrange("wall")}><Icon name="wall" /> Arrange the wall</button>
+        <button onClick={() => onArrange("phone")}><Icon name="phone" /> Arrange the phone</button>
         <button aria-current={tab === "modules" ? "page" : undefined} onClick={() => go("modules")}><Icon name="modules" /> Modules {waiting > 0 && <span class="badge" aria-label={`${waiting} to update`}>{waiting}</span>}</button>
         <button aria-current={tab === "themes" ? "page" : undefined} onClick={() => go("themes")}><Icon name="themes" /> Themes</button>
         <button aria-current={tab === "seasons" ? "page" : undefined} onClick={() => go("seasons")}><Icon name="season" /> Seasons</button>

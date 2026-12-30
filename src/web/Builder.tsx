@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, TEXT, type Tile, type ViewDef } from "../contract.ts";
-import { addView, arrange, boxOf, hasSize, isPlaced, nearestSize, onBar, parseSize, rangeOf, settle, setupView, tileSizes, wallFor, type Placed } from "../layout.ts";
+import { PHONE, addView, arrange as arrangeWall, arrangePhone, boxOf, closeUp, hasSize, isPlaced, nearestSize, onBar, parseSize, phoneOf, phoneView, rangeOf, settle, setupView, tileSizes, wallFor, type Placed } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { type Worn, pageVars, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
@@ -62,10 +62,18 @@ function Library({ modules, look, shape, verb, settings, onPick }: {
   );
 }
 
-/** `back` is where it goes when it's done, for its button. */
-export function Builder({ frame, look, back, onDone }: { frame: FrameState; look: Worn; back: string; onDone(): void }) {
+/** How large a phone's cells are drawn on a big screen, about as on the phone, and how much taller than wide it looks. */
+const PHONE_CELL = 66, PHONE_SHAPE = 2;
+/** How close to the edge of a phone's home page a tile is dragged to scroll it. */
+const NEAR = 36;
+
+/** Arranges the wall, or with `phone`, a phone's home page. `back` is where it goes when it's done, for its button. */
+export function Builder({ frame, look, back, phone = false, onDone }: { frame: FrameState; look: Worn; back: string; phone?: boolean; onDone(): void }) {
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
-  const [draft, setDraft] = useState<Layout>(() => ({ grid: frame.grid, screen: frame.screen, bar: frame.bar, tiles: frame.tiles.filter(view) }));
+  const [draft, setDraft] = useState<Layout>(() => {
+    const { bar, tiles } = phone ? phoneOf(frame) : frame;
+    return { grid: frame.grid, screen: frame.screen, bar, tiles: tiles.filter(view) };
+  });
   const [past, setPast] = useState<Layout[]>([]);
   /** The tile being changed, "bar" or "screen". */
   const [picked, setPicked] = useState<string | null>(null);
@@ -76,13 +84,25 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   /** The module whose setup is open on top, so the wall being arranged stays as it is. */
   const [settingUp, setSettingUp] = useState<string | null>(null);
   const lastChange = useRef<string | null>(null);
-  const start = useRef<{ x: number; y: number; tile: Placed } | null>(null);
+  const start = useRef<{ x: number; y: number; scrolled: number; tile: Placed } | null>(null);
   const [room, roomSize] = useSize();
 
-  const shape = wallFor(draft);
-  const { grid: whole, bar: deep } = shape;
+  const ground = useRef<HTMLDivElement>(null);
+  const { grid: whole, bar: deep, ...left } = wallFor(draft);
+  /** Where tiles can be. A phone's page is as long as what's on it. */
+  const shape = phone ? PHONE : left;
+  const arrange: typeof arrangeWall = (tiles, want, room) => (phone ? arrangePhone(tiles, want) : arrangeWall(tiles, want, room));
   const { side } = draft.bar;
-  const cell = Math.max(4, Math.floor(Math.min(roomSize.w / whole.cols, roomSize.h / whole.rows)));
+  const cell = Math.max(4, Math.floor(phone ? Math.min(roomSize.w / PHONE.cols, PHONE_CELL) : Math.min(roomSize.w / whole.cols, roomSize.h / whole.rows)));
+  /** In pixels: all that's drawn, and the part of it that tiles are on. */
+  const size = phone ? { w: PHONE.cols * cell, h: Math.min(roomSize.h, PHONE.cols * cell * PHONE_SHAPE) } : { w: whole.cols * cell, h: whole.rows * cell };
+  const area = phone ? { w: size.w, h: size.h - deep * cell } : { w: shape.cols * cell, h: shape.rows * cell };
+
+  // One that was just added, or moved with the keys, may be further down a phone's page.
+  const chosen = picked && draft.tiles.find((t) => t.id === picked);
+  useEffect(() => {
+    if (phone && chosen) ground.current?.querySelector('.spot[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [chosen && `${chosen.id} ${chosen.y}`]);
 
   /** Changes with the same `same` in a row, like typing a name, are undone together. */
   const change = (next: Partial<Layout>, same: string | null = null) => {
@@ -122,7 +142,8 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
     change({ tiles: draft.tiles.map((x) => (x.id === t.id ? { ...x, settings: { ...x.settings, [id]: value } } : x)) }, `${t.id} ${id}`);
   const setText = (t: Tile, text: number) => change({ tiles: draft.tiles.map((x) => (x.id === t.id ? { ...x, text } : x)) }, `${t.id} text`);
   const remove = (id: string) => {
-    change({ tiles: draft.tiles.filter((t) => t.id !== id) });
+    const tiles = draft.tiles.filter((t) => t.id !== id);
+    change({ tiles: phone ? closeUp(tiles) : tiles });
     setPicked(null);
   };
   /** Another view of the same module in the same place, at the nearest size it has. */
@@ -137,15 +158,22 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
 
   const down = (e: PointerEvent, tile: Placed) => {
     if (e.button !== 0) return;
+    // A finger on a phone's page scrolls it, except on the tile that's being changed. A tap picks one.
+    if (phone && e.pointerType === "touch" && picked !== tile.id) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    start.current = { x: e.clientX, y: e.clientY, tile };
+    start.current = { x: e.clientX, y: e.clientY, scrolled: ground.current!.scrollTop, tile };
     setPicked(tile.id);
     setMessage(null);
   };
   const move = (e: PointerEvent, kind: Drag["kind"]) => {
     if (!start.current) return;
     const { tile } = start.current;
-    const [dx, dy] = [e.clientX - start.current.x, e.clientY - start.current.y];
+    const on = ground.current!;
+    if (phone && drag) {
+      const { top, bottom } = on.getBoundingClientRect();
+      on.scrollTop += e.clientY < top + NEAR ? -NEAR / 3 : e.clientY > bottom - NEAR ? NEAR / 3 : 0;
+    }
+    const [dx, dy] = [e.clientX - start.current.x, e.clientY - start.current.y + on.scrollTop - start.current.scrolled];
     if (!drag && Math.hypot(dx, dy) < 6) return;
     let want: Placed;
     if (kind === "move") want = { ...tile, x: Math.round(tile.x + dx / cell), y: Math.round(tile.y + dy / cell) };
@@ -170,6 +198,11 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
     if (step && e.shiftKey) {
       const size = `${boxOf(t).w + step[0]}x${boxOf(t).h + step[1]}`;
       if (hasSize(view(t)!, size)) place({ ...t, size });
+    } else if (step && phone) {
+      // One row further may not be past the next tile yet.
+      const to = Array.from({ length: step[1] ? PHONE.rows : 1 }, (_, i) => ({ ...t, x: t.x + step[0] * (i + 1), y: t.y + step[1] * (i + 1) }));
+      const want = to.find((w) => JSON.stringify(arrange(draft.tiles, w, shape)) !== JSON.stringify(draft.tiles));
+      if (want) place(want);
     } else if (step) place({ ...t, x: t.x + step[0], y: t.y + step[1] });
     else if (e.key === "Delete" || e.key === "Backspace") remove(t.id);
     else if (e.key === "Escape") setPicked(null);
@@ -180,7 +213,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   const save = async () => {
     setSaving(true);
     try {
-      await api("PUT", "/api/layout", draft);
+      await (phone ? api("PUT", "/api/phone", { tiles: draft.tiles, bar: draft.bar }) : api("PUT", "/api/layout", draft));
       onDone();
     } catch (e) {
       setMessage((e as Error).message);
@@ -190,6 +223,8 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
 
   const shown = (drag?.result ?? draft.tiles).filter(view);
   const tray = shown.filter((t) => !isPlaced(t));
+  /** How many rows a phone's page has now, with some free ones to drag to. */
+  const long = Math.max(0, ...shown.filter(isPlaced).map((t) => boxOf(t).y + boxOf(t).h)) + 4;
   const pickedTile = draft.tiles.find((t): t is Placed => t.id === picked && isPlaced(t));
   const pickedModule = pickedTile && frame.modules.find((m) => m.id === pickedTile.module);
   const pickedSettings = pickedTile && pickedModule ? settingsOf(pickedModule, pickedTile.view) : [];
@@ -200,7 +235,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
     <>
     {beingSetUp && (
       <div class="behind over">
-        <div class="settings" style={pageVars(look)}><main><SetupPage module={beingSetUp} back="Arrange the wall" onBack={() => setSettingUp(null)} /></main></div>
+        <div class="settings" style={pageVars(look)}><main><SetupPage module={beingSetUp} back={phone ? "Arrange the phone" : "Arrange the wall"} onBack={() => setSettingUp(null)} /></main></div>
       </div>
     )}
     <div class="builder" inert={!!beingSetUp}>
@@ -214,7 +249,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
           <>
             <button class="up" onClick={() => (past.length ? setLeaving(true) : onDone())}><Icon name="back" /> Back to {back}</button>
             <button class="quiet" disabled={!past.length} onClick={undo}>Undo</button>
-            <button class="quiet" aria-pressed={picked === "screen"} onClick={() => setPicked(picked === "screen" ? null : "screen")}>Screen: {draft.screen.w} × {draft.screen.h}</button>
+            {!phone && <button class="quiet" aria-pressed={picked === "screen"} onClick={() => setPicked(picked === "screen" ? null : "screen")}>Screen: {draft.screen.w} × {draft.screen.h}</button>}
           </>
         )}
         <span class="gap" role="status">{message}</span>
@@ -222,9 +257,9 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
       </header>
 
       <div class="room" ref={room} onPointerDown={(e) => e.target === e.currentTarget && setPicked(null)}>
-        <div class="canvas" style={{ ...look.vars, "--cell": `${cell}px`, width: `${whole.cols * cell}px`, height: `${whole.rows * cell}px`, colorScheme: look.dark ? "dark" : "light" }}>
-          <div class="ground" style={{ left: `${side === "left" ? deep * cell : 0}px`, top: `${side === "top" ? deep * cell : 0}px`, width: `${shape.cols * cell}px`, height: `${shape.rows * cell}px` }}>
-          <div class="cells" onPointerDown={() => setPicked(null)} />
+        <div class={phone ? "canvas on-phone" : "canvas"} style={{ ...look.vars, "--cell": `${cell}px`, width: `${size.w}px`, height: `${size.h}px`, colorScheme: look.dark ? "dark" : "light" }}>
+          <div class="ground" ref={ground} style={{ left: `${side === "left" ? deep * cell : 0}px`, top: `${side === "top" ? deep * cell : 0}px`, width: `${area.w}px`, height: `${area.h}px` }}>
+          <div class="cells" style={phone ? { height: `${Math.max(area.h, long * cell)}px` } : {}} onPointerDown={() => setPicked(null)} />
           {shown.map((t, i) => {
             if (!isPlaced(t)) return null;
             const m = frame.modules.find((x) => x.id === t.module)!;
@@ -240,7 +275,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
                   aria-label={`${m.name}, ${box.w} by ${box.h}, column ${box.x + 1}, row ${box.y + 1}`}
                   style={{ left: `${from.x * cell + dx}px`, top: `${from.y * cell + dy}px`, width: `${box.w * cell}px`, height: `${box.h * cell}px` }}
                   onPointerDown={(e) => down(e, t)} onPointerMove={(e) => move(e, "move")} onPointerUp={up} onPointerCancel={cancelDrag}
-                  onFocus={() => setPicked(t.id)} onKeyDown={(e) => key(e, t)}
+                  onClick={() => setPicked(t.id)} onFocus={() => setPicked(t.id)} onKeyDown={(e) => key(e, t)}
                 >
                   <Preview module={m} view={t.view} size={t.size} cell={cell} look={look} settings={t.settings} text={t.text} index={i} />
                   {picked === t.id && (rangeOf(view(t)!) || tileSizes(view(t)!).length > 1) && (
@@ -258,14 +293,14 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
             class={`bar-zone ${side === "left" || side === "right" ? "upright" : ""}`} aria-label="Icon bar" aria-pressed={picked === "bar"} onClick={() => setPicked("bar")}
             style={side === "left" || side === "right" ? { [side]: 0, top: 0, height: "100%", width: `${deep * cell}px` } : { [side]: 0, left: 0, width: "100%", height: `${deep * cell}px` }}
           >
-            <span style={tileVars({ ...look, cards: undefined })}>{onBar(frame.modules, draft.bar).map((m) => <ModuleIcon key={m.id} module={m} />)}</span>
+            <span style={tileVars({ ...look, cards: undefined })}>{onBar(frame.modules, draft.bar, phone ? phoneView : undefined).map((m) => <ModuleIcon key={m.id} module={m} />)}</span>
           </button>
         </div>
       </div>
 
       <aside>
         {picked === "bar" ? (
-          <BarPanel bar={draft.bar} modules={frame.modules} onChange={(bar) => change({ bar })} onMove={(to) => reshape({ bar: { ...draft.bar, side: to } })} onDone={() => setPicked(null)} />
+          <BarPanel phone={phone} bar={draft.bar} modules={frame.modules} onChange={(bar) => change({ bar })} onMove={(to) => reshape({ bar: { ...draft.bar, side: to } })} onDone={() => setPicked(null)} />
         ) : picked === "screen" ? (
           <ScreenPanel screen={draft.screen} grid={draft.grid} onChange={reshape} onDone={() => setPicked(null)} />
         ) : pickedTile && pickedModule ? (
@@ -307,19 +342,19 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
                 />
               </section>
             )}
-            <button class="danger" onClick={() => remove(pickedTile.id)}>Take off the wall</button>
+            <button class="danger" onClick={() => remove(pickedTile.id)}>{phone ? "Take off this page" : "Take off the wall"}</button>
           </>
         ) : (
           <>
             <section>
-              <h2>Add to the wall</h2>
-              <p class="hint">Press a view to add it. Drag tiles to move them, and press one to change it.</p>
+              <h2>{phone ? "Add to the home page" : "Add to the wall"}</h2>
+              <p class="hint">Press a view to add it. {phone ? "Press a tile to change it, then drag it to move it. The page scrolls, so there's always room below." : "Drag tiles to move them, and press one to change it."}</p>
               <Library modules={frame.modules} look={look} shape={shape} verb="Add" onPick={add} />
             </section>
             {tray.length > 0 && (
               <section>
                 <h2>Doesn't fit</h2>
-                <p class="hint">Kept here until there's room. Not shown on the wall.</p>
+                <p class="hint">Kept here until there's room. Not shown {phone ? "on the phone" : "on the wall"}.</p>
                 <ul class="tray">
                   {tray.map((t) => {
                     const m = frame.modules.find((x) => x.id === t.module)!;
@@ -340,9 +375,15 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
             )}
             <section>
               <h2>Icon bar</h2>
-              <p class="hint">Move it, hide icons you don't need, or change their order.</p>
+              <p class="hint">{phone ? "Hide" : "Move it, hide"} icons you don't need, or change their order.</p>
               <button class="quiet" onClick={() => setPicked("bar")}>Change the icon bar</button>
             </section>
+            {phone && (
+              <section>
+                <h2>On your phone</h2>
+                <p class="hint">Open <b>{location.host}/m</b> in its browser and sign in. To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu.</p>
+              </section>
+            )}
           </>
         )}
       </aside>

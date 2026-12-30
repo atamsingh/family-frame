@@ -48,6 +48,8 @@ app.get("/connect", async (c, next) => {
   c.header("Referrer-Policy", "no-referrer");
   await next();
 }, serveStatic({ path: here("../../dist/index.html") }));
+// The same app, drawn for a phone, with what a phone needs to keep it on its home screen.
+app.get("/m", serveStatic({ path: here("../../dist/phone.html") }));
 app.use("*", serveStatic({ root: here("../../dist") }));
 
 const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`family frame: http://localhost:${port}`));

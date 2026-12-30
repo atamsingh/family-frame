@@ -1,42 +1,25 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { FrameState, InstalledModule } from "../contract.ts";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { InstalledModule } from "../contract.ts";
 import { boxOf, fitGrid, fullView, gridFor, isPlaced, onBar, screensaverOf, setupView, wallFor } from "../layout.ts";
-import { ApiError, api, goLive, refreshAll } from "./api.ts";
 import { AS_IT_IS, pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView, lettersOf } from "./ModuleView.tsx";
 import { Screensaver } from "./Screensaver.tsx";
 import { Settings } from "./Settings.tsx";
 import { idleFor, isLeft, isWriting, stir } from "./idle.ts";
-import { forgetRemoved } from "./saved.ts";
-import { sameThemes, useFonts, useTheme } from "./theme.ts";
-import { alwaysHere, setFamily } from "./who.ts";
+import { useFrame, useScreen } from "./useFrame.ts";
+import { alwaysHere } from "./who.ts";
 import { WhoButton, WhoDialog } from "./WhoDialog.tsx";
 
 /** Not a module's id, which can't have a #. */
 const SAVER = "#screensaver";
 /** In front of the id of the module that's being set up. */
 const SETUP = "#setup ";
-
-/**
- * The page's own size. Not innerWidth: a touch browser zooms out to fit anything too wide and then reports that wider
- * size, so after a rotation the wall would stay drawn for the old one.
- */
-function useScreen() {
-  const measure = () => ({ w: document.documentElement.clientWidth, h: document.documentElement.clientHeight });
-  const [screen, setScreen] = useState(measure);
-  useEffect(() => {
-    const watch = new ResizeObserver(() => setScreen(measure()));
-    watch.observe(document.documentElement);
-    return () => watch.disconnect();
-  }, []);
-  return screen;
-}
+const PHONE = "#phone";
 
 export function Frame({ person, onSignedOut }: { person: { id: string; name: string }; onSignedOut(): void }) {
-  const [frame, setFrame] = useState<FrameState | null>(null);
-  const [online, setOnline] = useState(true);
-  /** "settings", "builder", SAVER, SETUP and a module's id, or the id of the module whose full page is open. */
+  const { frame, online, look } = useFrame(onSignedOut);
+  /** "settings", "builder", PHONE for a phone's builder, SAVER, SETUP and a module's id, or the id of the module whose full page is open. */
   const [open, setOpenOnly] = useState<string | null>(null);
   /** The tile that opened it, if one did, or "settings" for a builder opened from there. */
   const [opener, setOpener] = useState<string | null>(null);
@@ -55,44 +38,12 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   /** Back to what opened the setup screen: the wall, or a full page. */
   const comeBack = useRef({ back: "The wall", onBack: () => {} });
   const screen = useScreen();
-  useFonts(frame?.themes);
-  const look = useTheme(frame);
-
-  /** The time zone the views were drawn with. */
-  const zone = useRef<string | null | undefined>(undefined);
-  const load = useCallback(async () => {
-    try {
-      const now = await api<FrameState>("GET", "/api/frame");
-      const moved = zone.current !== undefined && zone.current !== now.timezone;
-      zone.current = now.timezone;
-      if (setFamily(now.people) || moved) refreshAll();
-      setFrame({ ...now, themes: sameThemes(now.themes) });
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) onSignedOut();
-      else setOnline(false);
-    }
-  }, [onSignedOut]);
-
-  useEffect(() => {
-    void load();
-    return goLive(load, setOnline);
-  }, [load]);
-
-  const installed = frame?.modules.map((m) => m.id).join();
-  useEffect(() => {
-    if (installed !== undefined) void forgetRemoved(installed.split(",")).catch(() => {});
-  }, [installed]);
-
-  // A frame from before the family had a time zone gets this screen's.
-  useEffect(() => {
-    if (frame?.timezone === null) void api("PUT", "/api/timezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, first: true }).catch(() => {});
-  }, [frame?.timezone]);
 
   // A shared screen goes back to the wall by itself. On someone's own, a page stays until they close it.
   // The builder stays too: what's in it isn't saved yet.
   const home = frame?.home ?? 0;
   useEffect(() => {
-    if (!home || open === null || open === "builder" || open === SAVER) return;
+    if (!home || open === null || open === "builder" || open === PHONE || open === SAVER) return;
     stir();
     const timer = setInterval(() => {
       const page = document.querySelector(":is(.page, .setup) > .module-host")?.shadowRoot;
@@ -122,8 +73,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...comeBack.current } : undefined;
-  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} onArrange={() => setOpen("builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
-  if (open === "builder") return <Builder frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
+  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} onArrange={(what) => setOpen(what === "phone" ? PHONE : "builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
+  if (open === "builder" || open === PHONE) return <Builder key={open} phone={open === PHONE} frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;
   const { cols, rows, bar } = wallFor(frame);
@@ -156,15 +107,15 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
           const m = byId.get(t.module)!;
           const { x, y, w, h } = boxOf(t);
           return (
-            <section
-              key={t.id} class="tile" aria-label={m.name} data-size={t.size}
+            <div
+              key={t.id} class="tile" role="region" aria-label={m.name} data-size={t.size}
               style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...lettersOf(t.text), ...tileVars(look, i) }}
             >
               <ModuleView
                 module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings} text={t.text}
                 openFull={(given) => fullView(m) && setOpen(m.id, t.id, given)} openSetup={() => openSetup(m)} close={close}
               />
-            </section>
+            </div>
           );
         })}
         {tiles.length === 0 && (

@@ -3,14 +3,6 @@
 This is contract version 1. The same as types: [src/contract.ts](../src/contract.ts). New here? Start with
 [the guide](modules.md).
 
-## Not built yet
-
-These are planned, so don't rely on them:
-
-| | Today |
-|---|---|
-| `away`: a page for phones | Accepted as a size, but not shown anywhere |
-
 ## module.json
 
 | Field | |
@@ -33,7 +25,7 @@ These are planned, so don't rely on them:
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
-bar; a module can have one. `screensaver` covers the whole screen. [More below](#screensavers). `setup` is for [setting up the whole module](#a-setup-screen). People can hide the icon and move the bar to any side, so open the page from your tiles too,
+bar; a module can have one. `away` is a full page for phones, for when [yours doesn't work there](modules.md#on-a-phone). `screensaver` covers the whole screen. [More below](#screensavers). `setup` is for [setting up the whole module](#a-setup-screen). People can hide the icon and move the bar to any side, so open the page from your tiles too,
 and don't count on its shape. A view's id is never shown, but saved walls point at it.
 
 **Limits:** each file is one file of at most 5 MB. `views.js` and `server.js` can't import other files of yours.
@@ -120,11 +112,12 @@ by then it's someone else at the wall.
 | `frame.openSetup()` | Opens your [setup screen](#a-setup-screen). From your full page, going back opens it again with the same `frame.opened`, mounted anew |
 | `frame.stayOpen(true)` | Keeps your full page open while nobody touches it, like for a film. `false` when it's over |
 | `frame.fillScreen(true)` | Gives your full page the whole screen, without the icon bar, like for a film. Nothing is mounted again, so a video goes on. `false` when it's over |
-| `frame.close()` | From the full page back to the wall, or from the setup screen to where it was opened |
+| `frame.close()` | From the full page back to the wall, or to the home page on a phone. From the setup screen to where it was opened |
 | `frame.isDark()`, `frame.onTheme(handler)` | For drawing without CSS, such as on a canvas. CSS follows the theme by itself |
 
 Opened from the bar, a full page gets the settings of the module's first tile on the wall. It fills
 the wall's cells and `1em` is the same as in a tile, so it's laid out the same way. See [the guide](modules.md#a-full-page).
+On a phone, it's the first tile on their home page, or on the wall if they have none there.
 
 On a shared screen, a full page goes back to the wall by itself when nobody touches it: after two minutes, or what the family
 chose in Settings, and at least ten when a field in it has something typed in it. You don't need a timer for that.

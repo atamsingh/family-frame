@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Tile } from "../src/contract.ts";
-import { addView, arrange, boxOf, fitGrid, gridFor, hasSize, isPlaced, nearestSize, onBar, settle, wallFor, type Placed } from "../src/layout.ts";
+import { PHONE, arrangePhone, addView, arrange, boxOf, closeUp, fitGrid, gridFor, hasSize, isPlaced, nearestSize, onBar, phoneOf, phoneView, settle, type Placed, wallFor } from "../src/layout.ts";
 
 test("the grid matches the spec's table", () => {
   const shape = (w: number, h: number, d: 6 | 12 | 24) => {
@@ -136,4 +136,53 @@ test("a view with a smallest and largest size can be anything in between", () =>
   assert.equal(nearestSize(listed, { w: 10, h: 4 }, { cols: 11, rows: 9 }), "6x4");
   // With no room for the ones it offers, it goes up as small as it can be.
   assert.deepEqual(at(addView([], "m", any, "a", { cols: 5, rows: 5 })), { a: "0,0 3x2" });
+});
+
+test("a phone's home page follows the wall until it's arranged", () => {
+  const view = (id: string, sizes: string[], range = {}) => ({ id, sizes, ...range });
+  const modules = [{ id: "clock", views: [view("big", ["12x4"], { min: "3x1", max: "12x8" })] }, { id: "list", views: [view("list", ["6x4"])] }, { id: "wide", views: [view("wide", ["12x3"])] }] as any;
+  const tile = (id: string, module: string, view: string, size: string, x: number | null, y: number | null) => ({ id, module, view, size, x, y, settings: { of: id } });
+  const tiles = [tile("4", "wide", "wide", "12x3", 0, 9), tile("3", "list", "list", "6x4", 6, 4), tile("2", "list", "list", "6x4", 0, 4), tile("1", "clock", "big", "12x4", 0, 0), tile("5", "gone", "x", "6x4", 0, 13), tile("6", "clock", "big", "12x4", null, null)];
+  const bar = { side: "left" as const, order: ["list"], hidden: ["clock"] };
+  const made = phoneOf({ phone: null, tiles, modules, bar });
+  assert.deepEqual(made.tiles.map((t) => `${t.id} ${t.module} ${t.size} ${t.x},${t.y} ${t.settings.of}`), ["1 clock 6x2 0,0 1", "2 list 6x4 0,2 2"], "one of each, as wide as fits, and nothing that can't be that narrow");
+  assert.deepEqual(made.bar, { ...bar, side: "bottom" });
+  const phone = { tiles: [], bar: made.bar };
+  assert.equal(phoneOf({ phone, tiles, modules, bar }), phone, "an empty one can be what they want");
+});
+
+const on = (id: string, size: string, x: number | null, y: number | null) => ({ id, module: "m", view: "v", size, x, y, settings: {} });
+const rows = (tiles: Tile[] | null) => tiles && Object.fromEntries(tiles.map((t) => [t.id, t.y === null ? null : `${t.x},${t.y}`]));
+
+test("tiles on a phone close up, also next to each other and with some in the tray", () => {
+  assert.deepEqual(rows(closeUp([on("a", "6x2", 0, 3), on("b", "3x2", 0, 9), on("c", "3x4", 3, 8), on("d", "6x1", null, null)])), { a: "0,0", b: "0,2", c: "3,2", d: null });
+});
+
+test("a tile that's moved on a phone goes past the next one, not to a free spot far away", () => {
+  const tiles = [on("a", "6x2", 0, 0), on("b", "6x3", 0, 2), on("c", "6x4", 0, 5), on("d", "3x2", 0, 9), on("e", "3x2", 3, 9), on("z", "6x1", null, null)];
+  const move = (id: string, to: object) => rows(arrangePhone(tiles, { ...(tiles.find((t) => t.id === id) as Placed), ...to }));
+  const same = rows(tiles);
+  assert.deepEqual(move("b", { y: 3 }), same, "not far enough");
+  assert.deepEqual(move("b", { y: 4 }), { a: "0,0", c: "0,2", b: "0,6", d: "0,9", e: "3,9", z: null }, "past half of the next one");
+  assert.deepEqual(move("c", { y: 2 }), { a: "0,0", c: "0,2", b: "0,6", d: "0,9", e: "3,9", z: null });
+  assert.deepEqual(move("d", { y: 0 }), { d: "0,0", a: "0,2", b: "0,4", c: "0,7", e: "3,11", z: null });
+  assert.deepEqual(move("a", { y: 90 }), { b: "0,0", c: "0,3", d: "0,7", e: "3,7", a: "0,9", z: null }, "to the end");
+  assert.deepEqual(move("d", { x: 3 }), { ...same, d: "3,9", e: "0,9" }, "to the side they swap");
+  assert.deepEqual(move("b", { size: "6x5" }), { a: "0,0", b: "0,2", c: "0,7", d: "0,11", e: "3,11", z: null }, "larger, and the rest goes down");
+  assert.equal(arrangePhone(tiles, { ...(tiles[1] as Placed), size: "7x2" }), null);
+  assert.equal(arrangePhone([...tiles, on("long", "6x88", 0, 11)], { ...(tiles[1] as Placed), size: "6x5" }), null, "there's an end to it");
+  // Whatever is done, nothing overlaps, sticks out or is lost.
+  let now: Tile[] = tiles;
+  for (let i = 0; i < 400; i++) {
+    const t = now[(i * 7) % 5] as Placed, size = `${1 + ((i * 5) % 6)}x${1 + ((i * 3) % 5)}`;
+    now = arrangePhone(now, i % 3 ? { ...t, x: (i * 11) % 7, y: (i * 13) % 20 } : { ...t, size })!;
+    const boxes = now.filter(isPlaced).map(boxOf);
+    assert.ok(now.length === 6 && boxes.length === 5 && boxes.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= 6));
+    assert.ok(boxes.every((a, m) => boxes.every((b, n) => m === n || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)), `step ${i}`);
+  }
+});
+
+test("a phone shows the page that's made for it, or else the wall's", () => {
+  const of = (...sizes: string[][]) => phoneView({ views: sizes.map((s, i) => ({ id: String(i), sizes: s })) })?.id;
+  assert.deepEqual([of(["6x4"], ["full"], ["away"]), of(["6x4"], ["full"]), of(["6x4"]), of(["full", "away"])], ["2", "1", undefined, "0"]);
 });

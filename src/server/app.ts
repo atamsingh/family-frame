@@ -259,6 +259,11 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
+  app.put("/api/phone", async (c) => {
+    await wall.setPhone(await body(c), modules.list());
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
   app.put("/api/screensaver", async (c) => {
     await wall.setScreensaver(await body(c), savers());
     tell({ what: "frame" });

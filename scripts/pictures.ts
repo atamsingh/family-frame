@@ -1,7 +1,7 @@
 /**
  * Makes the pictures for a README, in the folder's own docs folder.
  *
- *   npm run pictures -- ../family-frame-module-clock   a module: views.png, themes.png and, with one, page.png and screensaver.png
+ *   npm run pictures -- ../family-frame-module-clock   a module: views.png, themes.png and, with one, page.png, phone.png and screensaver.png
  *   npm run pictures -- ../my-theme               a theme: theme.png, a tall wall, a wide one and a full page in each of its looks, and its screensaver.png
  *   npm run pictures -- ../my-seasons             seasons: the same for every day, in docs/<its id>.png, and the screensaver on each in
  *                                                 docs/<its id>-screensaver.png. Name a few days after it to draw only those
@@ -19,7 +19,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { Manifest } from "../src/contract.ts";
-import { gridFor, parseSize, rangeOf, screensaverView } from "../src/layout.ts";
+import { PHONE, gridFor, parseSize, phoneView, rangeOf, screensaverView } from "../src/layout.ts";
 import { FACE_CSS } from "../src/people.ts";
 import { parseManifest } from "../src/server/modules.ts";
 import { fillSettings, settingsOf } from "../src/settings.ts";
@@ -133,8 +133,14 @@ async function drawModule(): Promise<[string, string][]> {
     const look = onPage(lookAt(shipped[0], hour));
     return `<div class="band" style="${wear(look, 45)}">${tile({ module: manifest.id, view: pageView.id, size: "full", w: 12, h: 20 }, 45, look, 0)}</div>`;
   }).join("")}</div>`;
+  // The same on a phone.
+  const onPhone = phoneView(manifest);
+  const phones = onPhone && `<div class="two">${[12, 23].map((hour) => {
+    const look = onPage(lookAt(shipped[0], hour));
+    return `<div class="band" style="${wear(look, 62)};display:grid;justify-content:center">${tile({ module: manifest.id, view: onPhone.id, size: onPhone.sizes.includes("away") ? "away" : "full", w: PHONE.cols, h: 11 }, 62, look, 0)}</div>`;
+  }).join("")}</div>`;
   const saver = screensaverView(manifest);
-  return [...(all.includes("data-shot") ? [["views", page(all)], ["themes", page(themes)]] as [string, string][] : []), ...(saver ? [drawSaver(manifest.id, saver.id, day)] : []), ...(pages ? [["page", page(pages)] as [string, string]] : [])];
+  return [...(all.includes("data-shot") ? [["views", page(all)], ["themes", page(themes)]] as [string, string][] : []), ...(saver ? [drawSaver(manifest.id, saver.id, day)] : []), ...(pages ? [["page", page(pages)] as [string, string]] : []), ...(phones ? [["phone", page(phones)] as [string, string]] : [])];
 }
 
 /** On a tall screen and a wide one. */

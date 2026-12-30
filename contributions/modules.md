@@ -75,6 +75,7 @@ export function mount(el, frame) {
 - **Measure again when fonts arrive**, if you fit text by measuring it: `document.fonts` tells you with `loadingdone`.
 - **Turning or resizing the screen mounts a view again**, also when a phone's keyboard opens. Keep what's half written, but never
   a password or a link with one.
+- **`event.composedPath()` goes on past your own `el`**, into the frame's page. Stop looking at `el`, or a check like "was it inside a `section`" can be true for the frame's own.
 - **A tile stays there, hidden, while a full page is open.** Pause what nobody sees: `el.checkVisibility({ visibilityProperty: true })`
   tells you.
 
@@ -128,6 +129,24 @@ It's a big tile, so lay it out on the grid too:
   .page button { min-height: 44px; }
 }
 ```
+
+
+### On a phone
+
+People open the frame on their phone at `/m`. It has a home page they arrange like the wall, 6 cells wide, and your icon on a bar at the
+bottom, which opens your full page. You don't need anything special for either:
+
+- **Your tiles show at 6 wide or less.** Offer a size like that, or a `min` that's small enough. A cell is about 60px there.
+- **Your full page gets 6 cells by about 11**, so `1em` is about 18px. Put columns under each other when `frame.cols` is small.
+- **It's someone's own.** `frame.who()` answers with whose phone it is, without asking. Nothing goes back to the wall or home by itself.
+- **The keyboard covers the lower half.** Keep a field at the top, or in a part that scrolls. Letters in a field under 16px make an iPhone zoom in.
+- **Don't say "the wall" where it could be a phone.** "Press this tile while arranging" is right on both.
+- **Leave swipes from the edges alone.** The phone uses them to go back, and that closes your page.
+
+If a phone needs a different page, give a view the size `away`. The phone uses that one instead of `full`. One view can have both,
+`"sizes": ["full", "away"]`, and look at `frame.size`.
+
+To try it, open `/m` in a phone-sized window. `npm run pictures` also draws the page as on a phone, in `phone.png`.
 
 ### A screensaver
 
@@ -284,7 +303,7 @@ can't tell whether it's nice. What still scrolls or has a lot of room on purpose
   started again.
 - With the tiles see-through, in Settings under Themes.
 - A new tile that isn't set up yet, a key that hasn't been chosen, and the server half failing. Each should say what to do.
-- The full page: on a wall, in a small window next to its tiles, and on a phone.
+- The full page: on a wall, in a small window next to its tiles, and [on a phone](#on-a-phone), at `/m`.
 - Its actions, with a real assistant. In Settings under Assistants, make a key and copy the line for Claude Code. Or paste this in the
   console, with the key: `await fetch("/mcp", { method: "POST", headers: { authorization: "Bearer ff_…", "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "my-module_add", arguments: { items: ["Milk"] } } }) }).then((r) => r.json())`
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.

@@ -4,7 +4,11 @@ import "./styles.css";
 import { api } from "./api.ts";
 import { ConnectPage } from "./ConnectPage.tsx";
 import { Frame } from "./Frame.tsx";
+import { Phone } from "./Phone.tsx";
 import { wearLast } from "./theme.ts";
+
+/** phone.html, at /m. */
+const PHONE = document.documentElement.dataset.on === "phone";
 
 interface Me {
   isNew: boolean;
@@ -20,9 +24,9 @@ function Door({ isNew, onIn }: { isNew: boolean; onIn(): void }) {
     setBusy(true);
     setError(null);
     try {
-      // The wall starts out in the shape of the screen it's set up on.
+      // The wall starts out in the shape of the screen it's set up on, unless that's a phone.
       const { clientWidth: w, clientHeight: h } = document.documentElement;
-      await api("POST", isNew ? "/api/sign-up" : "/api/sign-in", { ...fields, screen: { w, h }, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      await api("POST", isNew ? "/api/sign-up" : "/api/sign-in", { ...fields, ...(!PHONE && { screen: { w, h } }), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       onIn();
     } catch (err) {
       setError((err as Error).message);
@@ -54,7 +58,8 @@ function App() {
   useEffect(load, [load]);
   if (!me) return <p class="waiting">{error ?? "Loading…"}</p>;
   if (me.person && location.pathname === "/connect") return <ConnectPage person={me.person} />;
-  return me.person ? <Frame person={me.person} onSignedOut={load} /> : <Door key={String(me.isNew)} isNew={me.isNew} onIn={load} />;
+  const Signed = PHONE ? Phone : Frame;
+  return me.person ? <Signed person={me.person} onSignedOut={load} /> : <Door key={String(me.isNew)} isNew={me.isNew} onIn={load} />;
 }
 
 wearLast();

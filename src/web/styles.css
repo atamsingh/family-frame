@@ -348,3 +348,29 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .address { display: grid; gap: 0.8em; }
 .warning { padding: 0.8em 1em; border-radius: 0.7em; background: var(--field); box-shadow: inset 4px 0 0 var(--danger); display: grid; gap: 0.25em; }
 .fields textarea { display: block; resize: vertical; line-height: 1.4; }
+
+/* On a phone (Phone.tsx): a home page that scrolls, a page over it, and the icon bar. */
+.phone { --half-gap: calc(var(--cell) * var(--gap, 0.14) / 2); position: relative; height: 100%; background: var(--backdrop); display: grid; grid-template: minmax(0, 1fr) var(--bar-height) / minmax(0, 1fr); }
+.phone > .home { grid-area: 1 / 1; overflow: hidden auto; overscroll-behavior: contain; padding: var(--edge) 0; }
+/* A page may be see-through. The tiles behind it keep running, and the home page stays where it was scrolled to. */
+.phone > .home[data-covered="true"] { visibility: hidden; }
+.phone > .home > div:first-child { display: grid; grid-template-columns: repeat(6, var(--cell)); width: var(--column); margin: 0 auto; }
+.phone .empty { margin: 20vh auto 0; width: min(var(--column), 100% - 2em); }
+.phone > .page { grid-area: 1 / 1; width: calc(var(--column) - 2 * var(--half-gap)); margin: calc(var(--edge) + var(--half-gap)) auto 0; }
+.phone > .page[data-filling="true"] { width: auto; margin: 0; }
+.phone > .bar { grid-area: 2 / 1; --bar-size: 46px; width: calc(var(--column) - 2 * var(--half-gap)); margin: 5px auto; padding: 0 3px; gap: 4px; min-width: 0; }
+.phone > .bar button { flex: none; }
+.phone > .bar .pages { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 4px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.phone > .bar .pages::-webkit-scrollbar { display: none; }
+.phone > .bar .letter { font-weight: 700; }
+.phone > .offline { position: absolute; z-index: 2; bottom: calc(var(--bar-height) + 6px); left: 50%; translate: -50%; padding: 0.3em 0.9em; border-radius: 2em; background: var(--card); box-shadow: 0 2px 12px rgb(0 0 0 / 0.3); }
+/* An app of its own reaches down to the phone's home bar. */
+@media (display-mode: standalone) { [data-on="phone"] #app { padding-bottom: 14px; } }
+[data-on="phone"] :is(html, body) { overscroll-behavior: none; }
+
+/* Arranging it: a phone's shape, with a page that scrolls behind the icon bar. */
+.canvas.on-phone { border-radius: calc(var(--cell) * 0.35); overflow: hidden; box-shadow: 0 0 0 3px var(--line); touch-action: auto; }
+.on-phone > .ground { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.on-phone .cells { inset: 0 0 auto; }
+.on-phone .spot { touch-action: pan-y; }
+.on-phone .spot[aria-pressed="true"] { touch-action: none; }

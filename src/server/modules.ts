@@ -106,7 +106,7 @@ export function parseManifest(text: string): Manifest {
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && v.length <= max;
 
 /** What the frame uses itself or may want to, so no module can have it. */
-const RESERVED = new Set(["about", "account", "admin", "api", "app", "assets", "assistants", "away", "connect", "family", "files", "frame", "health", "help", "helpers", "home", "in", "index", "install", "keys", "login", "logout", "mcp", "module-files", "modules", "oauth", "public", "screensaver", "season-files", "seasons", "settings", "setup", "sign-in", "sign-out", "sign-up", "static", "status", "theme-files", "themes", "updates", "wall", "webhook", "webhooks"]);
+const RESERVED = new Set(["about", "account", "admin", "api", "app", "assets", "assistants", "away", "connect", "family", "files", "frame", "health", "help", "helpers", "home", "in", "index", "install", "keys", "login", "logout", "m", "mcp", "module-files", "modules", "oauth", "phone", "public", "screensaver", "season-files", "seasons", "settings", "setup", "sign-in", "sign-out", "sign-up", "static", "status", "theme-files", "themes", "updates", "wall", "webhook", "webhooks"]);
 
 /** Where others can send something to a module. */
 function parseAddresses(list: any, bad: (what: string) => Problem): AddressDef[] {

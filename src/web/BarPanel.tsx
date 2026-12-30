@@ -1,10 +1,10 @@
 import { type Bar, type InstalledModule, SIDES } from "../contract.ts";
-import { onBar } from "../layout.ts";
+import { onBar, phoneView } from "../layout.ts";
 import { Icon, ModuleIcon } from "./parts.tsx";
 
-/** The builder's settings for the icon bar: where it is, and which icons are on it in what order. */
-export function BarPanel({ bar, modules, onChange, onMove, onDone }: { bar: Bar; modules: InstalledModule[]; onChange(bar: Bar): void; onMove(side: Bar["side"]): void; onDone(): void }) {
-  const all = onBar(modules, { ...bar, hidden: [] });
+/** The builder's settings for the icon bar: where it is, and which icons are on it in what order. A phone's is always at the bottom. */
+export function BarPanel({ bar, modules, phone, onChange, onMove, onDone }: { bar: Bar; modules: InstalledModule[]; phone: boolean; onChange(bar: Bar): void; onMove(side: Bar["side"]): void; onDone(): void }) {
+  const all = onBar(modules, { ...bar, hidden: [] }, phone ? phoneView : undefined);
   const swap = (at: number, by: number) => {
     const order = all.map((m) => m.id);
     order.splice(at + by, 0, ...order.splice(at, 1));
@@ -17,15 +17,15 @@ export function BarPanel({ bar, modules, onChange, onMove, onDone }: { bar: Bar;
         <h2>Icon bar</h2>
         <button class="quiet" onClick={onDone}>Done</button>
       </div>
-      <section>
+      {!phone && <section>
         <h3 id="side">Where it is</h3>
         <div class="tabs" role="group" aria-labelledby="side">
           {SIDES.map((s) => <button key={s} aria-pressed={s === bar.side} onClick={() => s !== bar.side && onMove(s)}>{s[0].toUpperCase() + s.slice(1)}</button>)}
         </div>
-      </section>
+      </section>}
       <section>
         <h3>Icons</h3>
-        <p class="hint">Hiding one only takes its icon away. Tiles on the wall still open the full page.</p>
+        <p class="hint">Hiding one only takes its icon away. Tiles still open the full page.</p>
         {all.length ? (
           <ul class="tray icons">
             {all.map((m, i) => {

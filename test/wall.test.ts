@@ -149,3 +149,28 @@ test("a tile can have any size its view allows, also after an update that allows
   assert.equal(await put("5x3"), 200);
   assert.equal(await after({}), "6x4", "the closest of those that are left");
 });
+
+test("a phone's home page is saved by itself, checked, and kept right when a module changes", async () => {
+  const db = await testDb();
+  let f = await open(db);
+  await f.enter();
+  publish("shown", null, { views: [{ id: "v", sizes: ["6x4"], min: "2x2", max: "6x8" }] });
+  await f.call("POST", "/api/modules", { link: link("shown") });
+  const { phone, tiles: wall, bar } = await frameOf(f);
+  assert.equal(phone, null);
+  const tile = (id: string, size: string, x: number | null, y: number | null, more = {}) => ({ id, module: "shown", view: "v", size, x, y, settings: {}, ...more });
+  const put = (tiles: unknown, to: unknown = bar) => f.call("PUT", "/api/phone", { tiles, bar: to });
+  assert.equal((await put([tile("a", "6x8", 0, 0), tile("b", "3x3", 0, 40, { text: 80 }), { ...tile("c", "3x3", 3, 40), module: "gone" }], { side: "left", order: ["shown", "shown"], hidden: [] })).status, 200);
+  assert.match((await put([tile("a", "6x4", 1, 0)])).body.error, /off the wall/);
+  assert.match((await put([tile("a", "6x4", 0, 0), tile("b", "6x4", 0, 3)])).body.error, /overlap/);
+  for (const [tiles, to] of [[null], [[tile("a", "6x9", 0, 0)]], [[tile("a", "6x4", 0, 0, { text: 5 })]], [[], null], [[], { side: "bottom" }]]) assert.equal((await put(tiles, to)).status, 400);
+  publish("shown", null, { version: "2", views: [{ id: "v", sizes: ["6x4"], min: "2x2", max: "6x5" }] });
+  assert.equal((await f.call("POST", "/api/modules/shown/update")).status, 200);
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  const after = await frameOf(f);
+  assert.deepEqual(where(after.phone!.tiles), ["shown/v 6x5 0,0", "shown/v 3x3 0,40"]);
+  assert.equal(after.phone!.tiles[1].text, 80);
+  assert.deepEqual(after.phone!.bar, { side: "bottom", order: ["shown"], hidden: [] });
+  assert.deepEqual(after.tiles, wall, "the wall stays as it was");
+});

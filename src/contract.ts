@@ -4,7 +4,7 @@ import type { Look, Style } from "./themes.ts";
 
 /** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
 
-/** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame, "screensaver" covers the whole screen, "setup" is a page in Settings, "away" is a page on /m. */
+/** "6x4" is 6 cells wide and 4 tall. "full" is a full page on the Frame, "screensaver" covers the whole screen, "setup" is a page in Settings, "away" is a full page on a phone. */
 export type Size = string;
 
 export interface ViewDef {
@@ -345,7 +345,7 @@ export interface ViewFrame {
    * `rows` stay as they were. `false`, or closing the page, brings the bar back.
    */
   fillScreen(fill: boolean): void;
-  /** From a full page to the wall, or from the setup screen to where it was opened. */
+  /** From a full page to the wall, or to the home page on a phone. From the setup screen to where it was opened. */
   close(): void;
   onRefresh(handler: () => void): void;
   /**
@@ -421,6 +421,9 @@ export interface Layout {
   bar: Bar;
 }
 
+/** A phone's home page, at /m: always 6 cells wide and as long as what's on it, with the icon bar below. */
+export type PhoneLayout = Pick<Layout, "tiles" | "bar">;
+
 /** Minutes without a touch before the screensaver starts by itself; 0 is never. */
 export const SAVER_AFTER = [0, 2, 5, 10, 15, 30, 60];
 export interface ScreensaverChoice {
@@ -461,6 +464,8 @@ export interface Seasons extends SeasonsChoice, Omit<Collection, "screensaver"> 
 }
 
 export interface FrameState extends Layout {
+  /** Null until someone arranges it: it follows the wall then (`phoneOf` in layout.ts). */
+  phone: PhoneLayout | null;
   home: number;
   screensaver: ScreensaverChoice;
   theme: string;

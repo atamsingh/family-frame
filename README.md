@@ -51,6 +51,15 @@ page. You can also change where a module comes from there, and keep its tiles an
 Nothing updates by itself. When a module has a newer version, Modules says so. Press Update all there, or
 Update on one module's page. What it saved stays, and each page has a way back to the version before.
 
+## On your phone
+
+Open your frame's address with `/m` at the end on your phone, and sign in. You get a home page that's yours to arrange, and every
+module's page behind an icon at the bottom. Arrange it in Settings under Arrange the phone, on a computer or on the phone. Until
+you do, it shows what's on the wall. The wall doesn't change.
+
+To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu. Everyone who signs in
+uses the same account and can open Settings, so for now it's for whoever looks after the frame.
+
 Under Themes you can also make tiles and full pages see-through, put another theme's background behind them, and keep the wall
 always light or always dark. Text stays readable whatever you pick.
 

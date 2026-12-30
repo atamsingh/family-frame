@@ -42,9 +42,12 @@ export function touched() {
   if (fresh()) last!.until = Date.now() + KEEP;
 }
 
+/** Whose phone this is, unless they chose someone else. */
+let owner: string | null = null;
+export const setOwner = (id: string) => void (owner = id);
 export const alwaysHere = () => {
   const id = globalThis.localStorage?.getItem(KEY);
-  return known(id) ? id : null;
+  return known(id) ? id : known(owner) ? owner : null;
 };
 export function setAlwaysHere(id: string | null) {
   last = null;

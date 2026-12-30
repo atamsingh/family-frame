@@ -1,4 +1,4 @@
-import type { Bar, Density, FrameState, InstalledModule, Layout, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
+import type { Bar, Density, FrameState, InstalledModule, Layout, PhoneLayout, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
 
 export interface Grid {
   cols: number;
@@ -47,6 +47,9 @@ export function wallFor({ grid, screen, bar }: Pick<Layout, "grid" | "screen" | 
 
 export const fullView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("full"));
 
+/** The full page on a phone: one made for it, or else the wall's. */
+export const phoneView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("away")) ?? fullView(m);
+
 /** Where people set up the whole module, for all of its tiles. */
 export const setupView = (m: Pick<InstalledModule, "views">) => m.views.find((v) => v.sizes.includes("setup"));
 
@@ -78,10 +81,10 @@ export const screensaverOf = (frame: HasSavers & Pick<FrameState, "screensaver">
 /** How many whole cells the full screen has, without the bar. */
 export const screenGrid = (screen: Layout["screen"], cell: number) => ({ cols: Math.max(1, Math.floor(screen.w / cell)), rows: Math.max(1, Math.floor(screen.h / cell)) });
 
-/** The modules with an icon on the bar, in order. */
-export function onBar(modules: InstalledModule[], { order, hidden }: Bar): InstalledModule[] {
+/** The modules with an icon on the bar, in order. `page` finds what an icon opens. */
+export function onBar(modules: InstalledModule[], { order, hidden }: Bar, page = fullView): InstalledModule[] {
   const place = (m: InstalledModule) => { const i = order.indexOf(m.id); return i < 0 ? order.length : i; };
-  return modules.filter((m) => fullView(m) && !hidden.includes(m.id)).sort((a, b) => place(a) - place(b));
+  return modules.filter((m) => page(m) && !hidden.includes(m.id)).sort((a, b) => place(a) - place(b));
 }
 
 export function parseSize(size: Size): { w: number; h: number } | null {
@@ -197,4 +200,61 @@ export function addView(tiles: Tile[], module: string, view: ViewDef, id: string
     if (at) return [...tiles, { id, module, view: view.id, size, ...at, settings }];
   }
   return null;
+}
+
+/** A phone's home page. It scrolls, so it's only as long as its lowest tile; the rows are the most there can be. */
+export const PHONE = { cols: 6, rows: 100 };
+
+const inOrder = (a: Placed, b: Placed) => a.y - b.y || a.x - b.x;
+
+/** A phone's tiles, each as high up as it goes, in this order. On a page that scrolls, a hole is only something to scroll past. */
+export function closeUp(tiles: Tile[], order = tiles.filter(isPlaced).sort(inOrder)): Tile[] {
+  /** How far down each column is taken. */
+  const down = Array<number>(PHONE.cols).fill(0);
+  const at = new Map<string, number>();
+  for (const t of order) {
+    const { x, w, h } = boxOf(t);
+    const y = Math.max(...down.slice(x, x + w));
+    at.set(t.id, y);
+    down.fill(y + h, x, x + w);
+  }
+  return tiles.map((t) => (at.has(t.id) ? { ...t, x: order.find((o) => o.id === t.id)!.x, y: at.get(t.id)! } : t));
+}
+
+/**
+ * Like `arrange`, on a phone's home page. There's always room below, so tiles don't look for a free spot: the ones it's moved past
+ * go up, and the ones after it go down.
+ */
+export function arrangePhone(tiles: Tile[], want: Placed): Tile[] | null {
+  const { w, h } = parseSize(want.size)!;
+  if (w > PHONE.cols) return null;
+  const moved: Placed = { ...want, x: Math.min(Math.max(0, want.x), PHONE.cols - w), y: Math.max(0, want.y) };
+  const before = tiles.find((t): t is Placed => t.id === want.id && isPlaced(t));
+  // To the side, it swaps with what's next to it.
+  if (before && before.y === moved.y && before.x !== moved.x && before.size === moved.size) {
+    const swapped = arrange(tiles, moved, PHONE);
+    return swapped && closeUp(swapped);
+  }
+  const others = tiles.filter((t): t is Placed => t.id !== want.id && isPlaced(t)).sort(inOrder);
+  const middle = (t: Placed) => t.y + boxOf(t).h / 2;
+  const comesFirst = (t: Placed) =>
+    before && before.y === moved.y ? inOrder(t, before) < 0 : before && moved.y > before.y ? middle(t) <= moved.y + h : middle(t) < moved.y;
+  const next = tiles.map((t) => (t.id === want.id ? moved : t));
+  const made = closeUp(next, [...others.filter(comesFirst), moved, ...others.filter((t) => !comesFirst(t))]);
+  return made.some((t) => isPlaced(t) && t.y + boxOf(t).h > PHONE.rows) ? null : made;
+}
+
+/** What's on a phone's home page: what someone arranged, or until then one tile of each module on the wall, in the same order. */
+export function phoneOf({ phone, tiles, bar, modules }: Pick<FrameState, "phone" | "tiles" | "bar" | "modules">): PhoneLayout {
+  if (phone) return phone;
+  let made: Tile[] = [];
+  for (const t of tiles.filter(isPlaced).sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const view = modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
+    if (!view || made.some((x) => x.module === t.module)) continue;
+    const { w, h } = parseSize(t.size)!;
+    // A wide one becomes as wide as the phone, in the same shape.
+    const size = nearestSize(view, { w, h: h * Math.min(1, PHONE.cols / w) }, PHONE);
+    made = (size && addView(made, t.module, { id: view.id, sizes: [size] }, t.id, PHONE, t.settings)) || made;
+  }
+  return { tiles: made, bar: { ...bar, side: "bottom" } };
 }
