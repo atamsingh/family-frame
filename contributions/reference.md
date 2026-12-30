@@ -118,6 +118,7 @@ by then it's someone else at the wall.
 | `frame.opened` | In a full page: what the tile gave to `openFull`, or `null` |
 | `frame.openSetup()` | Opens your [setup screen](#a-setup-screen). From your full page, going back opens it again with the same `frame.opened`, mounted anew |
 | `frame.stayOpen(true)` | Keeps your full page open while nobody touches it, like for a film. `false` when it's over |
+| `frame.fillScreen(true)` | Gives your full page the whole screen, without the icon bar, like for a film. Nothing is mounted again, so a video goes on. `false` when it's over |
 | `frame.close()` | From the full page back to the wall, or from the setup screen to where it was opened |
 | `frame.isDark()`, `frame.onTheme(handler)` | For drawing without CSS, such as on a canvas. CSS follows the theme by itself |
 
@@ -226,6 +227,8 @@ await saved?.add(url); // the other site has to allow it, with access-control-al
 - **Use one `<video>` and change its `src`.** Small screens can only have one or two at a time. Before you're done with it,
   `pause()`, `removeAttribute("src")` and `load()`.
 - `frame.stayOpen(true)` while something plays, and `false` after it.
+- **For a video over the whole screen, use `frame.fillScreen(true)`**, not the browser's own full screen. The icon bar is gone then, so always show
+  a way back. `frame.cols` and `frame.rows` don't change: measure your element. Closing your page brings the bar back.
 
 ### People and days
 

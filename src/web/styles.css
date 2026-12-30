@@ -51,6 +51,7 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .empty { place-self: center; grid-area: 1 / 1 / -1 / -1; display: grid; gap: 0.8em; justify-items: center; text-align: center; padding: 2em; background: var(--card); border: var(--card-border); border-radius: 1em; }
 
 .page { grid-area: wall; z-index: 1; margin: var(--half-gap); border-radius: var(--radius); background: var(--page, var(--bg)); backdrop-filter: var(--glass, none); color: var(--ink); overflow: auto; font-size: calc(var(--cell) * 0.3); }
+.page[data-filling="true"] { position: fixed; inset: 0; z-index: 2; margin: 0; border-radius: 0; }
 .bar { grid-area: bar; margin: var(--half-gap); background: var(--card); backdrop-filter: var(--glass, none); border: var(--card-border); border-radius: var(--radius); display: flex; align-items: center; gap: calc(var(--cell) * 0.1); padding: 0 calc(var(--cell) * 0.07); --bar-size: min(calc(var(--bar) * var(--cell) * 0.72), 104px); }
 .bar button { width: var(--bar-size); height: var(--bar-size); min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 24%; }
 .bar button[aria-current] { background: var(--accent); color: var(--on-accent); }

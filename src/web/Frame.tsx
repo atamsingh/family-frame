@@ -43,9 +43,12 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   /** What that tile gave to the page, and whether the page asked to stay. */
   const handed = useRef<unknown>(null);
   const staying = useRef(false);
+  /** A full page that has the whole screen, bar and all. */
+  const [filling, setFilling] = useState(false);
   const setOpen = (page: string | null, tile: string | null = null, given: unknown = null) => {
     handed.current = given;
     staying.current = false;
+    setFilling(false);
     setOpenOnly(page);
     setOpener(tile);
   };
@@ -180,15 +183,15 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
       </main>
 
       {openedView && (
-        <div class="page" style={pageVars(look)}>
+        <div class="page" data-filling={filling} style={pageVars(look)}>
           <ModuleView
             key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={cols} rows={rows} cell={cell} settings={from?.settings}
-            openFull={() => {}} openSetup={() => openSetup(opened, true)} close={close} opened={handed.current} stayOpen={(stay) => (staying.current = stay)}
+            openFull={() => {}} openSetup={() => openSetup(opened, true)} close={close} opened={handed.current} stayOpen={(stay) => (staying.current = stay)} fillScreen={setFilling}
           />
         </div>
       )}
 
-      <nav class="bar" aria-label="Pages" inert={!!saving} style={tileVars({ ...look, cards: undefined })}>
+      <nav class="bar" aria-label="Pages" inert={!!saving || filling} style={tileVars({ ...look, cards: undefined })}>
         <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>
           <svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></svg>
         </button>

@@ -25,6 +25,7 @@ interface Props {
   close(): void;
   opened?: unknown;
   stayOpen?(stay: boolean): void;
+  fillScreen?(fill: boolean): void;
   /** The theme it's shown in, when that isn't the frame's own. */
   look?: Look;
 }
@@ -40,13 +41,13 @@ export function ModuleView(props: Props) {
 }
 
 /** Inside a shadow root, so its styles can't get out, or the wall's in. */
-function OnTheWall({ module, view, size, cols, rows, cell, settings, example = false, openFull, openSetup, close, opened, stayOpen, look }: Props) {
+function OnTheWall({ module, view, size, cols, rows, cell, settings, example = false, openFull, openSetup, close, opened, stayOpen, fillScreen, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   // The newest callbacks, without drawing the view again each time they change.
-  const doors = useRef({ openFull, openSetup, close, stayOpen });
-  doors.current = { openFull, openSetup, close, stayOpen };
+  const doors = useRef({ openFull, openSetup, close, stayOpen, fillScreen });
+  doors.current = { openFull, openSetup, close, stayOpen, fillScreen };
 
   // Only the wall can ask who's there.
   const alone = example || size === "setup";
@@ -79,6 +80,9 @@ function OnTheWall({ module, view, size, cols, rows, cell, settings, example = f
       stayOpen: (stay) => {
         if (!gone) doors.current.stayOpen?.(stay);
       },
+      fillScreen: (fill) => {
+        if (!gone) doors.current.fillScreen?.(fill);
+      },
       close: () => doors.current.close(),
       onRefresh: (handler) => {
         if (!gone) offs.push(onRefresh(module.id, handler));
@@ -109,6 +113,7 @@ function OnTheWall({ module, view, size, cols, rows, cell, settings, example = f
       gone = true;
       clearTimeout(again);
       for (const off of offs) off();
+      doors.current.fillScreen?.(false);
       try {
         if (typeof cleanup === "function") cleanup();
       } catch (e) {

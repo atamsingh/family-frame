@@ -335,6 +335,11 @@ export interface ViewFrame {
    * written. `true` keeps it open, like while a film plays, until `false` or until it's closed.
    */
   stayOpen(stay: boolean): void;
+  /**
+   * From a full page: the whole screen, with the icon bar away, like for a film. It isn't mounted again, and `cols` and
+   * `rows` stay as they were. `false`, or closing the page, brings the bar back.
+   */
+  fillScreen(fill: boolean): void;
   /** From a full page to the wall, or from the setup screen to where it was opened. */
   close(): void;
   onRefresh(handler: () => void): void;
