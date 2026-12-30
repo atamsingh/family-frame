@@ -13,7 +13,7 @@
  * another.
  */
 import { execFile } from "node:child_process";
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -262,14 +262,17 @@ try {
     const file = join(work, `${name}.html`);
     await writeFile(file, html);
     const chrome = (...args: string[]) =>
-      run(CHROME, ["--headless=new", `--user-data-dir=${join(work, name)}`, "--no-first-run", "--hide-scrollbars", "--allow-file-access-from-files", "--lang=en-US", "--virtual-time-budget=8000", ...args, pathToFileURL(file).href], { timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+      run(CHROME, ["--headless=new", `--user-data-dir=${join(work, name)}`, "--no-first-run", "--hide-scrollbars", "--allow-file-access-from-files", "--lang=en-US", `--virtual-time-budget=${everySize ? 30_000 : 8000}`, ...args, pathToFileURL(file).href], { timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
     // Once to learn how tall the page is, once to take the picture.
     const width = everySize ? SHEET : WIDTH;
     const { stdout } = await chrome(`--window-size=${width},1000`, "--dump-dom");
     const height = /<title>(\d+)<\/title>/.exec(stdout)?.[1];
     if (!height) throw new Error(`${name}: the page didn't finish drawing`);
     const out = join(into, `${name}.png`);
+    await rm(out, { force: true });
     await chrome(`--window-size=${width},${height}`, `--force-device-scale-factor=${everySize ? SMALLER : 2}`, `--screenshot=${out}`);
+    // Chrome says nothing when it gives up on a picture, like one that's very tall.
+    if (!(await stat(out).catch(() => null))) throw new Error(`${name}: Chrome made no picture of ${width}x${height}. Try a smaller \`max\`, or fewer sizes at once.`);
     const found: { size: string; said: string[] }[] = everySize ? JSON.parse(decodeURIComponent(atob(/id="found"[^>]*>([^<]*)</.exec(stdout)![1]))) : [];
     const odd = found.filter((f) => f.said.length);
     console.log([`${out} (${width}x${height})${everySize ? `: ${found.length} sizes, ${odd.length} to look at` : ""}`, ...odd.map((f) => `  ${f.size}: ${f.said.join("; ")}`)].join("\n"));

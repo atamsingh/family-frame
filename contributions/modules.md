@@ -81,18 +81,25 @@ export function mount(el, frame) {
 ### Text size
 
 People can make a tile's letters smaller or larger, from 60 to 160 percent. Whatever you size in `em` follows by itself. So do `max(1em, 13px)` and
-container queries in `em`. What doesn't is a size you work out from the room, by measuring or with `cqw` and `cqh`: multiply that by `frame.text`,
-or in CSS by `var(--text-scale, 1)`.
+container queries in `em`. What doesn't is a size you work out from the room, by measuring or with `cqw` and `cqh`. **Work it out as if nobody
+changed anything, then multiply by `frame.text`:**
 
 ```js
-const em = parseFloat(getComputedStyle(el).fontSize); // has it in it already
 const scale = frame.text ?? 1; // a frame from before this doesn't have it
-const size = Math.min(2.4 * em, largestThatFits * Math.min(scale, 1));
+root.style.fontSize = `calc(1em / ${scale})`; // as you made it
+const size = fitToRoom(); // what you had already
+root.style.fontSize = ""; // headings and spaces follow the slider again
+let mine = size * scale;
+while (mine > size * 0.5 && !fits(mine)) mine -= size * 0.05; // larger, as far as it goes. Headings take more room now, so always look
 ```
 
+Only multiplying at the end isn't enough: a smaller heading leaves more room, so the letters under it would come out larger than asked.
+
 - **Smaller has to be smaller**, also when there's room for more. Then show more, or leave the room empty: they asked for it.
+- **A step up is never smaller.** Go through 60 to 160 in steps of 10: a layout that changes at each step can make letters jump back and forth.
+- **Buttons stay at least 32px for a finger**, also at 60 percent.
 - **Larger goes as far as it fits.** Show fewer things or shorter ones before you stop growing, but never cut a line in half.
-- At 100 percent nothing changes, and a full page always has the normal size.
+- At 100 percent nothing changes, and a full page always has the normal size. On a phone the smallest letters stay readable, so less changes there.
 - Look at 60, 80, 130 and 160 percent with `export const text = 0.6` in the [data for `npm run sizes`](#every-size).
 
 ### A full page
