@@ -9,9 +9,10 @@ export const stir = () => {
 };
 for (const sign of ["pointerdown", "keydown", "wheel", "touchmove"]) addEventListener(sign, stir, { capture: true, passive: true });
 
-/** An open page goes back to the wall after this long untouched, or longer with something half written. */
-export const HOME = 2 * 60_000;
-export const HOME_WRITING = 10 * 60_000;
+/** How long Settings, or a page with something half written, stays open at least when nobody touches it. */
+const PATIENT = 10 * 60_000;
+/** Whether what's open was left behind. `home` is the family's choice in minutes, 0 for never. */
+export const isLeft = (home: number, patient: boolean, idle = idleFor()) => home > 0 && idle > Math.max(home * 60_000, patient ? PATIENT : 0);
 
 /** Whether a page's own fields have something in them that would be lost. */
 export function isWriting(root: ParentNode | null | undefined) {

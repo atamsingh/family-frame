@@ -1,4 +1,4 @@
-import { type Bar, DENSITIES, type Density, type InstalledModule, type Layout, SAVER_AFTER, type ScreensaverChoice, SIDES, type Tile } from "../contract.ts";
+import { type Bar, DENSITIES, type Density, HOME_AFTER, type InstalledModule, type Layout, SAVER_AFTER, type ScreensaverChoice, SIDES, type Tile } from "../contract.ts";
 import { type Saver, addView, isPlaced, settle, tileSizes, wallFor } from "../layout.ts";
 import { keepSettings, settingsOf } from "../settings.ts";
 import { AS_IT_IS, CLEAREST, MODES, type Style, WIDEST } from "../themes.ts";
@@ -12,6 +12,7 @@ export interface Settings extends Layout {
   theme: string;
   style: Style;
   screensaver: ScreensaverChoice;
+  home: number;
 }
 
 const isScreen = (s: any): s is Layout["screen"] => [s?.w, s?.h].every((n) => Number.isInteger(n) && n >= 200 && n <= 20_000);
@@ -25,7 +26,7 @@ export class Wall {
   private constructor(private db: Db, private now: Settings) {}
 
   static async open(db: Db, modules: InstalledModule[]) {
-    const now: Settings = { grid: 12, theme: DEFAULT_THEME, style: AS_IT_IS, screen: { w: 1080, h: 1920 }, tiles: [], bar: { side: "bottom", order: [], hidden: [] }, screensaver: { chosen: null, after: 0, settings: {} } };
+    const now: Settings = { grid: 12, theme: DEFAULT_THEME, style: AS_IT_IS, screen: { w: 1080, h: 1920 }, tiles: [], bar: { side: "bottom", order: [], hidden: [] }, screensaver: { chosen: null, after: 0, settings: {} }, home: 2 };
     const saved = await db.query<{ key: string; value: never }>("SELECT key, value FROM settings");
     for (const { key, value } of saved.rows) if (key in now) now[key as keyof Settings] = value;
     // Tiles from before they had settings.
@@ -84,6 +85,11 @@ export class Wall {
       next.settings = { ...next.settings, [saver.id]: keepSettings(settingsOf(saver.source, saver.view), settings) };
     }
     await this.save({ screensaver: next });
+  }
+
+  async setHome(after: unknown) {
+    if (!HOME_AFTER.includes(after as number)) throw new Problem("Choose when pages go back from the list.");
+    await this.save({ home: after as number });
   }
 
   /** Someone who adds a module with a screensaver, and has none, gets that one. */

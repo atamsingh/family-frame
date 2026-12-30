@@ -7,7 +7,7 @@ import { Builder } from "./Builder.tsx";
 import { ModuleView } from "./ModuleView.tsx";
 import { Screensaver } from "./Screensaver.tsx";
 import { Settings } from "./Settings.tsx";
-import { HOME, HOME_WRITING, idleFor, isWriting, stir } from "./idle.ts";
+import { idleFor, isLeft, isWriting, stir } from "./idle.ts";
 import { forgetRemoved } from "./saved.ts";
 import { sameThemes, useFonts, useTheme } from "./theme.ts";
 import { alwaysHere, setFamily } from "./who.ts";
@@ -86,18 +86,20 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   }, [frame?.timezone]);
 
   // A shared screen goes back to the wall by itself. On someone's own, a page stays until they close it.
-  const pageOpen = open !== null && open !== "settings" && open !== "builder" && open !== SAVER;
+  // The builder stays too: what's in it isn't saved yet.
+  const home = frame?.home ?? 0;
   useEffect(() => {
-    if (!pageOpen) return;
+    if (!home || open === null || open === "builder" || open === SAVER) return;
     stir();
     const timer = setInterval(() => {
       const page = document.querySelector(":is(.page, .setup) > .module-host")?.shadowRoot;
-      // From a setup screen, someone may have gone on to the rest of Settings, which stays.
-      if (staying.current || (!page && open.startsWith(SETUP))) return stir();
-      if (!alwaysHere() && idleFor() > (isWriting(page) ? HOME_WRITING : HOME)) setOpen(null);
+      if (staying.current) return stir();
+      // From a setup screen, someone may have gone on to the rest of Settings.
+      const inSettings = open === "settings" || (!page && open.startsWith(SETUP));
+      if (!alwaysHere() && isLeft(home, inSettings || isWriting(page))) setOpen(null);
     }, 5000);
     return () => clearInterval(timer);
-  }, [open]);
+  }, [open, home]);
 
   // On a shared screen, the screensaver starts from the wall, where a page that's left open ends up too.
   const saver = useMemo(() => frame && screensaverOf(frame), [frame]);

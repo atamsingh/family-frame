@@ -317,8 +317,12 @@ export interface ScreensaverChoice {
   settings: Record<string, SettingValues>;
 }
 
+/** Minutes without a touch before a page that's left open goes back to the wall; 0 is never. */
+export const HOME_AFTER = [1, 2, 5, 10, 30, 0];
+
 /** What a signed-in screen loads. */
 export interface FrameState extends Layout {
+  home: number;
   screensaver: ScreensaverChoice;
   theme: string;
   style: Style;

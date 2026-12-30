@@ -74,3 +74,26 @@ test("a theme can bring a screensaver, which joins the list and leaves the choic
   await f.call("DELETE", "/api/themes/snowy");
   assert.equal(screensaverOf(await now()), null);
 });
+
+test("a page that's left open goes back to the wall after the time people choose", async () => {
+  const db = await testDb();
+  let f = await open(db);
+  await f.enter();
+  const home = async () => (await f.call("GET", "/api/frame")).body.home;
+  const choose = async (after: unknown) => (await f.call("PUT", "/api/home", { after })).status;
+  assert.equal(await home(), 2);
+  for (const bad of [3, -1, "5", null, undefined]) assert.equal(await choose(bad), 400);
+  assert.equal(await choose(5), 200);
+  assert.equal((await f.call("PUT", "/api/home", { after: 1 }, "")).status, 401);
+  f = await open(db);
+  await f.enter("/api/sign-in");
+  assert.equal(await home(), 5, "also after a restart");
+
+  Object.assign(globalThis, { addEventListener() {} }); // it listens for touches as soon as it's there
+  const { isLeft } = await import("../src/web/idle.ts");
+  const min = 60_000;
+  assert.deepEqual([isLeft(2, false, 2 * min), isLeft(2, false, 2 * min + 1)], [false, true]);
+  assert.deepEqual([isLeft(2, true, 9 * min), isLeft(2, true, 11 * min)], [false, true], "Settings, or something half written");
+  assert.deepEqual([isLeft(30, true, 11 * min), isLeft(30, true, 31 * min)], [false, true]);
+  assert.equal(isLeft(0, false, 999 * min), false);
+});

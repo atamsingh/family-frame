@@ -63,6 +63,13 @@ full pages, are for touch.
 - A newly installed module goes on the wall by itself if there's room. One that's removed and installed again goes back
   where it was.
 
+### Back to the wall
+
+- A page that's left open goes back to the wall, so the wall is what people see when they walk by. After two minutes without a touch,
+  or what the family chooses in Settings under Screensaver: 1 to 30 minutes, or never.
+- Settings, and pages with something typed in them, stay for at least ten minutes. The builder stays, because what's in it isn't
+  saved yet. So does a page that asked to, like a film, and any page on a screen that's always one person's.
+
 ### The screensaver
 
 - It covers the whole screen, icon bar and all. It comes from a module's `screensaver` view or from a theme, and people choose

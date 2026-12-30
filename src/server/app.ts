@@ -188,6 +188,11 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
+  app.put("/api/home", async (c) => {
+    await wall.setHome((await body(c)).after);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
   app.post("/api/modules", async (c) => {
     const had = new Set(modules.list().map((m) => m.id));
     const id = await modules.install(linkIn(await body(c), "Paste a module's link."));

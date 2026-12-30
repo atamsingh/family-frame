@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { type FrameState, SAVER_AFTER, type SettingValues } from "../contract.ts";
+import { type FrameState, HOME_AFTER, SAVER_AFTER, type SettingValues } from "../contract.ts";
 import { gridFor, screenGrid, screensaverOf, screensavers } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { api } from "./api.ts";
@@ -37,6 +37,13 @@ export function ScreensaverPage({ frame }: { frame: FrameState }) {
       void run("save", async () => (await api("PUT", "/api/screensaver", next), true)).then((ok) => !ok && setDraft(saved));
     };
     waiting.current = { send, timer: setTimeout(send, wait) };
+  };
+
+  const [home, setHome] = useState(frame.home);
+  useEffect(() => setHome(frame.home), [frame.home]);
+  const saveHome = (after: number) => {
+    setHome(after);
+    void run("home", async () => (await api("PUT", "/api/home", { after }), true)).then((ok) => !ok && setHome(frame.home));
   };
 
   const all = screensavers(frame);
@@ -81,6 +88,18 @@ export function ScreensaverPage({ frame }: { frame: FrameState }) {
           </div>
         </div>
       )}
+      <div class="fields card">
+        <div>
+          <label for="home">Go back to the wall</label>
+          <select id="home" value={home} onChange={(e) => saveHome(Number(e.currentTarget.value))}>
+            {HOME_AFTER.map((n) => <option key={n} value={n}>{n ? `After ${n} minute${n > 1 ? "s" : ""} without a touch` : "Never"}</option>)}
+          </select>
+          <small>
+            {home ? "When someone leaves a page open, like the shopping list. Settings, and pages with something typed in them, stay for at least 10 minutes." : "A page stays open until someone closes it."}
+            {!home && !!chosen && draft.after > 0 && " The screensaver doesn't start while one is."}
+          </small>
+        </div>
+      </div>
       {error && <p class="error" role="alert">{error}</p>}
       <div class="last">
         <AddLink what="screensaver" hint="A screensaver is a module. Only add ones you trust. They can read and change this frame's data." onAdd={(link) => api("POST", "/api/modules", { link })} />

@@ -121,8 +121,8 @@ by then it's someone else at the wall.
 Opened from the bar, a full page gets the settings of the module's first tile on the wall. It fills
 the wall's cells and `1em` is the same as in a tile, so it's laid out the same way. See [the guide](modules.md#a-full-page).
 
-On a shared screen, a full page goes back to the wall by itself after two minutes without a touch, or ten when a field in
-it has something typed in it. You don't need a timer for that.
+On a shared screen, a full page goes back to the wall by itself when nobody touches it: after two minutes, or what the family
+chose in Settings, and at least ten when a field in it has something typed in it. You don't need a timer for that.
 
 For something that isn't JSON, like a picture from your server half, use its address: `/modules/<your id>/photo.jpg`.
 
