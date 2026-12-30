@@ -8,6 +8,9 @@ frame by pasting its name, like `you/your-repo`.
 | **Theme** | How everything looks: colours, fonts and the picture behind the wall. No code | [themes.md](themes.md) |
 | **Module** | Something on the wall, like a clock or the weather. Plain JavaScript | [modules.md](modules.md) |
 
+A module can also be used by assistants like Claude: "add milk to the list" works from a phone when your module
+[says it can](modules.md#8-let-assistants-use-it).
+
 Making a module? [reference.md](reference.md) lists everything it can use, and [starter/](starter/) is one to copy.
 
 ## Themes and modules so far

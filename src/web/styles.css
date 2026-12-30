@@ -218,6 +218,15 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .command { margin-top: 0.4em; display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; }
 .command code { flex: 1 1 20em; min-width: 0; padding: 0.6em 0.8em; border-radius: 0.6em; background: var(--field); font-size: 0.85em; overflow-wrap: anywhere; user-select: all; }
 .needs .fields > .chosen { display: flex; }
+.ticks { display: grid; gap: 0.7em; padding: 0.3em 0; }
+.fields .ticks .tick { display: flex; gap: 0.7em; align-items: flex-start; font-weight: 400; min-height: 40px; }
+.ticks .tick input { flex: none; width: 1.3em; height: 1.3em; min-height: 0; margin-top: 0.1em; accent-color: var(--accent); }
+.ticks .tick span { display: grid; min-width: 0; }
+.rows .inside > .fields { max-width: none; }
+/* Asking whether an app may use the frame: like signing in, with a bit more to read. */
+.connect { width: min(100% - 2.5em, 36em); padding: 2em 0; }
+.connect label { gap: 0.7em; }
+.connect .last { display: flex; gap: 0.7em; }
 @media (max-width: 860px) { .needs > li { grid-template-columns: minmax(0, 1fr); } }
 
 .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; width: 100%; }
@@ -280,6 +289,8 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .fields > div { display: grid; gap: 0.35em; }
 .fields small { color: var(--dim); font-size: 0.85em; }
 .fields select, .fields input:not([type="checkbox"]) { width: 100%; min-width: 0; font: inherit; color: var(--ink); padding: 0.5em 0.7em; background: var(--field); border: 2px solid var(--line); border-radius: 0.5em; min-height: 44px; }
+.fields .command { display: flex; margin-top: 0; }
+.fields .command .small { flex: none; width: auto; margin-top: 0; }
 .fields .switch { grid-template-columns: 1fr auto; align-items: center; min-height: 44px; }
 .fields .switch small { grid-column: 1 / -1; }
 .fields [role="switch"] { appearance: none; margin: 0; border: 0; min-height: 0; width: 3.2em; height: 1.8em; border-radius: 1em; background: var(--line); cursor: pointer; display: grid; align-items: center; padding: 0.2em; }

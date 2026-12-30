@@ -10,5 +10,13 @@
   ],
   "settings": [
     { "id": "name", "label": "Name", "type": "text", "default": "So far", "hint": "Shown above the number." }
+  ],
+  "actions": [
+    { "id": "count", "title": "See the number", "kind": "look", "description": "How many have been counted so far." },
+    {
+      "id": "add", "title": "Count more", "kind": "change",
+      "description": "Adds to the number, and gives the new one.",
+      "input": { "properties": { "by": { "type": "integer", "description": "How many to add. Below zero takes away." } }, "required": ["by"] }
+    }
   ]
 }

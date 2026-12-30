@@ -1,6 +1,6 @@
 # Family Frame: rails and module contract
 
-Draft 9, 2026-12-25. This is the design, including parts that aren't built yet. To build a module, start with
+Draft 10, 2026-12-29. This is the design, including parts that aren't built yet. To build a module, start with
 [contributions/](contributions/README.md), which covers what works today.
 
 **Goal for v1:** a friend sets it up in the cloud without messaging us.
@@ -22,6 +22,7 @@ The test for anything new: would a family with no chores still need it? If not, 
 | Shared state | What a module does with shared state |
 | The event stream | What a module does with an event |
 | Themes | Whether a module follows the theme |
+| Letting assistants in, and what each may do | What a module's actions do |
 | Two surfaces: Frame (`/`) and Away (`/m`) | |
 
 ## 2. The grid
@@ -379,6 +380,27 @@ A module promises:
 
 **Known limit:** installing a module means trusting it. Server code shares one process, so a badly broken module could
 slow or stop the whole app. A dishonest one could reach the others' data and keys. The rails need a way to start with a module switched off.
+
+### Assistants
+
+Agreed 2026-12-29: anything a module can do, an assistant should be able to do too, through the rails. So "add milk" works from
+a phone, and a later module that reads plans from a photo can use the same actions.
+
+- **A module lists its actions** in `module.json`, and its server half does them. The rails know nothing about what they mean.
+- **The rails offer all of them at one address, `/mcp`**, in the protocol assistants share. Modules never see the protocol, so a new
+  version of it changes no module. It's written out in `src/server/mcp.ts`, without a library: it's four questions and answers.
+- **Every assistant has its own key**, made in Settings, like `ff_7Kq2…`. It's shown once and only a hash is kept. It opens `/mcp` and
+  nothing else: not Settings, and not a module's own server.
+- **People choose per key** whether it may only look or also change things, and which modules it may use. Modules added later are
+  included. Removing a key stops it at once.
+- **The Claude app can't be given a key by hand**, so it gets one by sending people to `/connect`. They sign in, choose the same
+  things, and it shows up in the same list. That's OAuth, as small as the standard allows: apps introduce themselves and nothing is kept about
+  them, the page says where people will be sent back to, and a code works once, for five minutes, for whoever started.
+- **Keys don't expire.** A key that's renewed by itself is safer when one leaks, but it also breaks a connection when an answer gets lost, and people
+  can see and remove each one. The sign-in of a screen lasts a year too.
+- **What the rails check**: the shape of what's sent, names of people, 120 questions a minute for each key, and how long an answer is.
+  Assistants are told that what's in the lists is information, not instructions.
+- Later: modules that use each other's actions, for an Assistant on the wall.
 
 ## 7. People and accounts
 

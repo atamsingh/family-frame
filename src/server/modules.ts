@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { SERVICES } from "../ai.ts";
-import type { HelperDef, InstalledModule, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
+import type { ActionDef, Actor, HelperDef, InstalledModule, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
 import { parseSize } from "../layout.ts";
 import { fits } from "../settings.ts";
 import type { Accounts } from "./accounts.ts";
+import { parseActions, readInput } from "./actions.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
 import { parseGitHub } from "./github.ts";
@@ -19,6 +20,8 @@ type FileName = (typeof FILES)[number];
 type Files = Partial<Record<FileName, string>>;
 
 const START_MS = 10_000;
+/** How long an assistant waits for an action. */
+const ACT_MS = 60_000;
 /** How long to remember what GitHub said, so opening Settings doesn't ask about every module again. */
 const CHECK_MS = 10 * 60_000;
 
@@ -81,7 +84,7 @@ export function parseManifest(text: string): Manifest {
     if (!mayName(m.id, type)) throw bad(`"${type}" isn't a shared type, so it must start with "${m.id}."`);
   const { models, keys, helpers } = parseNeeds(m, bad);
   return {
-    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers,
+    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers, actions: parseActions(m.actions ?? [], m.id, bad),
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
     settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
@@ -252,7 +255,7 @@ export class Modules {
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
       views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null,
-      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), usage: this.keys.usage(id), error: m.error,
+      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), actions: (m.manifest.actions ?? []).map(({ id, title, kind }) => ({ id, title, kind })), usage: this.keys.usage(id), error: m.error,
     }));
   }
 
@@ -446,6 +449,23 @@ export class Modules {
     }
   }
 
+  /** What each module lets assistants do. */
+  actions(): { module: string; name: string; actions: ActionDef[] }[] {
+    return [...this.modules].map(([module, m]) => ({ module, name: m.manifest.name, actions: m.manifest.actions ?? [] }));
+  }
+
+  /** Does one thing for an assistant. Whether it may was checked before. */
+  async act(id: string, action: string, given: unknown, by: Actor): Promise<unknown> {
+    const m = this.get(id);
+    const { name } = m.manifest;
+    if (m.error) throw new Problem(`${name} isn't running: ${m.error}`, 503);
+    const def = (m.manifest.actions ?? []).find((a) => a.id === action);
+    const run = m.server?.actions?.[action];
+    if (!def || typeof run !== "function") throw new Problem(`${name} can't do that.`, 404);
+    const input = readInput(def, given, this.accounts.list());
+    return within(ACT_MS, (async () => run.call(m.server!.actions, input, { ...by }))(), `${name} took more than a minute. It may still have worked, so look before you try again.`);
+  }
+
   private async start(id: string) {
     const m = this.modules.get(id)!;
     m.error = null;
@@ -454,7 +474,11 @@ export class Modules {
       return;
     }
     const code = m.files["server.js"];
-    if (code === undefined) return;
+    const actions = m.manifest.actions ?? [];
+    if (code === undefined) {
+      if (actions.length) m.error = 'it has "actions", but no server.js to do them';
+      return;
+    }
     // After a failed start, whatever that code still does must have no effect.
     const life = { over: false };
     try {
@@ -464,7 +488,13 @@ export class Modules {
         if (typeof start !== "function") throw new Error("server.js has no default function");
         return (await start(this.railsFor(id, m, handlers, life))) as ModuleServer | undefined;
       })();
-      m.server = (await within(START_MS, run, "it took more than 10 seconds to start")) ?? {};
+      const server = (await within(START_MS, run, "it took more than 10 seconds to start")) ?? {};
+      const missing = actions.find((a) => typeof server.actions?.[a.id] !== "function");
+      if (missing) {
+        await Promise.resolve(server.stop?.()).catch(() => {});
+        throw new Error(`server.js gives no action "${missing.id}", which is in module.json`);
+      }
+      m.server = server;
       this.stream.listen(id, handlers);
     } catch (e) {
       life.over = true;

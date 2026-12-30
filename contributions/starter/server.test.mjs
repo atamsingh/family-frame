@@ -26,7 +26,7 @@ async function open(kept = new Map()) {
     const r = await server.fetch(new Request(`http://frame/${path}`, body && { method: "POST", body: JSON.stringify(body) }));
     return { status: r.status, ...(await r.json()) };
   };
-  return { call, kept, refreshed: () => refreshed };
+  return { call, kept, actions: server.actions, refreshed: () => refreshed };
 }
 
 test("counts, tells every screen, and still knows after a restart", async () => {
@@ -35,6 +35,12 @@ test("counts, tells every screen, and still knows after a restart", async () => 
   assert.equal((await m.call("add", { by: 2 })).count, 2);
   assert.equal(m.refreshed(), 1);
   assert.equal((await (await open(m.kept)).call("count")).count, 2);
+});
+
+test("an assistant adds to the same number", async () => {
+  const m = await open();
+  assert.deepEqual(await m.actions.add({ by: 3 }), { count: 3 });
+  assert.deepEqual([m.actions.count(), (await m.call("count")).count, m.refreshed()], [{ count: 3 }, 3, 1]);
 });
 
 test("says what's wrong", async () => {

@@ -41,6 +41,13 @@ app.use("*", async (c, next) => {
   await next();
   if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", c.req.path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
 });
+// Where an app like Claude sends people to allow it. Never inside another site's page, where a press could be tricked out of them.
+app.get("/connect", async (c, next) => {
+  c.header("X-Frame-Options", "DENY");
+  c.header("Content-Security-Policy", "frame-ancestors 'none'");
+  c.header("Referrer-Policy", "no-referrer");
+  await next();
+}, serveStatic({ path: here("../../dist/index.html") }));
 app.use("*", serveStatic({ root: here("../../dist") }));
 
 const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`family frame: http://localhost:${port}`));

@@ -26,6 +26,7 @@ These are planned, so don't rely on them:
 | `emits`, `listens` | The events it uses. Optional |
 | `models`, `keys` | The [AI and keys](#ai-and-keys) it asks for. Optional, at most 10 of each |
 | `helpers` | Programs of yours that people run somewhere else, like at home. [More below](#helpers) |
+| `actions` | What people can have an assistant like Claude do with it. Optional. [More below](#assistants) |
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
@@ -154,6 +155,7 @@ shape and takes its colour from the theme.
 | | |
 |---|---|
 | `fetch(request)` | Answers requests to `/modules/<your id>/…`. The path arrives without that part. Return a standard `Response` |
+| `actions` | What assistants can do, a function for each. [More below](#assistants) |
 | `stop()` | Runs when the module is updated or removed, or the app shuts down. Stop your timers |
 
 To report a problem, answer with a status like 400 and `{ "error": "What to do about it" }`. Only signed-in screens
@@ -444,6 +446,53 @@ In the server half, with `const home = rails.helper("home")`:
 - Make it easy to install: a folder with a `compose.yml`, and a script that asks for the code, starts it and waits until it's
   connected. Put the same in `steps` and in your README.
 - `409`, the frame being away for a minute, a code that was replaced: try each, and say in the helper's log what to do.
+
+## Assistants
+
+People connect Claude or another assistant to their frame in Settings, under Assistants, and choose what it may do. What it *can* do
+comes from the modules. List yours in `actions` in `module.json`, at most 20:
+
+| Field | |
+|---|---|
+| `id` | What your code calls it. The assistant sees `<module>_<id>`, like `groceries_add`, at most 60 characters together |
+| `title` | For people, who read it when they decide what to allow: "Add items". At most 60 characters |
+| `kind` | `look` changes nothing, `change` adds or changes something, `remove` takes something away. People can allow only looking, and an assistant may ask before it removes |
+| `description` | For the assistant: what it does, when to use it, and what comes back. At most 1000 characters |
+| `input` | What it needs, as JSON Schema: `properties`, each with a `description`, and `required`. Leave it out when it needs nothing |
+
+The server half gives a function for each, by `id`, next to `fetch`:
+
+```js
+return {
+  fetch,
+  actions: {
+    list: () => ({ items: items.map(({ id, name, done }) => ({ id, name, done })) }),
+    add: async ({ items }, by) => ({ added: await addAll(items, by.person) }),
+    remove: async ({ ids }) => ({ removed: await removeAll(ids) }),
+  },
+};
+```
+
+- **The input has been checked** when it reaches you, also for names that aren't in `properties`. Defaults aren't filled in.
+- **What you return is the answer**, as any JSON or text. An error's message goes to the assistant, so say what to do instead: "There's no
+  item with that id. Call list first." Never put a link, a key or a password in either.
+- **For someone in the family**, use `{ "type": "string", "format": "person" }`, by itself or as the `items` of a list. The assistant
+  writes a name, and you get the person's `id`. When you answer, give names, not ids.
+- `by.person` is the id of whoever the assistant works for, and `by.name` is what they call it, like "Claude". Save the person when
+  you'd save `frame.who()`. The assistant can see who's in the family and what day it is by itself.
+- **Use the same code as your views**, one change at a time, and call `rails.refresh()`, so the wall shows it within seconds.
+- **Give everything an id**, and let changing and removing ask for that id. Names can be the same twice.
+- **Take several at once** where people would say several: "milk, eggs and bread" should be one call, not three.
+- **Doing it again should be harmless.** An assistant that didn't get an answer may try once more. It waits for a minute.
+- **Say dates the family's way**: `{ "type": "string", "format": "date" }` for `2027-01-12`, and `2027-01-12T10:00` for a time, without a
+  zone. Say so in the `description`.
+- **Answer with what's useful, not with everything.** At most 100,000 characters go through, and a few hundred are easier to use. For
+  something long, take a first and last day.
+- **What's hidden on the wall stays hidden here**, like the title of a plan that only shows as "Busy".
+- **Three or four good actions beat twenty.** Every description is read each time, by an assistant that has other things to do too.
+- Everything in `actions` has to be there when your server half starts, or it won't run.
+
+Assistants only reach your actions, never `fetch`. A frame from before this ignores `actions`, so you don't lose anyone.
 
 ## Sharing
 

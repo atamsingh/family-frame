@@ -3,6 +3,7 @@ import type { FrameState, Newer } from "../contract.ts";
 import { setupView } from "../layout.ts";
 import { type Worn, pageVars } from "../themes.ts";
 import { api } from "./api.ts";
+import { AssistantsPage } from "./AssistantsPage.tsx";
 import { FamilyPage } from "./FamilyPage.tsx";
 import { type KeyList, KeysPage } from "./KeysPage.tsx";
 import { ModulePage } from "./ModulePage.tsx";
@@ -23,7 +24,7 @@ interface Props {
   onSignedOut(): void;
 }
 
-type Tab = "modules" | "themes" | "screensaver" | "keys" | "family";
+type Tab = "modules" | "themes" | "screensaver" | "keys" | "assistants" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
 export function Settings({ frame, look, person, start, onArrange, onClose, onSignedOut }: Props) {
@@ -66,6 +67,7 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
         <button aria-current={tab === "themes" ? "page" : undefined} onClick={() => go("themes")}><Icon name="themes" /> Themes</button>
         <button aria-current={tab === "screensaver" ? "page" : undefined} onClick={() => go("screensaver")}><Icon name="moon" /> Screensaver</button>
         <button aria-current={tab === "keys" ? "page" : undefined} onClick={() => go("keys")}><Icon name="key" /> Keys</button>
+        <button aria-current={tab === "assistants" ? "page" : undefined} onClick={() => go("assistants")}><Icon name="assistant" /> Assistants</button>
         <button aria-current={tab === "family" ? "page" : undefined} onClick={() => go("family")}><Icon name="person" /> Family</button>
       </nav>
       <main key={`${tab} ${module?.id} ${setUp}`}>
@@ -106,6 +108,8 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
           <ScreensaverPage frame={frame} />
         ) : tab === "keys" ? (
           <KeysPage list={keys} modules={frame.modules} back={asking?.name} onBack={asking && (() => setTab("modules"))} onChanged={loadKeys} />
+        ) : tab === "assistants" ? (
+          <AssistantsPage modules={frame.modules} />
         ) : (
           <FamilyPage frame={frame} person={person} onSignedOut={onSignedOut} />
         )}

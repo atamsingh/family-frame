@@ -1,0 +1,147 @@
+import { useEffect, useState } from "preact/hooks";
+import type { AccessKey, InstalledModule } from "../contract.ts";
+import { api } from "./api.ts";
+import { Copyable, Icon, Page, RemoveButton, useWork } from "./parts.tsx";
+
+export type Allow = Pick<AccessKey, "can" | "without">;
+
+/** Choosing how much an assistant may do, and with what. */
+export function AllowFields({ modules, value, onChange }: { modules: InstalledModule[]; value: Allow; onChange(next: Allow): void }) {
+  const able = modules.filter((m) => m.actions.length);
+  const toggle = (id: string, on: boolean) => onChange({ ...value, without: on ? value.without.filter((m) => m !== id) : [...value.without, id] });
+  return (
+    <>
+      <div>
+        <b id="can">What it may do</b>
+        <div class="tabs" role="group" aria-labelledby="can">
+          <button type="button" aria-pressed={value.can === "look"} onClick={() => onChange({ ...value, can: "look" })}>Only look</button>
+          <button type="button" aria-pressed={value.can === "change"} onClick={() => onChange({ ...value, can: "change" })}>Look and change</button>
+        </div>
+      </div>
+      <div>
+        <b id="with">With which modules</b>
+        {able.length ? (
+          <div class="ticks" role="group" aria-labelledby="with">
+            {able.map((m) => {
+              const can = m.actions.filter((a) => a.kind === "look" || value.can === "change").map((a) => a.title.toLowerCase());
+              return (
+                <label key={m.id} class="tick">
+                  <input type="checkbox" checked={!value.without.includes(m.id)} onChange={(e) => toggle(m.id, e.currentTarget.checked)} />
+                  <span><b>{m.name}</b><small>{can.join(", ") || "Nothing, as long as it only looks"}</small></span>
+                </label>
+              );
+            })}
+          </div>
+        ) : <p class="hint">None of your modules can be used by assistants yet. An update may bring it.</p>}
+        <small>Modules you add later are included. It never gets into Settings, and always sees who's in the family.</small>
+      </div>
+    </>
+  );
+}
+
+const when = (used: string | null) => {
+  if (!used) return "not used yet";
+  const days = Math.floor((Date.now() - Date.parse(used)) / 86_400_000);
+  return days < 1 ? "used in the last day" : `last used ${days === 1 ? "yesterday" : `${days} days ago`}`;
+};
+
+function KeyRow({ saved: k, modules, open, onOpen, onChanged }: { saved: AccessKey; modules: InstalledModule[]; open: boolean; onOpen(): void; onChanged(): Promise<void> }) {
+  const [name, setName] = useState(k.name);
+  const [allow, setAllow] = useState<Allow>({ can: k.can, without: k.without });
+  const { busy, error, run } = useWork();
+  const changed = name.trim() !== k.name || allow.can !== k.can || [...allow.without].sort().join() !== [...k.without].sort().join();
+  return (
+    <li>
+      <button aria-expanded={open} onClick={onOpen}>
+        <span class="what"><b>{k.name}</b><small>{[k.can === "look" ? "Only looks" : "Looks and changes", when(k.used), `key ends in ${k.ending}`].join(" · ")}</small></span>
+        <Icon name={open ? "down" : "next"} />
+      </button>
+      {open && (
+        <div class="fields inside">
+          <form class="fields" onSubmit={(e) => { e.preventDefault(); void run("save", async () => { await api("PUT", `/api/access/${k.id}`, { name, ...allow }); await onChanged(); }); }}>
+            <div>
+              <label for={`access-${k.id}`}>Name</label>
+              <input id={`access-${k.id}`} required maxLength={60} autocomplete="off" value={name} onInput={(e) => setName(e.currentTarget.value)} />
+            </div>
+            <AllowFields modules={modules} value={allow} onChange={setAllow} />
+            {changed && <div class="last"><button class="primary" disabled={!!busy}>Save</button></div>}
+          </form>
+          {error && <p class="error" role="alert">{error}</p>}
+          <RemoveButton name={k.name} note="Its key stops working right away. What it added stays." busy={!!busy} onRemove={() => void run("remove", async () => { await api("DELETE", `/api/access/${k.id}`); await onChanged(); })} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function MakeKey({ modules, address, onMade }: { modules: InstalledModule[]; address: string; onMade(): Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [allow, setAllow] = useState<Allow>({ can: "change", without: [] });
+  /** Only here, and only until it's closed: the frame doesn't keep it. */
+  const [made, setMade] = useState<string | null>(null);
+  const { busy, error, run } = useWork();
+  if (made) return (
+    <div class="fields card" role="status">
+      <div><b>Your key</b><Copyable text={made} /><small>It's like a password, and you only see it now.</small></div>
+      <div><b>For Claude Code, run this on your computer</b><Copyable text={`claude mcp add --transport http family-frame ${address} --header "Authorization: Bearer ${made}"`} /></div>
+      <small>For anything else: give it the address above, and send the key as <code>Authorization: Bearer</code> with each request.</small>
+      <div class="last"><button class="primary" onClick={() => setMade(null)}>Done</button></div>
+    </div>
+  );
+  if (!open) return <button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Make a key</button>;
+  return (
+    <form class="fields card" autocomplete="off" onSubmit={(e) => {
+      e.preventDefault();
+      const { name } = Object.fromEntries(new FormData(e.currentTarget));
+      void run("make", async () => {
+        const { key } = await api("POST", "/api/access", { name, ...allow });
+        await onMade();
+        setOpen(false);
+        setMade(key);
+      });
+    }}>
+      <div>
+        <label for="access-name">Name</label>
+        <input id="access-name" name="name" required maxLength={60} placeholder="What will use it, like Claude Code" />
+      </div>
+      <AllowFields modules={modules} value={allow} onChange={setAllow} />
+      {error && <p class="error" role="alert">{error}</p>}
+      <div class="last">
+        <button class="primary" disabled={!!busy}>{busy ? "Making…" : "Make the key"}</button>
+        <button type="button" class="quiet" disabled={!!busy} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+/** Letting Claude and other assistants use the frame. */
+export function AssistantsPage({ modules }: { modules: InstalledModule[] }) {
+  const [keys, setKeys] = useState<AccessKey[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const { error, run } = useWork();
+  const load = async () => setKeys(await api("GET", "/api/access"));
+  useEffect(() => void run("load", load), []);
+  const address = `${location.origin}/mcp`;
+  const here = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  return (
+    <Page title="Assistants">
+      <p class="hint">Let Claude or another assistant use your frame: ask what's on this week, or have it add milk to the list. Each one can only do what you allow.</p>
+      {error && <p class="error" role="alert">{error}</p>}
+      {!!keys?.length && (
+        <ul class="rows">{keys.map((k) => <KeyRow key={`${k.id} ${k.name} ${k.can} ${k.without}`} saved={k} modules={modules} open={open === k.id} onOpen={() => setOpen(open === k.id ? null : k.id)} onChanged={load} />)}</ul>
+      )}
+      <section class="group">
+        <h2>Connect the Claude app</h2>
+        <p class="hint">In Claude, look for Connectors in its settings and add a custom connector with this address. It sends you back here to sign in and choose what it may do.</p>
+        <div class="fields"><Copyable text={address} /></div>
+        {here && <p class="hint">This address only works on this computer. The Claude app needs a frame that's on the internet. Claude Code on this computer can use it.</p>}
+        <p class="hint">After you add or update a module, Claude may need you to refresh the connector before it sees what's new.</p>
+      </section>
+      <section class="group">
+        <h2>Connect something else</h2>
+        <p class="hint">Claude Code, a script, or any other assistant that knows MCP uses the same address with a key.</p>
+        <div class="last"><MakeKey modules={modules} address={address} onMade={load} /></div>
+      </section>
+    </Page>
+  );
+}

@@ -34,7 +34,7 @@ test("the reference names everything a module can use", () => {
   const services = Object.keys(SERVICES);
   const missing = [
     ...members("Model").map((m) => `\`ai.${m}`), ...members("ModelDef").map((m) => `\`${m}\``), ...members("Helper").map((m) => `\`home.${m}`), ...services.map((m) => `\`${m}\``),
-    ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").map((m) => `\`${m}(`),
+    ...rails.map((m) => `\`rails.${m}`), ...frame.map((m) => `\`frame.${m}`), ...members("ModuleServer").filter((m) => m !== "actions").map((m) => `\`${m}(`), ...members("ActionDef").map((m) => `\`${m}\``), ...members("Actor").map((m) => `\`by.${m}\``),
     ...[...members("Manifest"), ...settings, ...Object.keys(SHARED_TYPES), ...COLORS, ...Object.keys(STYLES)].map((m) => `\`${m}\``),
   ].filter((name) => !reference.includes(name));
   assert.deepEqual(missing, []);
@@ -58,6 +58,7 @@ test("the starter installs, counts, and says what's wrong", async () => {
   assert.deepEqual((await f.call("POST", "/modules/tally/add", { by: 2 })).body, { count: 2 });
   assert.deepEqual((await f.call("POST", "/modules/tally/add", { by: "x" })), { status: 400, body: { error: "Add a whole number." }, cookie: "" });
   assert.deepEqual((await f.call("GET", "/modules/tally/count")).body, { count: 2 });
+  assert.deepEqual(await f.modules.act("tally", "add", { by: 3 }, { person: "x", name: "Claude" }), { count: 5 });
 });
 
 test("the theme guide covers every variable and font, and its example is a good theme", () => {

@@ -75,6 +75,27 @@ export interface HelperDef {
   steps?: { text: string; run?: string }[];
 }
 
+/** "look" changes nothing, "change" adds or changes something, "remove" takes something away. */
+export type ActionKind = "look" | "change" | "remove";
+/** Something an assistant, like Claude, can do with a module. The rails check what it sends and who's allowed. */
+export interface ActionDef {
+  id: string;
+  /** For people: what it does, like "Add an item". */
+  title: string;
+  /** For the assistant: what it does, when to use it, and what comes back. */
+  description: string;
+  kind: ActionKind;
+  /** JSON Schema of an object. A text property with the format "person" takes a name and gives the module an id. */
+  input: Record<string, any>;
+}
+/** Which assistant did something, and for whom. */
+export interface Actor {
+  /** Whose key it uses: a person's id. */
+  person: string;
+  /** What that key is called, like "Claude". */
+  name: string;
+}
+
 export interface Manifest {
   id: string;
   name: string;
@@ -88,6 +109,7 @@ export interface Manifest {
   models: ModelDef[];
   keys: KeyDef[];
   helpers: HelperDef[];
+  actions: ActionDef[];
   /** Shared state types. */
   reads: string[];
   writes: string[];
@@ -172,6 +194,8 @@ export interface ServerRails {
 export interface ModuleServer {
   /** Answers requests to /modules/<id>/…; the path arrives without that prefix. */
   fetch?(request: Request): Response | Promise<Response>;
+  /** One for each of "actions", by id. What it returns is the answer, any JSON. An error's message goes to the assistant. */
+  actions?: Record<string, (input: any, by: Actor) => unknown>;
   stop?(): unknown;
 }
 
@@ -339,6 +363,22 @@ export type ModuleNeed = { id: string; for: string; optional: boolean; key: stri
   | { kind: "model"; size: "small" | "large"; json: boolean; suggest: Partial<Record<Service, string>>; model: string | null; using: string | null }
 );
 
+/** A key that lets an assistant use the frame. The key itself is shown once. */
+export interface AccessKey {
+  id: string;
+  name: string;
+  /** Its last few characters. */
+  ending: string;
+  /** Who made it: a person's id. */
+  person: string;
+  /** "change" is also for removing. */
+  can: "look" | "change";
+  /** Modules it can't use, by id. Ones that are added later it can. */
+  without: string[];
+  /** About when it was last used. */
+  used: string | null;
+}
+
 /** "new": it has no connection code yet. "away": it has one, but it isn't connected now. */
 export type ModuleHelper = HelperDef & { state: "new" | "away" | "connected" };
 
@@ -363,6 +403,8 @@ export interface InstalledModule {
   previous: string | null;
   needs: ModuleNeed[];
   helpers: ModuleHelper[];
+  /** What assistants can do with it. */
+  actions: Pick<ActionDef, "id" | "title" | "kind">[];
   /** How much AI it has used this month: questions, and tokens in and out. */
   usage: { asked: number; in: number; out: number } | null;
   /** Why its server half isn't running, if it isn't. */

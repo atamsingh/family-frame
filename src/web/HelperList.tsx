@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { InstalledModule, ModuleHelper } from "../contract.ts";
 import { api } from "./api.ts";
-import { useWork } from "./parts.tsx";
+import { Copyable, useWork } from "./parts.tsx";
 
 /** Programs that belong to a module and run somewhere else, like on a computer at home. */
 export function HelperList({ module: m }: { module: InstalledModule }) {
@@ -16,17 +16,6 @@ export function HelperList({ module: m }: { module: InstalledModule }) {
 }
 
 const STATES = { new: "Not set up yet", away: "Not connected", connected: "Connected" };
-
-function Command({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div class="command">
-      <code>{text}</code>
-      {/* Without a clipboard, on a plain http address, a press on the command selects all of it. */}
-      {navigator.clipboard && <button class="quiet small" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? "Copied" : "Copy"}</button>}
-    </div>
-  );
-}
 
 function Helper({ module: m, helper: h }: { module: InstalledModule; helper: ModuleHelper }) {
   const { busy, error, run } = useWork();
@@ -77,7 +66,7 @@ function Helper({ module: m, helper: h }: { module: InstalledModule; helper: Mod
       {steps.length > 0 && (
         <details class="steps" open={h.state !== "connected"}>
           <summary>How to set it up</summary>
-          <ol>{steps.map((s) => <li key={s.text}>{s.text}{s.run && <Command text={s.run} />}</li>)}</ol>
+          <ol>{steps.map((s) => <li key={s.text}>{s.text}{s.run && <Copyable text={s.run} />}</li>)}</ol>
         </details>
       )}
     </li>

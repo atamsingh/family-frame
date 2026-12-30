@@ -9,6 +9,7 @@ const PATHS = {
   themes: "M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2-.6-1.500 0-2.700 1.700-2.700h2.200c1.900 0 3-1.300 3-3.300 0-5-3.800-9-8.500-9zM7.700 11.500v.01M10.500 7.700v.01M15 8v.01",
   modules: "M4 4h7v7H4zM13.500 13.500h6.500V20h-6.500zM4 14h6.500v6H4zM16.800 3.500v7M13.300 7h7",
   moon: "M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z",
+  assistant: "M5 5h14v11h-7l-4.500 3.500V16H5zM9 10.500v.01M12 10.500v.01M15 10.500v.01",
   person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-3.700 3.800-5.500 7.500-5.500s6.700 1.800 7.500 5.500",
   check: "M5 12.500l4.500 4.500L19 7.500",
   plus: "M12 5v14M5 12h14",
@@ -89,6 +90,18 @@ export function AddLink({ what, hint, onAdd }: { what: string; hint: string; onA
   const [open, setOpen] = useState(false);
   if (!open) return <button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Add a {what}</button>;
   return <LinkForm action={["Add", "Adding…"]} hint={hint} onLink={onAdd} onClose={() => setOpen(false)} />;
+}
+
+/** Something to paste somewhere else, like a command. */
+export function Copyable({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div class="command">
+      <code>{text}</code>
+      {/* Without a clipboard, on a plain http address, a press on the text selects all of it. */}
+      {navigator.clipboard && <button type="button" class="quiet small" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? "Copied" : "Copy"}</button>}
+    </div>
+  );
 }
 
 /** Asks once more before it removes. */

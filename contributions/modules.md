@@ -193,7 +193,33 @@ Modules never call each other. They share through the frame, by naming what they
 **Who added it?** `frame.who()` finds out who is using the screen and `frame.face(id)` draws them. The answer is shared
 too: someone who said who they are in one module isn't asked again by the next. See [people and days](reference.md#people-and-days).
 
-## 8. Check it
+## 8. Let assistants use it
+
+People can connect Claude or another assistant to their frame, and then just ask: "add milk", "what's on this Friday?". List what
+yours can do in `module.json`, and do it in the server half. The frame takes care of the rest: connecting, keys, who's allowed, and
+checking what's sent. It works with any assistant that knows MCP.
+
+```json
+"actions": [{
+  "id": "add", "title": "Add items", "kind": "change",
+  "description": "Puts things on the shopping list. Something that's already on it isn't added twice.",
+  "input": {
+    "properties": { "items": { "type": "array", "items": { "type": "string" }, "maxItems": 50, "description": "One product each, like \"2 l milk\"" } },
+    "required": ["items"]
+  }
+}]
+```
+
+```js
+return {
+  fetch,
+  actions: { add: async ({ items }) => ({ added: await addAll(items) }) }, // the same addAll that your views use
+};
+```
+
+Start with looking, adding and removing. [What to know](reference.md#assistants)
+
+## 9. Check it
 
 - `node --test` in your folder. The starter has a [test](starter/server.test.mjs) with a stand-in for `rails`.
 - Every size, in every theme: open your module in Settings.
@@ -202,6 +228,8 @@ too: someone who said who they are in one module isn't asked again by the next. 
 - With the tiles see-through, in Settings under Themes.
 - A new tile that isn't set up yet, a key that hasn't been chosen, and the server half failing. Each should say what to do.
 - The full page: on a wall, in a small window next to its tiles, and on a phone.
+- Its actions, with a real assistant. In Settings under Assistants, make a key and copy the line for Claude Code. Or paste this in the
+  console, with the key: `await fetch("/mcp", { method: "POST", headers: { authorization: "Bearer ff_…", "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "my-module_add", arguments: { items: ["Milk"] } } }) }).then((r) => r.json())`
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.
 
 To set up a frame for this quickly, sign in once and paste this in the browser's console:
@@ -225,7 +253,7 @@ To make pictures of every size and theme for your README (needs Chrome):
 npm run pictures -- ../my-module
 ```
 
-## 9. Share it
+## 10. Share it
 
 1. Put the folder in a **public** GitHub repo, with `module.json` at the top. Name it `family-frame-module-<id>`, so
    people can tell what it is.

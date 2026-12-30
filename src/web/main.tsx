@@ -2,6 +2,7 @@ import { render } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import "./styles.css";
 import { api } from "./api.ts";
+import { ConnectPage } from "./ConnectPage.tsx";
 import { Frame } from "./Frame.tsx";
 import { wearLast } from "./theme.ts";
 
@@ -52,6 +53,7 @@ function App() {
   }, []);
   useEffect(load, [load]);
   if (!me) return <p class="waiting">{error ?? "Loading…"}</p>;
+  if (me.person && location.pathname === "/connect") return <ConnectPage person={me.person} />;
   return me.person ? <Frame person={me.person} onSignedOut={load} /> : <Door key={String(me.isNew)} isNew={me.isNew} onIn={load} />;
 }
 

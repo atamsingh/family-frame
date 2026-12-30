@@ -4,9 +4,12 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
 import type { FrameState } from "../contract.ts";
+import { Access, readAllowed } from "./access.ts";
 import { Accounts } from "./accounts.ts";
+import { Connect, Refused, metadata, register } from "./connect.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
+import { answer } from "./mcp.ts";
 import { Helpers } from "./helpers.ts";
 import { Keys } from "./keys.ts";
 import { Modules } from "./modules.ts";
@@ -43,11 +46,14 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
   }, off);
   const themes = await Themes.open(db);
   const wall = await Wall.open(db, modules.list());
+  const access = await Access.open(db);
+  const connect = new Connect(access);
   const installed = (id: string) => modules.list().find((m) => m.id === id)!;
 
   const app = new Hono();
   app.onError((e, c) => {
     if (e instanceof Problem) return c.json({ error: e.message }, e.status);
+    if (e instanceof Refused) return c.json({ error: e.code, error_description: e.message }, 400);
     console.error(e);
     return c.json({ error: "Something went wrong on the server." }, 500);
   });
@@ -88,6 +94,33 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     return c.json(await helpers.next(c.req.param("module"), c.req.param("helper"), c.req.header("authorization"), c.req.raw.signal));
   });
   app.post("/helpers/:module/:helper", async (c) => c.json(await helpers.say(c.req.param("module"), c.req.param("helper"), c.req.header("authorization"), () => c.req.text())));
+
+  // Assistants have a key of their own, which opens this one address. It's never asked for a cookie, so another site
+  // that's open in someone's browser can't use it for them.
+  const origin = (c: Context) => `${secure(c) ? "https" : "http"}://${c.req.header("host") ?? new URL(c.req.url).host}`;
+  app.all("/mcp", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const key = access.open(c.req.header("authorization"));
+    if (!key) {
+      const why = c.req.header("authorization") ? ', error="invalid_token"' : "";
+      c.header("WWW-Authenticate", `Bearer resource_metadata="${origin(c)}/.well-known/oauth-protected-resource/mcp"${why}`);
+      return c.json({ error: "This needs a key from the frame's Settings, under Assistants." }, 401);
+    }
+    if (c.req.method !== "POST") return c.body(null, 405, { Allow: "POST" });
+    const said = await answer(await c.req.json().catch(() => null), (name) => c.req.header(name), key, {
+      people: () => accounts.list(), timezone: () => accounts.timezone ?? "UTC", actions: () => modules.actions(),
+      act: (module, action, input, by) => modules.act(module, action, input, by), count: (id) => access.count(id),
+    });
+    return said.body === undefined ? c.body(null, said.status as 202) : c.json(said.body, said.status as 200);
+  });
+  for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"])
+    app.get(path, (c) => c.json({ resource: `${origin(c)}/mcp`, authorization_servers: [origin(c)], bearer_methods_supported: ["header"], resource_name: "Family Frame" }));
+  app.get("/.well-known/oauth-authorization-server", (c) => c.json(metadata(origin(c))));
+  app.post("/connect/register", async (c) => c.json(register(await body(c)), 201));
+  app.post("/connect/token", async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await connect.trade(new URLSearchParams(await c.req.text())));
+  });
 
   // Everything else needs a signed-in person.
   const signedIn = async (c: Context, next: () => Promise<void>) => {
@@ -202,12 +235,27 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     return c.json({ ok: true });
   });
 
+  // Assistants: their keys, and the page where an app asks for one.
+  const me = (c: Context) => accounts.personFor(getCookie(c, cookieFor(c)))!.id;
+  app.get("/api/access", (c) => c.json(access.list()));
+  app.post("/api/access", async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await access.make(me(c), await body(c)));
+  });
+  app.put("/api/access/:id", async (c) => (await access.change(c.req.param("id"), await body(c)), c.json({ ok: true })));
+  app.delete("/api/access/:id", async (c) => (await access.remove(c.req.param("id")), c.json({ ok: true })));
+  app.get("/api/connect", (c) => c.json(connect.about(new URL(c.req.url).searchParams, origin(c))));
+  app.post("/api/connect", async (c) => {
+    const { query, allow, ...want } = await body(c);
+    return c.json({ to: connect.decide(new URLSearchParams(String(query)), origin(c), me(c), allow === true ? readAllowed(want) : null) });
+  });
+
   /** All a helper needs, in one thing to paste: where to call, and its secret. What's after the # never leaves the helper. */
   app.post("/api/modules/:id/helpers/:helper", async (c) => {
     const { id, helper } = c.req.param();
     const secret = await modules.invite(id, helper);
     c.header("Cache-Control", "no-store");
-    return c.json({ code: `${secure(c) ? "https" : "http"}://${c.req.header("host") ?? new URL(c.req.url).host}/helpers/${id}/${helper}#${secret}` });
+    return c.json({ code: `${origin(c)}/helpers/${id}/${helper}#${secret}` });
   });
   app.delete("/api/modules/:id/helpers/:helper", async (c) => {
     await modules.dismiss(c.req.param("id"), c.req.param("helper"));
@@ -266,5 +314,5 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     return out;
   });
 
-  return { app, stream, modules, accounts, helpers };
+  return { app, stream, modules, accounts, helpers, access };
 }

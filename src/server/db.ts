@@ -127,6 +127,18 @@ const MIGRATIONS = [
      secret text NOT NULL,
      PRIMARY KEY (module_id, name)
    );`,
+  // Keys for assistants. Only a hash, like a session. "without" lists modules, and may name ones that are gone.
+  `CREATE TABLE access_keys (
+     id uuid PRIMARY KEY,
+     name text NOT NULL,
+     hash text NOT NULL UNIQUE,
+     ending text NOT NULL,
+     person_id uuid NOT NULL REFERENCES people ON DELETE CASCADE,
+     can text NOT NULL,
+     without jsonb NOT NULL,
+     created_at timestamptz NOT NULL DEFAULT now(),
+     used_at timestamptz
+   );`,
 ];
 
 /**
