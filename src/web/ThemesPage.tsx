@@ -44,7 +44,7 @@ export function ThemesPage({ frame }: { frame: FrameState }) {
         <div class="last"><button class="primary" onClick={() => (setRemoving(false), setSure(null))}>Done removing</button></div>
       ) : (
         <div class="last">
-          <AddLink what="theme" hint="Your wall changes to it straight away. Add the same link again later to get its newest version. Only add themes you trust: one with a screensaver can read and change this frame's data."
+          <AddLink what="theme" hint="Your wall changes to it straight away. Add the same link again later to get its newest version."
             onAdd={async (link) => wear((await api("POST", "/api/themes", { link })).id)} />
           {frame.availableThemes.map((a) => (
             <button key={a.link} class="quiet add" disabled={!!busy} onClick={() => run(a.link, () => api("POST", "/api/themes", { link: a.link }))}><Icon name="plus" /> Add {a.name}</button>

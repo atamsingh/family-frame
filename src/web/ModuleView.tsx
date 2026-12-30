@@ -4,6 +4,7 @@ import type { Source } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { FACE_CSS } from "../people.ts";
 import type { Look } from "../themes.ts";
+import { Box } from "./Box.tsx";
 import { api, onRefresh } from "./api.ts";
 import { isDark, onTheme } from "./theme.ts";
 import { face, family, pick, who } from "./who.ts";
@@ -31,8 +32,15 @@ interface Props {
 /** Nobody reloads a wall, so a view that couldn't be drawn is tried again after this long. */
 const AGAIN = 30_000;
 
-/** One view, drawn by its module inside a shadow root so its styles can't get out, or the wall's in. */
-export function ModuleView({ module, view, size, cols, rows, cell, settings, example = false, openFull, openSetup, close, opened, stayOpen, look }: Props) {
+/** One view, drawn by its module: a screensaver in a page of its own, everything else as part of the wall. */
+export function ModuleView(props: Props) {
+  if (props.size !== "screensaver") return <OnTheWall {...props} />;
+  const { module, view, cols, rows, cell, settings, example, look } = props;
+  return <Box source={module} {...{ view, cols, rows, cell, settings, example, look }} />;
+}
+
+/** Inside a shadow root, so its styles can't get out, or the wall's in. */
+function OnTheWall({ module, view, size, cols, rows, cell, settings, example = false, openFull, openSetup, close, opened, stayOpen, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -41,7 +49,7 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
   doors.current = { openFull, openSetup, close, stayOpen };
 
   // Only the wall can ask who's there.
-  const alone = example || size === "screensaver" || size === "setup";
+  const alone = example || size === "setup";
 
   // As text, so the view is only drawn again when a value really changes.
   const values = JSON.stringify(fillSettings(settingsOf(module, view), settings));
@@ -63,7 +71,6 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
       view, size, cols, rows, cell,
       settings: JSON.parse(values), example,
       call: async (path, body) => {
-        if (module.script) throw new Error("A theme has no server.");
         return api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body);
       },
       openFull: (given) => doors.current.openFull(given),
@@ -86,9 +93,9 @@ export function ModuleView({ module, view, size, cols, rows, cell, settings, exa
       },
     };
     (async () => {
-      const code = await import(/* @vite-ignore */ module.script ?? `/module-files/${module.id}/${module.hash}/views.js`);
+      const code = await import(/* @vite-ignore */ `/module-files/${module.id}/${module.hash}/views.js`);
       if (gone) return;
-      if (typeof code.mount !== "function") throw new Error(`${module.script ? "The screensaver" : "views.js"} doesn't export mount`);
+      if (typeof code.mount !== "function") throw new Error("views.js doesn't export mount");
       cleanup = await code.mount(el, frame);
       if (gone && typeof cleanup === "function") cleanup();
     })().catch((e) => {

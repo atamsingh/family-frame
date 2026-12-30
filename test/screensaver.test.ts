@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { FrameState } from "../src/contract.ts";
 import { screensaverOf, screensavers } from "../src/layout.ts";
+import { ownPath } from "../src/web/own.ts";
 import { files, link, open, publish, testDb } from "./helper.ts";
 
 const NONE = { chosen: null, after: 0, settings: {} };
@@ -96,4 +97,9 @@ test("a page that's left open goes back to the wall after the time people choose
   assert.deepEqual([isLeft(2, true, 9 * min), isLeft(2, true, 11 * min)], [false, true], "Settings, or something half written");
   assert.deepEqual([isLeft(30, true, 11 * min), isLeft(30, true, 31 * min)], [false, true]);
   assert.equal(isLeft(0, false, 999 * min), false);
+});
+
+test("a screensaver can ask its own server and nothing else", () => {
+  assert.deepEqual(["list", "/list", "a/b?c=1", "a/../b", "//other.site/x"].map((p) => ownPath("pond", p)), ["/modules/pond/list", "/modules/pond/list", "/modules/pond/a/b?c=1", "/modules/pond/b", "/modules/pond/other.site/x"]);
+  for (const path of ["../notes/list", "../../api/access", "a/../../../api/frame", "%2e%2e/%2E%2e/api/access", "..\\..\\api\\access", ".\t./../api/access"]) assert.equal(ownPath("pond", path), null, path);
 });

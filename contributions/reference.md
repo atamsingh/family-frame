@@ -357,6 +357,9 @@ views or as its only view. [A theme can bring one too](themes.md#a-screensaver).
 It's mounted when it starts and tidied up when it closes. `frame.cols` and `frame.rows` are the whole cells that fit on the
 screen. The screen can be a little bigger, so fill `el` with `100%`.
 
+- **It runs in a page of its own**, with no way out but `frame`. `frame.call` reaches your server half, and `fetch`, addresses of pictures,
+  `localStorage` and the wall's page don't work. Put pictures in the script, or send them through `frame.call`. One that doesn't answer for
+  20 seconds is stopped, and tried again later.
 - **Closing is the frame's job.** A touch shows an X at the top for five seconds, and holding it for three seconds closes the
   screensaver. `frame.close` and `frame.openFull` do nothing, and `frame.who` and `frame.pick` give nobody.
 - **Touches reach you**, so something can happen when a child taps it. Leave the top middle free of things to press: 2 cells wide and
@@ -365,7 +368,7 @@ screen. The screen can be a little bigger, so fill `el` with `100%`.
   screen forever. It starts black, with white text. Move clocks and words too.
 - **It runs for hours on a slow tablet.** Move things with CSS `transform` and `opacity`, or draw on one canvas at 30 frames
   a second at most. Stop when `document.hidden`, and don't let anything grow.
-- **Changing a setting or turning the screen mounts it again.** Remember outside `mount` what should carry on, like which scene it was.
+- **Changing a setting or turning the screen mounts it again.** Remember outside `mount` what should carry on, like which scene it was. It's forgotten when the screensaver closes.
 - **Start somewhere else each time**, or the first minutes always light the same places.
 - **Look after eyes too**: make it dimmer late in the evening, and calm under `prefers-reduced-motion`, but never still.
 - **Measure what stays bright.** Draw a few pretend hours, add up the pictures, and look at the brightest small area. Under about a

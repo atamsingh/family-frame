@@ -146,7 +146,7 @@ A theme can bring a screensaver, like falling snow. Put one script next to `them
 ```
 
 The script works like a module's view: it exports `mount(el, frame)`. [What a screensaver can do](reference.md#screensavers)
-is the same, but it has no settings and no server.
+is the same, but it has no settings, no server, and `frame.people()` is empty.
 
 People choose their screensaver separately, so yours joins their list and can run with any theme on. Its colours, like
 `var(--accent)`, are those of the theme that's on, so write your own where it matters. Draw pictures inside the script, as SVG

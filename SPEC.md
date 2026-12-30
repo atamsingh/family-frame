@@ -91,8 +91,10 @@ A theme is data: colours, fonts, corners and a backdrop. The frame wears one, ch
 - **Following it is optional.** A module can use all of it, some of it or none, and look however it likes inside its tile.
 - A module's `icon.svg` is used as a shape. The theme gives it its colour, so it shows on light and dark.
 - Every theme must keep text readable. The rails measure it, and refuse one that's too faint.
-- A theme's own values can't load anything from other sites. Its only code is a screensaver, if it brings one. That runs like a
-  module's view, so people are told to only add themes they trust.
+- A theme's own values can't load anything from other sites. Its only code is a screensaver, if it brings one.
+- **Every screensaver runs in a box**: a page of its own without an address, a sign-in or a network. It gets the theme, its settings and
+  the touches on it. A module's can also ask its own server half. So its code can't read or change anything else on the frame, and one
+  that gets stuck is stopped while the wall goes on.
 - Five themes come with the rails, in the same format. Any theme can be removed except the one that's on, so there's
   always one. The ones that came with the frame can be added back.
 - A theme has nothing saved to lose, so updating one is adding its link again.

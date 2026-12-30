@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; worker-src blob:; form-action 'none'; base-uri 'none'; webrtc 'block'">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { font-family: var(--font); line-height: normal; }
+</style>
+<body>
+<script>
+// The page a screensaver runs in: see Box.tsx. All it can reach is this page and the line to the wall.
+addEventListener("message", ({ ports: [line] }) => {
+  const root = document.documentElement.style;
+  const waiting = new Map();
+  let asked = 0, code, mounted, dark = false, people = [], refreshers = [], watchers = [];
+  const all = (handlers) => handlers.forEach((run) => { try { run(); } catch (e) { console.error(e); } });
+
+  // The wall can't see touches in here, and has to: they show the X that closes the screensaver.
+  for (const sign of ["pointerdown", "touchmove", "wheel", "keydown"])
+    addEventListener(sign, (e) => line.postMessage({ what: "touch", escape: e.key === "Escape" }), { capture: true, passive: true });
+  addEventListener("contextmenu", (e) => e.preventDefault());
+
+  const dress = (look) => {
+    for (const [name, value] of Object.entries(look.vars)) root.setProperty(name, value);
+    root.colorScheme = look.dark ? "dark" : "light";
+    dark = look.dark;
+    for (const { family, bytes, ...how } of look.fonts) new FontFace(family, bytes, how).load().then((font) => document.fonts.add(font), console.error);
+  };
+  const face = (of) => {
+    const person = typeof of === "string" ? people.find((p) => p.id === of) : of;
+    if (!person) return null;
+    const el = document.createElement("span"), letter = document.createElement("span");
+    el.className = "ff-face";
+    el.style.background = person.color;
+    el.role = "img";
+    el.ariaLabel = person.name;
+    letter.textContent = [...person.name][0] ?? "";
+    el.append(letter);
+    return el;
+  };
+  const tidy = () => {
+    refreshers = [];
+    watchers = [];
+    try { if (typeof mounted === "function") mounted(); } catch (e) { console.error(e); }
+    mounted = undefined;
+  };
+  const mount = async ({ css, given }) => {
+    tidy();
+    root.setProperty("--cell", `${given.cell}px`);
+    document.body.style.fontSize = `${given.cell * 0.3}px`;
+    const host = document.createElement("div");
+    host.style.height = "100%";
+    const base = document.createElement("style");
+    base.textContent = css;
+    const el = document.createElement("div");
+    el.className = "module";
+    host.attachShadow({ mode: "open" }).append(base, el);
+    document.body.replaceChildren(host);
+    const nothing = () => {};
+    const done = await code.mount(el, {
+      ...given, opened: null, openFull: nothing, openSetup: nothing, close: nothing, stayOpen: nothing,
+      call: (path, body) => new Promise((ok, no) => {
+        waiting.set(++asked, { ok, no });
+        line.postMessage({ what: "call", n: asked, path: String(path), body: body === undefined ? undefined : JSON.stringify(body) });
+      }),
+      who: async () => null, pick: async () => undefined, people: () => people.map((p) => ({ ...p })), face,
+      onRefresh: (run) => refreshers.push(run), isDark: () => dark, onTheme: (run) => watchers.push(run),
+    });
+    if (host.isConnected) mounted = done;
+    else if (typeof done === "function") done();
+  };
+  const failed = (e) => line.postMessage({ what: "failed", why: e instanceof Error ? e.message : String(e) });
+
+  let turn = Promise.resolve();
+  line.onmessage = ({ data }) => {
+    if (data.people) people = data.people;
+    if (data.what === "theme") (dress(data.look), all(watchers));
+    if (data.what === "refresh") all(refreshers);
+    if (data.what === "alive") line.postMessage({ what: "alive" });
+    if (data.what === "answer") {
+      const { ok, no } = waiting.get(data.n) ?? {};
+      waiting.delete(data.n);
+      if (data.error === undefined) ok?.(data.value);
+      else no?.(new Error(data.error));
+    }
+    if (data.what === "mount") turn = turn.then(async () => {
+      if (!code) {
+        const at = URL.createObjectURL(new Blob([data.code], { type: "text/javascript" }));
+        code = await import(at).finally(() => URL.revokeObjectURL(at));
+        if (typeof code.mount !== "function") throw new Error("The screensaver doesn't export mount");
+      }
+      await mount(data);
+    }).catch(failed);
+  };
+}, { once: true });
+</script>
