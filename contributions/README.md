@@ -35,5 +35,6 @@ Making a module? [reference.md](reference.md) lists everything it can use, and [
 | [Cameras](https://github.com/atamsingh/family-frame-module-cameras) | Reach things at home with a helper, and send live video straight to the screen |
 | [Calendar](https://github.com/atamsingh/family-frame-module-calendar) | Have a setup screen, keep private links secret, and safely fetch an address someone typed in |
 | [Briefing](https://github.com/atamsingh/family-frame-module-briefing) | Ask every other module what it knows, write with AI at a known cost, and let an assistant write instead |
+| [Inbox](https://github.com/atamsingh/family-frame-module-inbox) | Take in photos and texts at an address of its own, and let AI act on them with the other modules |
 | [Quick entry](../examples/quick-entry/) | Take input, and write shared state |
 | [Next up](../examples/next-up/) | Show shared state, and hear when it changes |
