@@ -117,7 +117,7 @@ It's a big tile, so lay it out on the grid too:
   under would need a solid colour, and look like a bar across the glass:
 
 ```css
-.page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.page { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 .page .list { overflow: auto; }
 ```
 
@@ -138,7 +138,8 @@ bottom, which opens your full page. You don't need anything special for either:
 
 - **Your tiles show at 6 wide or less.** Offer a size like that, or a `min` that's small enough. A cell is about 60px there.
 - **Your full page gets 6 cells by about 11**, so `1em` is about 18px. Put columns under each other when `frame.cols` is small.
-- **It's someone's own.** `frame.who()` answers with whose phone it is, without asking. Nothing goes back to the wall or home by itself.
+- **Give every grid `minmax(0, 1fr)` for its columns, not `1fr` or nothing.** Otherwise one long word or a row of buttons makes the page wider than the phone, and Save is out of sight.
+- **It's someone's own.** `frame.who()` answers with whose phone it is, without asking. Nothing goes back to the wall or home by itself, so don't close your page on a timer either: someone may be shopping with it.
 - **The keyboard covers the lower half.** Keep a field at the top, or in a part that scrolls. Letters in a field under 16px make an iPhone zoom in.
 - **Don't say "the wall" where it could be a phone.** "Press this tile while arranging" is right on both.
 - **Leave swipes from the edges alone.** The phone uses them to go back, and that closes your page.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { FrameState, Newer } from "../contract.ts";
 import { setupView } from "../layout.ts";
 import { type Worn, pageVars } from "../themes.ts";
@@ -60,6 +60,14 @@ export function Settings({ frame, look, person, start, home = "the wall", onArra
   /** Where adding a key started, to go back to. */
   const asking = tab === "keys" ? frame.modules.find((m) => m.id === about) : undefined;
   const module = tab === "modules" ? frame.modules.find((m) => m.id === about) : undefined;
+  // On a phone the menu and what's under it scroll together, and another page starts at its top.
+  const page = `${tab} ${module?.id} ${setUp}`;
+  const shown = useRef<string | null>(start ? null : page);
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (shown.current !== page) main.current!.scrollIntoView({ block: "start" });
+    shown.current = page;
+  }, [page]);
   const old = frame.modules.filter((m) => updates[m.id]);
   const waiting = old.length;
   /** How far updating all of them is. */
@@ -99,7 +107,7 @@ export function Settings({ frame, look, person, start, home = "the wall", onArra
         <button aria-current={tab === "assistants" ? "page" : undefined} onClick={() => go("assistants")}><Icon name="assistant" /> Assistants</button>
         <button aria-current={tab === "family" ? "page" : undefined} onClick={() => go("family")}><Icon name="person" /> Family</button>
       </nav>
-      <main key={`${tab} ${module?.id} ${setUp}`}>
+      <main key={page} ref={main}>
         {module && setUp && setupView(module) ? (
           <SetupPage module={module} {...(setUp === "start" && start ? { back: start.back, onBack: start.onBack } : { back: module.name, onBack: () => show(module.id) })} />
         ) : module ? (

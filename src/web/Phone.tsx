@@ -58,6 +58,14 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
   }, []);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => bar.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" }), [open, !frame]);
+  /** Icons fade out on a side where there are more. */
+  const fade = () => {
+    const el = bar.current;
+    if (!el) return;
+    el.dataset.before = String(el.scrollLeft > 4);
+    el.dataset.after = String(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+  useEffect(fade);
 
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const close = () => setOpen(null);
@@ -120,7 +128,7 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
         <button aria-current={!page ? "page" : undefined} aria-label="Home" onClick={close}>
           <svg viewBox="0 0 24 24"><path d="M12 3.200L3 11v9.500h6.500V14h5v6.500H21V11z" /></svg>
         </button>
-        <div class="pages" ref={bar}>
+        <div class="pages" ref={bar} onScroll={fade}>
           {onBar(frame.modules, mine.bar, phoneView).map((m) => (
             <button key={m.id} aria-current={open === m.id ? "page" : undefined} aria-label={m.name} onClick={() => setOpen(m.id)}><ModuleIcon module={m} /></button>
           ))}
