@@ -37,6 +37,19 @@ test("updating a module never puts back a tile that was taken off", async () => 
   assert.deepEqual((await frameOf(f)).tiles.filter((t) => t.module === "shown"), []);
 });
 
+test("each tile can have its own size of letters", async () => {
+  const f = await open(await testDb());
+  await f.enter();
+  const frame = await frameOf(f), [clock] = frame.tiles;
+  const put = async (text: unknown) => (await f.call("PUT", "/api/layout", { ...frame, tiles: [{ ...clock, text }] })).status;
+  assert.equal(await put(80), 200);
+  assert.equal((await frameOf(f)).tiles[0].text, 80);
+  for (const text of [50, 170, 85, "80", null, {}]) assert.equal(await put(text), 400, String(text));
+  assert.equal((await frameOf(f)).tiles[0].text, 80);
+  assert.equal(await put(100), 200);
+  assert.ok(!("text" in (await frameOf(f)).tiles[0]), "normal is as if it was never changed");
+});
+
 test("the icon bar can be moved, and icons hidden and put in order", async () => {
   const db = await testDb();
   let f = await open(db);

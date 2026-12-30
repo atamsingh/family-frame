@@ -59,6 +59,8 @@ export function mount(el, frame) {
   Fill the element you get, and use `min()` or `aspect-ratio` for what has to stay round.
 - **Draw to fit.** `frame.cols` and `frame.rows` are the size in cells, and `1em` is 0.3 of a cell. Sized in `em`, a
   view looks the same on every screen.
+- **Let people choose the size of the letters.** Every tile has a slider for it, which changes what `1em` is. [What to do](#text-size) when you fit
+  letters to the room.
 - **Work at every size in between.** Give each view the smallest and largest tile it looks right at, as `min` and `max`, and people can
   drag it to anything from one to the other. [More below](#every-size).
 - **Use the theme's colours and fonts**, like `var(--ink)`. It's optional, but then your module matches every wall.
@@ -75,6 +77,23 @@ export function mount(el, frame) {
   a password or a link with one.
 - **A tile stays there, hidden, while a full page is open.** Pause what nobody sees: `el.checkVisibility({ visibilityProperty: true })`
   tells you.
+
+### Text size
+
+People can make a tile's letters smaller or larger, from 60 to 160 percent. Whatever you size in `em` follows by itself. So do `max(1em, 13px)` and
+container queries in `em`. What doesn't is a size you work out from the room, by measuring or with `cqw` and `cqh`: multiply that by `frame.text`,
+or in CSS by `var(--text-scale, 1)`.
+
+```js
+const em = parseFloat(getComputedStyle(el).fontSize); // has it in it already
+const scale = frame.text ?? 1; // a frame from before this doesn't have it
+const size = Math.min(2.4 * em, largestThatFits * Math.min(scale, 1));
+```
+
+- **Smaller has to be smaller**, also when there's room for more. Then show more, or leave the room empty: they asked for it.
+- **Larger goes as far as it fits.** Show fewer things or shorter ones before you stop growing, but never cut a line in half.
+- At 100 percent nothing changes, and a full page always has the normal size.
+- Look at 60, 80, 130 and 160 percent with `export const text = 0.6` in the [data for `npm run sizes`](#every-size).
 
 ### A full page
 
@@ -246,7 +265,7 @@ To see all of them at once, and a list of what's cut off, scrolls, is tiny or le
 npm run sizes -- ../my-module data.mjs out
 ```
 
-`data.mjs` stands in for your server half: `export const call = async (path, body) => ({ … })`, and if you like `people` and `settings`. Without it, views
+`data.mjs` stands in for your server half: `export const call = async (path, body) => ({ … })`, and if you like `people`, `settings` and `text`. Without it, views
 show their example. Make a few: nothing yet, one thing, a normal day, far too much and very long words. Look at the pictures too, because the list
 can't tell whether it's nice. What still scrolls or has a lot of room on purpose may stay in the list.
 

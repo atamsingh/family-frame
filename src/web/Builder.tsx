@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
+import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, TEXT, type Tile, type ViewDef } from "../contract.ts";
 import { addView, arrange, boxOf, hasSize, isPlaced, nearestSize, onBar, parseSize, rangeOf, settle, setupView, tileSizes, wallFor, type Placed } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { type Worn, pageVars, tileVars } from "../themes.ts";
@@ -120,6 +120,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   };
   const setSetting = (t: Tile, id: string, value: SettingValue) =>
     change({ tiles: draft.tiles.map((x) => (x.id === t.id ? { ...x, settings: { ...x.settings, [id]: value } } : x)) }, `${t.id} ${id}`);
+  const setText = (t: Tile, text: number) => change({ tiles: draft.tiles.map((x) => (x.id === t.id ? { ...x, text } : x)) }, `${t.id} text`);
   const remove = (id: string) => {
     change({ tiles: draft.tiles.filter((t) => t.id !== id) });
     setPicked(null);
@@ -241,7 +242,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
                   onPointerDown={(e) => down(e, t)} onPointerMove={(e) => move(e, "move")} onPointerUp={up} onPointerCancel={cancelDrag}
                   onFocus={() => setPicked(t.id)} onKeyDown={(e) => key(e, t)}
                 >
-                  <Preview module={m} view={t.view} size={t.size} cell={cell} look={look} settings={t.settings} index={i} />
+                  <Preview module={m} view={t.view} size={t.size} cell={cell} look={look} settings={t.settings} text={t.text} index={i} />
                   {picked === t.id && (rangeOf(view(t)!) || tileSizes(view(t)!).length > 1) && (
                     <i
                       class="corner" aria-hidden="true" onPointerDown={(e) => (e.stopPropagation(), down(e, t))}
@@ -289,6 +290,14 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
               <h3>Size</h3>
               <SizePicker view={view(pickedTile)!} size={pickedTile.size} shape={shape} onPick={(size) => place({ ...pickedTile, size })} />
               <p class="hint">Or drag the tile's corner.</p>
+            </section>
+            <section class="letters">
+              <h3><label for="letters">Text size</label></h3>
+              <input
+                id="letters" type="range" min={TEXT.least} max={TEXT.most} step={TEXT.step} value={pickedTile.text ?? 100} aria-valuetext={`${pickedTile.text ?? 100} percent`}
+                onInput={(e) => setText(pickedTile, Number(e.currentTarget.value))}
+              />
+              <small class="ends"><span>Smaller</span><button class="quiet" disabled={(pickedTile.text ?? 100) === 100} onClick={() => setText(pickedTile, 100)}>{(pickedTile.text ?? 100) === 100 ? "Normal" : "Back to normal"}</button><span>Larger</span></small>
             </section>
             {pickedModule.views.filter((v) => tileSizes(v).length).length > 1 && (
               <section>

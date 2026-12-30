@@ -70,7 +70,7 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
   .band { padding: 28px; background: var(--backdrop); color: var(--ink); font-family: var(--font); }
   .band h2 { display: inline-block; margin: 0 0 16px; padding: 4px 14px; border-radius: 8px; background: var(--card); font: 700 24px/1.3 var(--font-display); }
   .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; } .row + .row { margin-top: 28px; }
-  .tile { background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); overflow: hidden; font-size: calc(var(--cell) * .3); margin: calc(var(--cell) * .07); }
+  .tile { background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); overflow: hidden; font-size: calc(var(--cell) * .3 * var(--text-scale, 1)); margin: calc(var(--cell) * .07); }
   .two { display: grid; grid-template-columns: 1fr 1fr; } .looks { display: flex; justify-content: space-between; margin-bottom: 20px; } .looks > div:last-child { width: 640px; display: grid; gap: 20px; align-content: start; }
   .screen { background: var(--backdrop); color: var(--ink); font-family: var(--font); display: grid; place-content: center; overflow: hidden; } .wall { position: relative; } .wall > div { position: absolute; }
   .wall figure, .wall .tile { width: 100% !important; height: 100% !important; margin: 0; } .bar { height: 100%; background: var(--card); border: var(--card-border); border-radius: var(--radius); }
@@ -88,12 +88,13 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
   await Promise.all([...document.querySelectorAll("[data-shot]")].flatMap((e) => ["--font-display", "--font"].map((n) => getComputedStyle(e).getPropertyValue(n))).flatMap((f) => [document.fonts.load("700 40px " + f), document.fonts.load("400 40px " + f)]));
   for (const host of document.querySelectorAll("[data-shot]")) {
     const { module, view, size, w, h, cell, dark, settings } = JSON.parse(host.dataset.shot);
+    host.style.setProperty("--text-scale", given.text ?? 1);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = "<style>:host{display:block}*{box-sizing:border-box}.module{height:100%}" + FACE_CSS + "</style><div class=module></div>";
     const nothing = () => {};
     const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.className = "ff-face"; e.style.background = p.color; e.innerHTML = "<span></span>"; e.firstChild.textContent = p.name[0]; return e; };
     try {
-      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings: { ...settings, ...given.settings }, example: !given.call, call: given.call ?? (async () => { throw new Error("no server in a picture"); }), openFull: nothing, openSetup: nothing, opened: null, stayOpen: nothing, fillScreen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => given.people ?? [], face: (p) => face(typeof p === "string" ? given.people?.find((x) => x.id === p) : p), isDark: () => dark, onTheme: nothing });
+      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, text: given.text ?? 1, settings: { ...settings, ...given.settings }, example: !given.call, call: given.call ?? (async () => { throw new Error("no server in a picture"); }), openFull: nothing, openSetup: nothing, opened: null, stayOpen: nothing, fillScreen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => given.people ?? [], face: (p) => face(typeof p === "string" ? given.people?.find((x) => x.id === p) : p), isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
   ${everySize ? `await new Promise((r) => setTimeout(r, 1500)); // what comes after an answer

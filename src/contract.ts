@@ -313,8 +313,13 @@ export interface ViewFrame {
   size: Size;
   cols: number;
   rows: number;
-  /** Cell size in pixels. Text already scales with it: 1em is 0.3 of a cell. */
+  /** Cell size in pixels. Text already scales with it: 1em is 0.3 of a cell, times `text`. */
   cell: number;
+  /**
+   * How large someone wants this tile's letters, 1 being as you make them. Anything in `em` follows by itself, so it's only for
+   * letters that are fitted to the room. In CSS it's `var(--text-scale)`. The view is drawn again when it changes.
+   */
+  text: number;
   /** This tile's settings: every one its view has, defaults filled in. The view is drawn again when they change. */
   settings: SettingValues;
   /**
@@ -393,7 +398,11 @@ export interface Tile {
   y: number | null;
   /** Only what differs from the module's defaults. */
   settings: SettingValues;
+  /** How large its letters are, in percent. Not there when they're as its module makes them. */
+  text?: number;
 }
+/** The smallest and largest letters people can choose for a tile, in percent, and the steps between them. */
+export const TEXT = { least: 60, most: 160, step: 10 };
 
 export const SIDES = ["bottom", "top", "left", "right"] as const;
 /** The icon bar. Modules that aren't in `order` come after the ones that are. */

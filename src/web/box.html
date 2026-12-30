@@ -57,7 +57,7 @@ addEventListener("message", ({ ports: [line] }) => {
     document.body.replaceChildren(host);
     const nothing = () => {};
     const done = await code.mount(el, {
-      ...given, opened: null, openFull: nothing, openSetup: nothing, close: nothing, stayOpen: nothing, fillScreen: nothing,
+      ...given, text: 1, opened: null, openFull: nothing, openSetup: nothing, close: nothing, stayOpen: nothing, fillScreen: nothing,
       call: (path, body) => new Promise((ok, no) => {
         waiting.set(++asked, { ok, no });
         line.postMessage({ what: "call", n: asked, path: String(path), body: body === undefined ? undefined : JSON.stringify(body) });

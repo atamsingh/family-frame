@@ -105,7 +105,8 @@ by then it's someone else at the wall.
 |---|---|
 | `frame.view`, `frame.size` | Which view and size to draw, like `"count"` and `"6x4"` |
 | `frame.cols`, `frame.rows` | The size in cells, also for a full page |
-| `frame.cell` | One cell in pixels. `1em` is already 0.3 of it |
+| `frame.cell` | One cell in pixels. `1em` is already 0.3 of it, times `frame.text` |
+| `frame.text` | How large someone wants this tile's letters. `1` is as you made them. [Only for letters you fit to the room](modules.md#text-size) |
 | `frame.settings` | This tile's settings, with the defaults filled in |
 | `frame.example` | `true` while people are choosing between views. Show made-up data then if you'd be empty. Never do that when it's `false` |
 | `frame.call(path, body)` | Asks your server half, and gives you its JSON. A GET, or a POST when there's a body. Fails with the server's `error` message |
@@ -143,6 +144,7 @@ For something that isn't JSON, like a picture from your server half, use its add
 | `--radius` | Corners of a tile. About half looks right on smaller things |
 | `--card-border`, `--card-shadow`, `--backdrop` | How the frame draws tiles and the wall. You rarely need these |
 | `--cell` | One cell, for use in CSS |
+| `--text-scale` | The same as `frame.text` |
 
 People can make tiles and full pages see-through. So `--card` may be glass, and a full page may have the backdrop behind it.
 Don't cover something with a colour, like a heading that rows scroll under: let only the rows scroll, as in

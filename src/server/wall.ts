@@ -1,4 +1,4 @@
-import { type Bar, DENSITIES, type Density, HOME_AFTER, type InstalledModule, type Layout, SAVER_AFTER, type ScreensaverChoice, SIDES, type Tile } from "../contract.ts";
+import { type Bar, DENSITIES, type Density, HOME_AFTER, type InstalledModule, type Layout, SAVER_AFTER, type ScreensaverChoice, SIDES, TEXT, type Tile } from "../contract.ts";
 import { type Saver, addView, hasSize, isPlaced, nearestSize, parseSize, settle, wallFor } from "../layout.ts";
 import { keepSettings, settingsOf } from "../settings.ts";
 import { AS_IT_IS, CLEAREST, MODES, type Style, WIDEST } from "../themes.ts";
@@ -145,7 +145,9 @@ export class Wall {
       if (typeof t.id !== "string" || !t.id || clean.some((c) => c.id === t.id) || !hasSize(view, t.size)) throw new Problem("That wall doesn't add up. Reload and try again.");
       const placed = [t.x, t.y].every(Number.isInteger);
       if (!placed && (t.x !== null || t.y !== null)) throw new Problem("That wall doesn't add up. Reload and try again.");
-      clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y, settings: keepSettings(settingsOf(module, view.id), t.settings) });
+      const { text = 100 } = t;
+      if (typeof text !== "number" || !Number.isInteger(text / TEXT.step) || text < TEXT.least || text > TEXT.most) throw new Problem(`Letters can be ${TEXT.least} to ${TEXT.most} percent.`);
+      clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y, settings: keepSettings(settingsOf(module, view.id), t.settings), ...(text !== 100 && { text }) });
     }
     const settled = settle(clean, wallFor(next));
     if (clean.some((t, i) => isPlaced(t) && (settled[i].x !== t.x || settled[i].y !== t.y)))

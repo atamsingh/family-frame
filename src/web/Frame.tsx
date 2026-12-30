@@ -4,7 +4,7 @@ import { boxOf, fitGrid, fullView, gridFor, isPlaced, onBar, screensaverOf, setu
 import { ApiError, api, goLive, refreshAll } from "./api.ts";
 import { AS_IT_IS, pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
-import { ModuleView } from "./ModuleView.tsx";
+import { ModuleView, lettersOf } from "./ModuleView.tsx";
 import { Screensaver } from "./Screensaver.tsx";
 import { Settings } from "./Settings.tsx";
 import { idleFor, isLeft, isWriting, stir } from "./idle.ts";
@@ -158,10 +158,10 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
           return (
             <section
               key={t.id} class="tile" aria-label={m.name} data-size={t.size}
-              style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...tileVars(look, i) }}
+              style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...lettersOf(t.text), ...tileVars(look, i) }}
             >
               <ModuleView
-                module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings}
+                module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings} text={t.text}
                 openFull={(given) => fullView(m) && setOpen(m.id, t.id, given)} openSetup={() => openSetup(m)} close={close}
               />
             </section>

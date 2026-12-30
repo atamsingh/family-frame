@@ -18,6 +18,8 @@ interface Props {
   cell: number;
   /** The tile's own; without them it shows its defaults. */
   settings?: SettingValues;
+  /** How large its letters are, in percent. The tile around it has them that large already. */
+  text?: number;
   /** Not a tile of theirs, only what one would look like. */
   example?: boolean;
   openFull(opened?: unknown): void;
@@ -30,6 +32,9 @@ interface Props {
   look?: Look;
 }
 
+/** For the tile around a view: `styles.css` makes its letters this much larger or smaller. */
+export const lettersOf = (text = 100) => ({ "--text-scale": String(text / 100) });
+
 /** Nobody reloads a wall, so a view that couldn't be drawn is tried again after this long. */
 const AGAIN = 30_000;
 
@@ -41,7 +46,7 @@ export function ModuleView(props: Props) {
 }
 
 /** Inside a shadow root, so its styles can't get out, or the wall's in. */
-function OnTheWall({ module, view, size, cols, rows, cell, settings, example = false, openFull, openSetup, close, opened, stayOpen, fillScreen, look }: Props) {
+function OnTheWall({ module, view, size, cols, rows, cell, settings, text = 100, example = false, openFull, openSetup, close, opened, stayOpen, fillScreen, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -69,7 +74,7 @@ function OnTheWall({ module, view, size, cols, rows, cell, settings, example = f
     setError(null);
 
     const frame: ViewFrame = {
-      view, size, cols, rows, cell,
+      view, size, cols, rows, cell, text: text / 100,
       settings: JSON.parse(values), example,
       call: async (path, body) => {
         return api(body === undefined ? "GET" : "POST", `/modules/${module.id}/${path.replace(/^\//, "")}`, body);
@@ -120,7 +125,7 @@ function OnTheWall({ module, view, size, cols, rows, cell, settings, example = f
         console.error(`module ${module.id}, view ${view}, closing:`, e);
       }
     };
-  }, [module.id, module.hash, view, size, cols, rows, cell, look, values, example, tries]);
+  }, [module.id, module.hash, view, size, cols, rows, cell, look, values, text, example, tries]);
 
   const problem = module.error ?? error;
   return (
