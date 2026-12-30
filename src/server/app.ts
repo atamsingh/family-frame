@@ -3,6 +3,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { FrameState } from "../contract.ts";
 import { Access, readAllowed } from "./access.ts";
 import { Accounts } from "./accounts.ts";
@@ -13,6 +14,8 @@ import { answer } from "./mcp.ts";
 import { Helpers } from "./helpers.ts";
 import { Keys } from "./keys.ts";
 import { Modules } from "./modules.ts";
+import { readParcel } from "./parcel.ts";
+import { Senders } from "./senders.ts";
 import { Stream } from "./stream.ts";
 import { PLAIN } from "../themes.ts";
 import { Themes } from "./themes.ts";
@@ -33,7 +36,7 @@ const YEAR = 365 * 24 * 3600;
 /** What open screens are told: load the frame again, or redraw one module's views. */
 type Notice = { what: "frame" } | { what: "refresh"; module: string };
 
-export async function createApp(db: Db, { off, build = "dev", secret, times, clock = Date.now }: { off?: (module: string) => boolean; build?: string; secret?: string; times?: { wait: number; away: number }; clock?: () => number } = {}) {
+export async function createApp(db: Db, { off, build = "dev", secret, times, patience = 50_000, clock = Date.now }: { off?: (module: string) => boolean; build?: string; secret?: string; times?: { wait: number; away: number }; patience?: number; clock?: () => number } = {}) {
   const screens = new EventEmitter().setMaxListeners(0);
   const tell = (n: Notice) => screens.emit("notice", n);
   const accounts = await Accounts.open(db);
@@ -41,8 +44,9 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, clo
   const vault = new Vault(secret);
   const [keys, secrets] = [await Keys.open(db, vault), await Secrets.open(db, vault)];
   // It shows on the module's page too, so screens load the frame again as well.
+  const senders = await Senders.open(db);
   const helpers = await Helpers.open(db, (module) => (tell({ what: "frame" }), tell({ what: "refresh", module })), times);
-  const modules = await Modules.open(db, stream, accounts, keys, secrets, helpers, {
+  const modules = await Modules.open(db, stream, accounts, keys, secrets, helpers, senders, {
     changed: () => tell({ what: "frame" }),
     refresh: (module) => tell({ what: "refresh", module }),
   }, off);
@@ -74,7 +78,8 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, clo
     console.error(e);
     return c.json({ error: "Something went wrong on the server." }, 500);
   });
-  app.use("*", bodyLimit({ maxSize: 10 * 1024 * 1024, onError: (c) => c.json({ error: "That's over 10 MB." }, 413) }));
+  const line = (c: Context, text: string, status: ContentfulStatusCode = 200) => c.text(text, status, { "Cache-Control": "no-store" });
+  app.use("*", bodyLimit({ maxSize: 10 * 1024 * 1024, onError: (c) => (modules.addressAt(c.req.path) ? line(c, "That's over 10 MB. Send less, or make the pictures smaller.", 413) : c.json({ error: "That's over 10 MB." }, 413)) }));
 
   const body = async (c: Context) => {
     const b = await c.req.json().catch(() => null);
@@ -138,6 +143,33 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, clo
     c.header("Cache-Control", "no-store");
     return c.json(await connect.trade(new URLSearchParams(await c.req.text())));
   });
+
+  // Where things outside, like a phone, send something to a module. Each has a key for one address, which can only send.
+  // The answer is always one line of text, which a phone can show as it is.
+  const receive = async (c: Context) => {
+    const at = modules.addressAt(c.req.path);
+    const from = at && senders.open(c.req.header("authorization"), at.module, at.address.id);
+    // The same for a wrong key as for a module that isn't there, so nobody can find out which there are.
+    if (!from) return line(c, "This needs the key you got with the address. Send it as: Authorization: Bearer, and then the key.", 401);
+    try {
+      const pass = senders.enter(from.id, accounts.timezone ?? "UTC");
+      if ("skip" in pass) return line(c, pass.skip);
+      const { id, name, person, note } = from;
+      const work = readParcel(c.req.raw, at.address.takes).then((got) => modules.receive(at.module, at.address.id, { ...got, from: { id, name, person, note } }));
+      work.then(() => pass.done(true), () => pass.done(false));
+      // A phone gives up after a minute, though the module may well finish.
+      let timer: NodeJS.Timeout | undefined;
+      const late = new Promise<null>((ok) => (timer = setTimeout(ok, patience, null)));
+      const said = await Promise.race([work, late]).finally(() => clearTimeout(timer));
+      return said === null ? line(c, "Got it. It's still working on it.", 202) : line(c, said);
+    } catch (e) {
+      if (e instanceof Problem) return line(c, e.message, e.status);
+      console.error("receiving something:", e);
+      return line(c, "Something went wrong on the frame.", 500);
+    }
+  };
+  app.post("/in/*", receive);
+  app.post("/:path", (c, next) => (modules.addressAt(c.req.path) ? receive(c) : next()));
 
   // Everything else needs a signed-in person.
   const signedIn = async (c: Context, next: () => Promise<void>) => {
@@ -267,6 +299,8 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, clo
     return c.json({ ok: true });
   });
 
+  const me = (c: Context) => accounts.personFor(getCookie(c, cookieFor(c)))!.id;
+
   // Keys go in and never come out.
   const noticed = async (c: Context, ids: string[]) => {
     await modules.restart(ids);
@@ -284,8 +318,19 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, clo
     return c.json({ ok: true });
   });
 
+  // What a module may do with the others, and who may send to it.
+  const ok = (c: Context) => (tell({ what: "frame" }), c.json({ ok: true }));
+  app.put("/api/modules/:id/may", async (c) => (await modules.allow(c.req.param("id"), await body(c)), ok(c)));
+  app.post("/api/modules/:id/addresses/:address", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const { at, ...made } = await modules.addSender(c.req.param("id"), c.req.param("address"), me(c), await body(c));
+    tell({ what: "frame" });
+    return c.json({ ...made, address: `${origin(c)}${at}` });
+  });
+  app.put("/api/modules/:id/senders/:sender", async (c) => (await senders.change(c.req.param("id"), c.req.param("sender"), await body(c)), ok(c)));
+  app.delete("/api/modules/:id/senders/:sender", async (c) => (await senders.remove(c.req.param("id"), c.req.param("sender")), ok(c)));
+
   // Assistants: their keys, and the page where an app asks for one.
-  const me = (c: Context) => accounts.personFor(getCookie(c, cookieFor(c)))!.id;
   app.get("/api/access", (c) => c.json(access.list()));
   app.post("/api/access", async (c) => {
     c.header("Cache-Control", "no-store");

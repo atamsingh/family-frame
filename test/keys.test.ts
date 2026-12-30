@@ -142,9 +142,9 @@ test("a key is tried before it's saved, and problems never repeat it", async () 
 
   const key = await f.add("openrouter");
   assert.deepEqual((await f.call("GET", `/api/keys/${key}/models`)).body, [
-    { id: "acme/cheap", name: "Acme: Cheap", json: true, price: { in: 0.1, out: 0.4 } },
-    { id: "acme/best", name: "Acme: Best", json: false, price: { in: 5, out: 25 } },
-    { id: "openrouter/auto", name: "Auto", json: false, price: null },
+    { id: "acme/cheap", name: "Acme: Cheap", json: true, pictures: true, tools: false, price: { in: 0.1, out: 0.4 } },
+    { id: "acme/best", name: "Acme: Best", json: false, pictures: false, tools: true, price: { in: 5, out: 25 } },
+    { id: "openrouter/auto", name: "Auto", json: false, pictures: null, tools: false, price: null },
   ]);
   assert.deepEqual((await f.call("GET", `/api/keys/${await f.add("openai")}/models`)).body.map((m: any) => m.id), ["gpt-small"]);
   assert.deepEqual((await f.call("GET", `/api/keys/${await f.add("gemini")}/models`)).body.map((m: any) => m.id), ["gemini-small"]);
@@ -169,7 +169,7 @@ test("module.json says what a module needs, and mistakes are explained", async (
   const f = await setUp();
   for (const [manifest, says] of [
     [{ models: [{ id: "a" }] }, /needs "for"/], [{ models: [{ id: "a", for: "x" }], keys: [{ id: "a", for: "y" }] }, /twice/], [{ models: "a" }, /must be a list/],
-    [{ models: [{ id: "a", for: "x", needs: ["images"] }] }, /only need "json" so far/], [{ models: [{ id: "a", for: "x", suggest: { nope: "b" } }] }, /anthropic, openai, gemini, openrouter/], [{ keys: [null] }, /needs an id/],
+    [{ models: [{ id: "a", for: "x", needs: ["images"] }] }, /only need "json", "pictures", "tools"/], [{ models: [{ id: "a", for: "x", suggest: { nope: "b" } }] }, /anthropic, openai, gemini, openrouter/], [{ keys: [null] }, /needs an id/],
   ] as const) {
     publish("bad", null, manifest);
     assert.match((await f.call("POST", "/api/modules", { link: link("bad") })).body.error, says);

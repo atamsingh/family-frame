@@ -293,7 +293,9 @@ each is for, how good a model it takes and models that work well. People choose 
 - **LangChain is how the rails reach the services.** It stays inside the rails (`src/server/ai.ts`) and only the services
   in use are loaded. Modules never see it, so it can be replaced without changing any of them.
 - **It costs money**, so the rails count each module's use per month, and stop one that asks more than 60 times a minute.
-- Pictures, sound and tools come when a module needs them.
+- **It can look at pictures, and use tools.** The rails go back and forth with the model, so no module needs to know how each service does that.
+  A module gives the tools, its own or what people let it do with other modules.
+- Sound comes when a module needs it.
 
 ## 5. Sharing between modules
 
@@ -357,7 +359,7 @@ Modules emit events and subscribe to event types. What a module does with an eve
 
 ### Example: AI screenshots
 
-1. You send an image to the module's web address.
+1. Your phone sends an image to the module's [address](#addresses).
 2. It reads the image with the AI key you picked, and writes a `calendar.entry`.
 3. The rails put `calendar.entry.set` on the stream. The calendar hears it and redraws.
 
@@ -370,12 +372,14 @@ Neither module knows the other exists. If the calendar is installed a month late
 | `store` | Save, load, list and delete. Private to the module, removed when it is uninstalled. |
 | `shared` | Save, load, list and delete shared rows of the types it declared. They stay when it is uninstalled. |
 | `emit`, `on` | Use the event stream |
-| `model` | Ask the AI model chosen for one of its jobs, for text or for an object of a given shape |
+| `model` | Ask the AI model chosen for one of its jobs, for text, for an object of a given shape, or to work with tools. With pictures if there are any |
+| `looks`, `look` | Ask the other modules what they know |
+| `tools` | Use the other modules, as far as people let it |
 | `key` | The key chosen for something that isn't AI |
 | `people` | Everyone in the family, with or without a login: id, name, colour |
 | `timezone` | The family's time zone, so every module agrees on when a day starts |
 | `refresh` | Tell the module's open views to redraw |
-| A web address | `/modules/<id>/…` goes to the module. Signed-in people and screens only. |
+| A web address | `/modules/<id>/…` goes to the module. Signed-in people and screens only. For anything else, see [addresses](#addresses). |
 
 | To a view | What it does |
 |---|---|
@@ -425,7 +429,31 @@ a phone, and a later module that reads plans from a photo can use the same actio
 - **What the rails check**: the shape of what's sent, names of people, 120 questions a minute for each key, and how long an answer is.
   Assistants are told that what's in the lists is information, not instructions.
 - **A module can look at what the others know**, through the same actions, with `"looks": true`. Only the ones that look, and nothing private.
-- Later: modules that use each other's other actions, for an Assistant on the wall.
+- **A module can also use the others like an assistant does**, with `"uses": true` and the same choices, on its own page. Agreed 2026-12-30: one set of
+  switches is easier to understand than a second kind of permission. It may do nothing until someone has chosen. Modules that use or look at others can't
+  be used themselves by another module, so two can't keep each other busy.
+
+### Addresses
+
+Agreed 2026-12-30. An assistant covers what people ask for, and a helper what has to stay connected. Some things just send now and then, like a
+phone's Shortcut with a photo. The rails don't know what a photo is for: they give a module an address, and the module does the rest.
+
+| Address | Who it's for |
+|---|---|
+| `/`, `/api`, `/modules`, and the files of modules and themes | Signed-in people |
+| `/mcp`, `/connect` | Assistants, each with a key |
+| `/helpers` | Helpers, each with a connection code |
+| `/in/<module>`, `/in/<module>/<address>` | Whatever has a key for that one address |
+| `/<path>` | The same, when a module asked for a short one |
+
+- **The frame's own come first.** A module can't ask for a name the frame uses or may want later (`RESERVED` in `src/server/modules.ts`). If the frame
+  needs one after all, the module's address moves to `/in/…`, which always works. The module that was there first keeps a short one.
+- **Nothing is open until someone makes a key**, after a warning. The module is marked in Settings from then on.
+- **A key is for one sender and one address.** It can only send, and gets one line back. It's shown once, only a hash is kept, and removing it works at once. It goes in a
+  header, not in the address, because addresses end up in logs and histories.
+- **What the rails check**: the key first, then the size, what it really is by its first bytes, and how often. The answer to a wrong key never says
+  whether a module is there.
+- **What arrives acts at once.** Nobody has to approve it on the wall: people chose who may send, and what the module may do with the others.
 
 ## 7. People and accounts
 

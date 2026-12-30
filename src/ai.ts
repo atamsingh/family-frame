@@ -12,8 +12,10 @@ export const isService = (v: unknown): v is Service => typeof v === "string" && 
 export interface AiModel {
   id: string;
   name: string;
-  /** Whether it can answer in an exact shape. Null when the service doesn't say. */
+  /** Whether it can answer in an exact shape, look at pictures and use tools. Null when the service doesn't say. */
   json: boolean | null;
+  pictures: boolean | null;
+  tools: boolean | null;
   /** US dollars per million tokens, when the service says. */
   price: { in: number; out: number } | null;
 }

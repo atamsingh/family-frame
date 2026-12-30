@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type AiModel, SERVICES, type Service } from "../ai.ts";
-import type { InstalledModule, SavedKey } from "../contract.ts";
+import type { AiSkill, InstalledModule, SavedKey } from "../contract.ts";
 import { api } from "./api.ts";
 import { Icon, Page, RemoveButton, useWork } from "./parts.tsx";
 
@@ -15,8 +15,8 @@ const dollars = (n: number) => `$${n < 1 ? Number(n.toFixed(3)) : Number(n.toFix
  * Choosing a model: shows the one in use, and opens into everything the key can use. `usual` is what happens when none
  * is chosen here.
  */
-export function ModelField({ keyId, service, value, usual, json, suggested, onPick }: {
-  keyId: string; service: Service; value: string | null; usual: string; json?: boolean; suggested?: string; onPick(model: string | null): Promise<unknown>;
+export function ModelField({ keyId, service, value, usual, needs = [], suggested, onPick }: {
+  keyId: string; service: Service; value: string | null; usual: string; needs?: AiSkill[]; suggested?: string; onPick(model: string | null): Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState<AiModel[] | null>(null);
@@ -55,7 +55,7 @@ export function ModelField({ keyId, service, value, usual, json, suggested, onPi
         {shown.slice(0, 200).map((m) => (
           <li key={m.id}>
             <button type="button" disabled={busy === "pick"} aria-current={value === m.id} onClick={() => pick(m.id)}>
-              <span><b>{m.name}</b>{m.id === suggested && <em>Suggested</em>}{json && m.json === false && <em class="error">May not work here</em>}<small>{m.id}</small></span>
+              <span><b>{m.name}</b>{m.id === suggested && <em>Suggested</em>}{needs.some((n) => m[n] === false) && <em class="error">May not work here</em>}<small>{m.id}</small></span>
               {m.price && <span class="price">{dollars(m.price.in)} · {dollars(m.price.out)}</span>}
             </button>
           </li>

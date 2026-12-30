@@ -1,13 +1,17 @@
 import { useEffect, useState } from "preact/hooks";
-import type { AccessKey, InstalledModule } from "../contract.ts";
+import type { AccessKey, Allowed, InstalledModule } from "../contract.ts";
 import { api } from "./api.ts";
 import { Copyable, Icon, Page, RemoveButton, useWork } from "./parts.tsx";
 
-export type Allow = Pick<AccessKey, "can" | "without" | "also">;
+/** Whether what's chosen is still the same, whatever order it's in. */
+export const sameAllowed = (a: Allowed, b: Allowed) => {
+  const list = (ids: string[]) => [...ids].sort().join();
+  return a.can === b.can && list(a.without) === list(b.without) && list(a.also) === list(b.also);
+};
 
-/** Choosing how much an assistant may do, and with what. */
-export function AllowFields({ modules, value, onChange }: { modules: InstalledModule[]; value: Allow; onChange(next: Allow): void }) {
-  const able = modules.filter((m) => m.actions.length);
+/** Choosing how much an assistant may do, and with what. Or a module that uses the others, by its name. */
+export function AllowFields({ modules, value, onChange, by }: { modules: InstalledModule[]; value: Allowed; onChange(next: Allowed): void; by?: string }) {
+  const able = modules.filter((m) => m.actions.length && !(by && (m.looks || m.uses)));
   const toggle = (id: string, on: boolean) => onChange({ ...value, without: on ? value.without.filter((m) => m !== id) : [...value.without, id] });
   const tick = (name: string, on: boolean) => onChange({ ...value, also: on ? [...value.also, name] : value.also.filter((a) => a !== name) });
   return (
@@ -37,7 +41,7 @@ export function AllowFields({ modules, value, onChange }: { modules: InstalledMo
                     return (
                       <label key={a.id} class="tick own">
                         <input type="checkbox" checked={value.also.includes(name)} onChange={(e) => tick(name, e.currentTarget.checked)} />
-                        <span>{a.title}<small>Private, so it's off until you tick it. What it sees goes to the company that runs the assistant.</small></span>
+                        <span>{a.title}<small>Private, so it's off until you tick it. {by ? `${by} may send what it sees to the AI service you chose.` : "What it sees goes to the company that runs the assistant."}</small></span>
                       </label>
                     );
                   })}
@@ -45,14 +49,14 @@ export function AllowFields({ modules, value, onChange }: { modules: InstalledMo
               );
             })}
           </div>
-        ) : <p class="hint">None of your modules can be used by assistants yet. An update may bring it.</p>}
-        <small>Modules you add later are included, without anything private. It never gets into Settings, and always sees who's in the family.</small>
+        ) : <p class="hint">None of your {by ? "other modules can be used yet" : "modules can be used by assistants yet"}. An update may bring it.</p>}
+        <small>Modules you add later are included, without anything private.{!by && " It never gets into Settings, and always sees who's in the family."}</small>
       </div>
     </>
   );
 }
 
-const when = (used: string | null) => {
+export const when = (used: string | null) => {
   if (!used) return "not used yet";
   const days = Math.floor((Date.now() - Date.parse(used)) / 86_400_000);
   return days < 1 ? "used in the last day" : `last used ${days === 1 ? "yesterday" : `${days} days ago`}`;
@@ -60,10 +64,9 @@ const when = (used: string | null) => {
 
 function KeyRow({ saved: k, modules, open, onOpen, onChanged }: { saved: AccessKey; modules: InstalledModule[]; open: boolean; onOpen(): void; onChanged(): Promise<void> }) {
   const [name, setName] = useState(k.name);
-  const [allow, setAllow] = useState<Allow>({ can: k.can, without: k.without, also: k.also });
+  const [allow, setAllow] = useState<Allowed>({ can: k.can, without: k.without, also: k.also });
   const { busy, error, run } = useWork();
-  const same = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
-  const changed = name.trim() !== k.name || allow.can !== k.can || !same(allow.without, k.without) || !same(allow.also, k.also);
+  const changed = name.trim() !== k.name || !sameAllowed(allow, k);
   return (
     <li>
       <button aria-expanded={open} onClick={onOpen}>
@@ -90,7 +93,7 @@ function KeyRow({ saved: k, modules, open, onOpen, onChanged }: { saved: AccessK
 
 function MakeKey({ modules, address, onMade }: { modules: InstalledModule[]; address: string; onMade(): Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [allow, setAllow] = useState<Allow>({ can: "change", without: [], also: [] });
+  const [allow, setAllow] = useState<Allowed>({ can: "change", without: [], also: [] });
   /** Only here, and only until it's closed: the frame doesn't keep it. */
   const [made, setMade] = useState<string | null>(null);
   const { busy, error, run } = useWork();

@@ -44,7 +44,8 @@ For each day:
 
 - **A day that moves**, like Easter or Diwali, has its dates for each year, by the year it starts in. Look them up, don't work them out, and
   give at least five years. In a year that isn't there, the day doesn't happen.
-- **The shortest one wins** when several are on, so Christmas goes before winter, and winter is back afterwards.
+- **The shortest one wins** when several are on, so Christmas goes before winter, and winter is back afterwards. Of two that are equally long, the
+  first in the list does, so give days that can meet a different length.
 - **Have the whole year covered**, or not at all. On a day with nothing, the wall wears the theme people picked.
 - **Families keep different days.** They untick the ones that aren't theirs. Draw a holiday the way people who keep it would. Leave out
   religious pictures and texts you aren't sure about: lamps for Diwali are fine, a god as decoration isn't.
@@ -55,6 +56,8 @@ For each day:
 One folder for each, with its `theme.json`, pictures and fonts, as in [themes.md](themes.md). The name people see is the day's. A `screensaver` in
 such a theme isn't used.
 
+- **One wide scene works best as a backdrop**: a square SVG with `preserveAspectRatio="xMidYMax slice"` and the size `100% 100%` fills a tall wall, a wide one
+  and a phone without squashing. Give other sizes in `%`: pixels look huge in the small pictures in Settings. The bar can cover the lowest part.
 - **Make each one feel like its day at a glance**, from across the room, with nothing but colours and the backdrop.
 - **They're worn for weeks.** A season is calmer than a holiday that lasts a day.
 - **Have a light look by day and a dark one in the evening.** People can choose to always have one of the two.

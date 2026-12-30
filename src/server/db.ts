@@ -141,6 +141,22 @@ const MIGRATIONS = [
    );`,
   // Private actions a key may do. None, for the keys that are there already.
   "ALTER TABLE access_keys ADD COLUMN also jsonb NOT NULL DEFAULT '[]';",
+  // What a module may do with the others: like a key for an assistant. Null until someone has chosen.
+  "ALTER TABLE modules ADD COLUMN may jsonb;",
+  // Things outside that may send to one of a module's addresses. Only a hash of their key.
+  `CREATE TABLE senders (
+     id uuid PRIMARY KEY,
+     module_id text NOT NULL REFERENCES modules ON DELETE CASCADE,
+     address text NOT NULL,
+     name text NOT NULL,
+     note text NOT NULL,
+     every int NOT NULL,
+     hash text NOT NULL UNIQUE,
+     ending text NOT NULL,
+     person_id uuid NOT NULL REFERENCES people ON DELETE CASCADE,
+     created_at timestamptz NOT NULL DEFAULT now(),
+     used_at timestamptz
+   );`,
   // Seasons and holidays from a link: at most one collection. It's replaced as a whole, so it's never half updated.
   `CREATE TABLE seasons (
      id int PRIMARY KEY CHECK (id = 1),

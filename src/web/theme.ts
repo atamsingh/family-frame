@@ -58,7 +58,8 @@ export function wearLast() {
   try {
     wear(JSON.parse(localStorage.getItem(KEY)!));
   } catch {
-    wear(lookAt(parseTheme(JSON.stringify(sky)), new Date().getHours()));
+    // Its pictures have an address only once someone is signed in.
+    wear(lookAt(parseTheme(JSON.stringify(sky).replace(/url\([^)]*\)/g, "none")), new Date().getHours()));
   }
 }
 

@@ -1,7 +1,7 @@
 import type { AiModel, Service } from "../ai.ts";
 import { isService } from "../ai.ts";
-import type { Manifest, Model, ModuleNeed, SavedKey } from "../contract.ts";
-import { type Access, type Used, ask, listModels } from "./ai.ts";
+import type { Asking, Manifest, Model, ModuleNeed, Picture, SavedKey, Tool } from "../contract.ts";
+import { type Access, type Used, ask, listModels, work } from "./ai.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
 import type { Vault } from "./vault.ts";
@@ -24,6 +24,21 @@ interface Pick {
 
 /** A module that asks more often than this is stuck in a loop, and each question costs money. */
 const MOST_A_MINUTE = 60;
+const MOST_ROUNDS = 20;
+const MOST_TOOLS = 120; // what every service takes
+export const MOST_PICTURES = 6;
+/** Claude takes 10 MB of base64 for one picture, which is this much. The others take more. */
+export const MOST_IN_PICTURE = 7 * 1024 * 1024;
+
+function readPictures(given: unknown): Picture[] {
+  if (given === undefined) return [];
+  if (!Array.isArray(given) || given.length > MOST_PICTURES) throw new Error(`"pictures" has to be a list of at most ${MOST_PICTURES}`);
+  return given.map((p) => {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(p?.type) || typeof p.data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(p.data)) throw new Error('a picture is { type: "image/jpeg", "image/png" or "image/webp", data: base64 }');
+    if (p.data.length * 0.75 > MOST_IN_PICTURE) throw new Problem("That picture is too big for AI. Make it smaller first.", 413);
+    return { type: p.type, data: p.data };
+  });
+}
 
 const text = (v: unknown, what: string, max: number) => {
   if (typeof v !== "string" || !v.trim()) throw new Problem(`Enter ${what}.`);
@@ -165,7 +180,7 @@ export class Keys {
     const picks = this.of(module);
     return [
       ...(manifest.models ?? []).map((m): ModuleNeed => ({
-        kind: "model", id: m.id, for: m.for, optional: m.optional, size: m.size, json: m.needs.includes("json"), suggest: m.suggest,
+        kind: "model", id: m.id, for: m.for, optional: m.optional, size: m.size, needs: m.needs, suggest: m.suggest,
         key: picks.get(m.id)?.key ?? null, model: picks.get(m.id)?.model ?? null, using: this.choice(module, manifest, m.id)?.model ?? null,
       })),
       ...(manifest.keys ?? []).map((k): ModuleNeed => ({ kind: "key", id: k.id, for: k.for, optional: k.optional, key: picks.get(k.id)?.key ?? null })),
@@ -191,17 +206,26 @@ export class Keys {
 
   /** What a module's server gets as rails.model(…). */
   model(module: string, manifest: Manifest, need: string): Model {
-    const run = async (prompt: unknown, options: { system?: string } | undefined, schema?: unknown) => {
+    const start = (prompt: unknown, options: Asking | undefined) => {
       if (typeof prompt !== "string" || !prompt.trim()) throw new Error("a model needs a prompt");
+      const pictures = readPictures(options?.pictures);
       const c = this.choice(module, manifest, need);
       if (!c) throw new Problem(`Choose an AI key for ${manifest.name} in Settings.`, 409);
       if (!c.model) throw new Problem(`Choose a model for ${manifest.name} in Settings.`, 409);
+      return { access: this.access(c.key), model: c.model, what: { prompt, system: options?.system, pictures } };
+    };
+    const turn = () => {
       const now = Date.now();
       const recent = (this.recent.get(module) ?? []).filter((t) => now - t < 60_000);
       if (recent.length >= MOST_A_MINUTE) throw new Problem(`${manifest.name} is asking the AI too often. Try again in a minute.`, 429);
       this.recent.set(module, [...recent, now]);
+      return (used: Used) => this.count(module, used);
+    };
+    const run = async (prompt: unknown, options: Asking | undefined, schema?: unknown) => {
+      const { access, model, what } = start(prompt, options);
+      turn();
       try {
-        const { answer, used } = await ask(this.access(c.key), c.model, { prompt, system: options?.system }, schema);
+        const { answer, used } = await ask(access, model, what, schema);
         await this.count(module, used);
         return answer;
       } catch (e) {
@@ -217,6 +241,12 @@ export class Keys {
       json: async (prompt, schema, options) => {
         if ((schema as { type?: unknown } | null)?.type !== "object") throw new Error('the shape must be a JSON Schema with "type": "object"');
         return run(prompt, options, schema);
+      },
+      work: async (prompt, options) => {
+        const { access, model, what } = start(prompt, options);
+        const tools: Tool[] = options?.tools ?? [];
+        if (!Array.isArray(tools) || tools.length > MOST_TOOLS || tools.some((t) => typeof t?.run !== "function" || !/^[\w-]{1,64}$/.test(t.name))) throw new Error(`"tools" has to be a list of at most ${MOST_TOOLS}, each with a "name", "description", "input" and "run"`);
+        return work(access, model, { ...what, tools, rounds: Math.min(MOST_ROUNDS, Math.max(1, options.rounds ?? 8)) }, turn);
       },
     };
   }

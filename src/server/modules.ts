@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { SERVICES } from "../ai.ts";
-import type { ActionDef, Actor, HelperDef, InstalledModule, Askable, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
+import { AI_SKILLS, TAKES } from "../contract.ts";
+import type { ActionDef, ActionKind, Actor, AddressDef, Allowed, HelperDef, InstalledModule, Askable, KeyDef, Manifest, ModelDef, ModuleServer, Newer, Parcel, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
 import { hasSize, parseSize, tileSizes } from "../layout.ts";
 import { fits } from "../settings.ts";
+import { mayDo, readAllowed } from "./access.ts";
 import type { Accounts } from "./accounts.ts";
 import { parseActions, readInput, shapeFor, toolName } from "./actions.ts";
 import type { Db } from "./db.ts";
@@ -12,6 +14,7 @@ import { parseGitHub } from "./github.ts";
 import type { Helpers } from "./helpers.ts";
 import type { Keys } from "./keys.ts";
 import type { Secrets } from "./secrets.ts";
+import type { Senders } from "./senders.ts";
 import { type Source, download, findSource, inLine } from "./source.ts";
 import { type Stream, checkShape, mayName, plain } from "./stream.ts";
 
@@ -38,6 +41,8 @@ interface Copy {
 interface Module extends Copy {
   /** What the last update replaced. */
   previous: Copy | null;
+  /** What people let it do with the others. */
+  may: Allowed | null;
   store: Map<string, unknown>;
   server: ModuleServer | null;
   error: string | null;
@@ -89,9 +94,9 @@ export function parseManifest(text: string): Manifest {
   for (const type of [...writes, ...emits])
     if (!mayName(m.id, type)) throw bad(`"${type}" isn't a shared type, so it must start with "${m.id}."`);
   const { models, keys, helpers } = parseNeeds(m, bad);
-  if (m.looks !== undefined && typeof m.looks !== "boolean") throw bad('"looks" must be true or false');
+  for (const flag of ["looks", "uses"]) if (m[flag] !== undefined && typeof m[flag] !== "boolean") throw bad(`"${flag}" must be true or false`);
   return {
-    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers, actions: parseActions(m.actions ?? [], m.id, bad), looks: !!m.looks,
+    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers, actions: parseActions(m.actions ?? [], m.id, bad), looks: !!m.looks, uses: !!m.uses, addresses: parseAddresses(m.addresses ?? [], bad),
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes], ...(v.min && { min: v.min, max: v.max }) })),
     settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
@@ -99,6 +104,31 @@ export function parseManifest(text: string): Manifest {
 }
 
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && v.length <= max;
+
+/** What the frame uses itself or may want to, so no module can have it. */
+const RESERVED = new Set(["about", "account", "admin", "api", "app", "assets", "assistants", "away", "connect", "family", "files", "frame", "health", "help", "helpers", "home", "in", "index", "install", "keys", "login", "logout", "mcp", "module-files", "modules", "oauth", "public", "screensaver", "season-files", "seasons", "settings", "setup", "sign-in", "sign-out", "sign-up", "static", "status", "theme-files", "themes", "updates", "wall", "webhook", "webhooks"]);
+
+/** Where others can send something to a module. */
+function parseAddresses(list: any, bad: (what: string) => Problem): AddressDef[] {
+  if (!Array.isArray(list) || list.length > 5) throw bad('"addresses" must be a list of at most 5');
+  const seen = new Set<string>();
+  return list.map((a): AddressDef => {
+    if (typeof a?.id !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(a.id)) throw bad("every address needs an id of lowercase letters, numbers and dashes");
+    const no = (what: string) => bad(`address "${a.id}" ${what}`);
+    if (seen.has(a.id)) throw bad(`two addresses have the id "${a.id}"`);
+    seen.add(a.id);
+    if (!isText(a.for, 200)) throw no('needs "for": what it\'s for, in at most 200 characters');
+    if (!Array.isArray(a.takes) || !a.takes.length || !a.takes.every((t: any) => TAKES.includes(t))) throw no(`needs "takes": a list of ${TAKES.map((t) => `"${t}"`).join(", ")}`);
+    if (a.note !== undefined && !isText(a.note, 200)) throw no('has a "note" that isn\'t text of at most 200 characters');
+    if (a.path !== undefined) {
+      if (typeof a.path !== "string" || !/^[a-z][a-z0-9-]{2,29}$/.test(a.path)) throw no('has a "path" that isn\'t 3 to 30 lowercase letters, numbers and dashes, like "photos"');
+      if (RESERVED.has(a.path)) throw no(`can't have the path "${a.path}": the frame keeps that one for itself`);
+      if (seen.has(`/${a.path}`)) throw bad(`two addresses have the path "${a.path}"`);
+      seen.add(`/${a.path}`);
+    }
+    return { id: a.id, for: a.for.trim(), takes: [...new Set<any>(a.takes)], path: a.path ?? null, note: a.note?.trim() ?? null };
+  });
+}
 
 /** The AI jobs, other keys and helpers a module asks for. */
 function parseNeeds(m: any, bad: (what: string) => Problem): { models: ModelDef[]; keys: KeyDef[]; helpers: HelperDef[] } {
@@ -116,7 +146,7 @@ function parseNeeds(m: any, bad: (what: string) => Problem): { models: ModelDef[
   };
   const models = list("models").map((x): ModelDef => {
     const { needs = [], size = "small", suggest = {} } = x;
-    if (!Array.isArray(needs) || needs.some((n) => n !== "json")) throw bad(`"${x.id}" can only need "json" so far`);
+    if (!Array.isArray(needs) || needs.some((n) => !AI_SKILLS.includes(n))) throw bad(`"${x.id}" can only need ${AI_SKILLS.map((s) => `"${s}"`).join(", ")}`);
     if (size !== "small" && size !== "large") throw bad(`"${x.id}" has a size that isn't "small" or "large"`);
     if (!suggest || typeof suggest !== "object" || !Object.entries(suggest).every(([s, id]) => Object.hasOwn(SERVICES, s) && isText(id, 200)))
       throw bad(`"${x.id}" suggests a model for a service that isn't ${Object.keys(SERVICES).join(", ")}`);
@@ -241,18 +271,19 @@ export class Modules {
     private keys: Keys,
     private secrets: Secrets,
     private helpers: Helpers,
+    private senders: Senders,
     private tell: { changed(): void; refresh(module: string): void },
     private off: (id: string) => boolean,
   ) {}
 
   static async open(
-    db: Db, stream: Stream, accounts: Accounts, keys: Keys, secrets: Secrets, helpers: Helpers,
+    db: Db, stream: Stream, accounts: Accounts, keys: Keys, secrets: Secrets, helpers: Helpers, senders: Senders,
     tell: { changed(): void; refresh(module: string): void }, off: (id: string) => boolean = () => false,
   ) {
-    const all = new Modules(db, stream, accounts, keys, secrets, helpers, tell, off);
+    const all = new Modules(db, stream, accounts, keys, secrets, helpers, senders, tell, off);
     all.shipped = await listShipped();
     const [mods, files, store] = await Promise.all([
-      db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest; previous: Copy | null }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest, previous FROM modules ORDER BY installed_at"),
+      db.query<{ id: string; link: string; commit: string | null; tag: string | null; hash: string; manifest: Manifest; previous: Copy | null; may: Allowed | null }>("SELECT id, link, commit_sha AS commit, tag, hash, manifest, previous, may FROM modules ORDER BY installed_at"),
       db.query<{ module_id: string; name: FileName; body: string }>("SELECT * FROM module_files"),
       db.query<{ module_id: string; key: string; value: unknown }>("SELECT * FROM module_store"),
     ]);
@@ -268,7 +299,8 @@ export class Modules {
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
       views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null,
-      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), actions: (m.manifest.actions ?? []).map(({ id, title, kind, private: own }) => ({ id, title, kind, ...(own && { private: own }) })), looks: !!m.manifest.looks, usage: this.keys.usage(id), error: m.error,
+      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), actions: (m.manifest.actions ?? []).map(({ id, title, kind, private: own }) => ({ id, title, kind, ...(own && { private: own }) })), looks: !!m.manifest.looks,
+      uses: !!m.manifest.uses, may: m.may, addresses: (m.manifest.addresses ?? []).map((a) => ({ ...a, at: this.placeOf(id, a), senders: this.senders.list(id, a.id) })), usage: this.keys.usage(id), error: m.error,
     }));
   }
 
@@ -307,7 +339,7 @@ export class Modules {
          INSERT INTO module_files (module_id, name, body) SELECT m.id, f.name, f.body FROM m, unnest($5::text[], $6::text[]) AS f(name, body)`,
         [id, link, copy.hash, JSON.stringify(copy.manifest), names, names.map((n) => copy.files[n]), copy.commit, copy.tag],
       );
-      this.modules.set(id, { ...copy, previous: null, store: new Map(), server: null, error: null });
+      this.modules.set(id, { ...copy, previous: null, may: null, store: new Map(), server: null, error: null });
       await this.start(id);
       this.tell.changed();
       return id;
@@ -376,6 +408,60 @@ export class Modules {
     return this.inTurn(async () => (this.helps(id, helper), this.helpers.remove(id, helper)));
   }
 
+  /** Lets a module use the others, as someone would let an assistant. */
+  async allow(id: string, want: Record<string, unknown>) {
+    const m = this.get(id);
+    if (!m.manifest.uses) throw new Problem(`${m.manifest.name} doesn't use other modules.`, 404);
+    const may = readAllowed(want);
+    await this.db.query("UPDATE modules SET may = $2::jsonb WHERE id = $1", [id, JSON.stringify(may)]);
+    m.may = may;
+    this.tell.refresh(id);
+  }
+
+  /** Makes a key for something that sends to one of a module's addresses. It's the only time anyone sees it. */
+  async addSender(id: string, address: string, person: string, want: Record<string, unknown>) {
+    const m = this.get(id), def = (m.manifest.addresses ?? []).find((a) => a.id === address);
+    if (!def) throw new Problem(`${m.manifest.name} has no address "${address}".`, 404);
+    return { ...(await this.senders.make(id, address, person, want)), at: this.placeOf(id, def) };
+  }
+
+  /** The modules' own short addresses. The one that was there first keeps it. */
+  private short(path: string): { module: string; address: AddressDef } | null {
+    if (RESERVED.has(path)) return null; // the frame may have taken it since
+    for (const [module, m] of this.modules) for (const address of m.manifest.addresses ?? []) if (address.path === path) return { module, address };
+    return null;
+  }
+
+  private placeOf(id: string, { id: address, path }: AddressDef) {
+    if (path && this.short(path)?.module === id) return `/${path}`;
+    return this.get(id).manifest.addresses[0].id === address ? `/in/${id}` : `/in/${id}/${address}`;
+  }
+
+  /** The module and address for the path of a request, or null when there's none. */
+  addressAt(path: string): { module: string; address: AddressDef } | null {
+    const [first, module, id, ...more] = path.slice(1).split("/");
+    if (first !== "in") return module === undefined ? this.short(first) : null;
+    const all = this.modules.get(module ?? "")?.manifest.addresses ?? [];
+    const address = more.length ? undefined : id === undefined ? all[0] : all.find((a) => a.id === id);
+    return address ? { module, address } : null;
+  }
+
+  /** Hands over what arrived, and gives the line to answer with. */
+  async receive(id: string, address: string, parcel: Parcel): Promise<string> {
+    const m = this.get(id), { name } = m.manifest;
+    const take = m.server?.addresses?.[address];
+    if (m.error || typeof take !== "function") throw new Problem(`${name} isn't running.`, 503);
+    try {
+      const said = await take.call(m.server!.addresses, parcel);
+      return (typeof said === "string" && said.trim() ? said.trim() : "Done.").slice(0, 2000);
+    } catch (e) {
+      if (e instanceof Problem) throw e;
+      if (!isSlip(e)) throw new Problem((e as Error).message, 422);
+      console.error(`module ${id}, address ${address}:`, e);
+      throw new Problem(`${name} had a problem with that. The frame's log says more.`, 502);
+    }
+  }
+
   private helps(id: string, helper: string) {
     if (!(this.get(id).manifest.helpers ?? []).some((h) => h.id === helper)) throw new Problem(`${id} has no helper "${helper}". It belongs in "helpers" in module.json.`, 404);
   }
@@ -415,7 +501,7 @@ export class Modules {
   }
 
   private async replace(id: string, copy: Copy) {
-    const { link, store, commit, tag, hash, manifest, files } = this.get(id);
+    const { link, store, commit, tag, hash, manifest, files, may } = this.get(id);
     const previous: Copy = { link, commit, tag, hash, manifest, files };
     const names = FILES.filter((n) => copy.files[n] !== undefined);
     await this.db.query(
@@ -428,7 +514,7 @@ export class Modules {
     );
     await this.stop(id);
     this.checked.delete(id);
-    this.modules.set(id, { ...copy, previous, store, server: null, error: null });
+    this.modules.set(id, { ...copy, previous, may, store, server: null, error: null });
     await this.start(id);
   }
 
@@ -441,6 +527,7 @@ export class Modules {
       this.keys.forget(id);
       this.secrets.forget(id);
       this.helpers.forget(id);
+      this.senders.forget(id);
       this.tell.changed();
     });
   }
@@ -471,10 +558,14 @@ export class Modules {
    * What module `id` can ask the others: only to look, and nothing private. Modules that look at others themselves
    * aren't in it, or two of them could keep asking each other.
    */
-  private looksFor(id: string): (Askable & { action: string })[] {
-    return [...this.modules].filter(([other, m]) => other !== id && !m.manifest.looks && m.server).flatMap(([module, m]) =>
-      (m.manifest.actions ?? []).filter((a) => a.kind === "look" && !a.private).map((a) => ({
-        name: toolName(module, a.id), module, of: m.manifest.name, title: a.title, description: a.description, input: shapeFor(a.input, this.accounts.list()), action: a.id,
+  private looksFor(id: string) {
+    return this.others(id, (_, a) => a.kind === "look" && !a.private);
+  }
+
+  private others(id: string, may: (module: string, a: ActionDef) => boolean): (Askable & { action: string; kind: ActionKind })[] {
+    return [...this.modules].filter(([other, m]) => other !== id && !m.manifest.looks && !m.manifest.uses && m.server).flatMap(([module, m]) =>
+      (m.manifest.actions ?? []).filter((a) => may(module, a)).map((a) => ({
+        name: toolName(module, a.id), module, of: m.manifest.name, title: a.title, description: a.description, input: shapeFor(a.input, this.accounts.list()), action: a.id, kind: a.kind,
       })));
   }
 
@@ -504,9 +595,9 @@ export class Modules {
       return;
     }
     const code = m.files["server.js"];
-    const actions = m.manifest.actions ?? [];
+    const actions = m.manifest.actions ?? [], addresses = m.manifest.addresses ?? [];
     if (code === undefined) {
-      if (actions.length) m.error = 'it has "actions", but no server.js to do them';
+      if (actions.length || addresses.length) m.error = `it has "${actions.length ? "actions" : "addresses"}", but no server.js to do them`;
       return;
     }
     // After a failed start, whatever that code still does must have no effect.
@@ -519,10 +610,10 @@ export class Modules {
         return (await start(this.railsFor(id, m, handlers, life))) as ModuleServer | undefined;
       })();
       const server = (await within(START_MS, run, "it took more than 10 seconds to start")) ?? {};
-      const missing = actions.find((a) => typeof server.actions?.[a.id] !== "function");
-      if (missing) {
+      const missing = [actions.find((a) => typeof server.actions?.[a.id] !== "function"), addresses.find((a) => typeof server.addresses?.[a.id] !== "function")];
+      if (missing[0] || missing[1]) {
         await Promise.resolve(server.stop?.()).catch(() => {});
-        throw new Error(`server.js gives no action "${missing.id}", which is in module.json`);
+        throw new Error(`server.js gives no ${missing[0] ? "action" : "address"} "${(missing[0] ?? missing[1])!.id}", which is in module.json`);
       }
       m.server = server;
       this.stream.listen(id, handlers);
@@ -626,7 +717,23 @@ export class Modules {
       },
       looks: async () => {
         need(!!m.manifest.looks, "true", "looks");
-        return this.looksFor(id).map(({ action, ...look }) => structuredClone(look));
+        return this.looksFor(id).map(({ action, kind, ...look }) => structuredClone(look));
+      },
+      tools: async ({ for: who } = {}) => {
+        need(!!m.manifest.uses, "true", "uses");
+        const { may } = m, people = this.accounts.list();
+        if (!may) return [];
+        const by = { person: (people.find((p) => p.id === who) ?? people[0]).id, name: m.manifest.name };
+        return this.others(id, (module, a) => mayDo(may, module, a)).map(({ action, ...tool }) => ({
+          ...structuredClone(tool),
+          run: async (input: unknown = {}) => {
+            alive();
+            // What people choose counts from that moment, also for something that's under way.
+            const def = this.modules.get(tool.module)?.manifest.actions.find((a) => a.id === action);
+            if (!m.may || !def || !mayDo(m.may, tool.module, def)) throw new Problem(`${m.manifest.name} may not do that any more.`, 403);
+            return structuredClone(await this.act(tool.module, action, input, by));
+          },
+        }));
       },
       look: async (name, input = {}) => {
         need(!!m.manifest.looks, "true", "looks");
