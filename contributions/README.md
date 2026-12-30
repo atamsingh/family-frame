@@ -14,12 +14,13 @@ A module can also be used by assistants like Claude: "add milk to the list" work
 
 Making a module? [reference.md](reference.md) lists everything it can use, and [starter/](starter/) is one to copy.
 
-## Themes and modules so far
+## Made so far
 
-| Theme | |
+| Theme or seasons | |
 |---|---|
 | [Sky](../themes/sky/), [Blocks](../themes/blocks/), [Chalkboard](../themes/chalkboard/), [Notebook](../themes/notebook/), [Midnight](../themes/midnight/) | Come with every frame |
 | [Christmas](https://github.com/atamsingh/family-frame-theme-christmas) | Drawn pictures, and a look for day and evening |
+| [Seasons](https://github.com/atamsingh/family-frame-seasons) | Twelve looks with dates, and one screensaver that has a scene for each |
 
 | Module | Shows how to |
 |---|---|

@@ -305,4 +305,4 @@ Either way, their tiles and saved data stay, and they can go back to the version
 - Keep view and setting ids the same between versions, because saved walls point at them.
 - Your new code finds what the old one kept in `store`. If someone goes back, the old code finds what the new one kept.
 
-There are [more modules to learn from](README.md#themes-and-modules-so-far).
+There are [more modules to learn from](README.md#made-so-far).
