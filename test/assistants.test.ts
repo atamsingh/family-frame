@@ -7,7 +7,7 @@ const LIST = {
   name: "List",
   actions: [
     { id: "see", title: "See the list", description: "Everything on it.", kind: "look" },
-    { id: "add", title: "Add items", description: "Adds them.", kind: "change", input: { properties: { items: { type: "array", items: { type: "string" }, maxItems: 5 }, for: { type: "string", format: "person", description: "Who it's for." }, with: { type: "array", items: { type: "string", format: "person" } } }, required: ["items"] } },
+    { id: "add", title: "Add items", description: "Adds them.", kind: "change", input: { properties: { items: { type: "array", items: { type: "string" }, maxItems: 5 }, for: { type: "string", format: "person", description: "Who it's for" }, with: { type: "array", items: { type: "string", format: "person" } } }, required: ["items"] } },
     { id: "clear", title: "Clear it", description: "Removes everything.", kind: "remove" },
     { id: "break", title: "Break", description: "Fails.", kind: "look", input: { properties: { how: { type: "string", enum: ["slip", "net"] }, day: { type: "string", format: "date" }, n: { type: "integer", minimum: 1 }, many: { type: "array", minItems: 1, items: { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false } } } } },
     { id: "much", title: "Say a lot", description: "Too much.", kind: "look" },

@@ -48,7 +48,7 @@ export function shapeFor(input: Props, people: Person[]): Props {
     properties: Object.fromEntries(Object.entries<any>(input.properties).map(([name, p]) => {
       const at = personAt(p);
       if (!at) return [name, p];
-      const description = [p.description, names].filter(Boolean).join(" ");
+      const description = [p.description?.trim().replace(/[^.!?:]$/, "$&."), names].filter(Boolean).join(" ");
       return [name, at === "one" ? { ...without(p), description } : { ...p, description, items: without(p.items) }];
     })),
   };
