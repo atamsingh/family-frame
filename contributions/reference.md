@@ -27,6 +27,7 @@ These are planned, so don't rely on them:
 | `models`, `keys` | The [AI and keys](#ai-and-keys) it asks for. Optional, at most 10 of each |
 | `helpers` | Programs of yours that people run somewhere else, like at home. [More below](#helpers) |
 | `actions` | What people can have an assistant like Claude do with it. Optional. [More below](#assistants) |
+| `looks` | `true` if it asks other modules what they know. Optional. [More below](#asking-other-modules) |
 
 **Sizes** are in cells, width by height, like `6x4`. The first is the one people get when they add the view. A wall is
 6, 12 or 24 cells along its short side, usually 12. The size `full` is a full page and puts the module's icon on the
@@ -172,6 +173,7 @@ can reach a module, and its own [helpers](#helpers).
 | `rails.timezone()` | The family's time zone, like `Asia/Kolkata` |
 | `rails.model(id)`, `rails.key(id)` | AI and keys, below |
 | `rails.helper(id)` | A program of yours that runs somewhere else. [More below](#helpers) |
+| `rails.looks()`, `rails.look(name, input)` | What other modules know. [More below](#asking-other-modules) |
 | `rails.shared`, `rails.emit`, `rails.on` | Sharing, below |
 
 There's no scheduler: use `setInterval`, and catch up after a sleep. Keep nothing on disk, because cloud hosts wipe it.
@@ -532,6 +534,23 @@ module that wrote it is gone. **Events** are for what just happened, like the do
 - **You don't hear yourself.** After your own change, call `rails.refresh()`.
 - **An event can arrive twice**, so handling it again must be harmless. After a stop, you get what you missed.
 - **You can change other modules' rows** of a type you write. The last write wins.
+
+### Asking other modules
+
+The things a module lets an assistant look at, you can look at too: today's chores, the week's plans, the weather. So something like a
+summary of the day works with modules you've never heard of. Put `"looks": true` in `module.json`. People see that on your module's page.
+
+| | |
+|---|---|
+| `await rails.looks()` | What there is now, each with its `name`, like `chores_due`, the `module`'s id, what people call it as `of`, and the `title`, `description` and `input` of the action |
+| `await rails.look(name, input)` | Asks one, and gives you its answer. `input` is optional when nothing in it is `required` |
+
+- **Only looking.** Nothing that changes or removes something, and nothing private, like a camera picture. Modules that have `looks` themselves aren't in it.
+- **Don't count on any of them.** People add and remove modules, and an answer can have another shape after an update. Go by the
+  `description`, like an assistant does, or give the answers to one.
+- **It can fail**, with a message written for people. Carry on with the others.
+- **Not in `start`.** The others may not be running yet. Wait for the first request, or a few seconds.
+- What comes back is the family's own. If you send it to an AI service, say so in your README and on your setup screen.
 
 ### Shared types
 

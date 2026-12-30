@@ -102,6 +102,7 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensa
             {m.views.some((v) => v.sizes.includes("full")) && <div><dt>Full page</dt><dd>{frame.bar.hidden.includes(m.id) ? "Hidden from the bar" : "On the bar"} <ModuleIcon module={m} /></dd></div>}
             {screensaverView(m) && <div><dt>Screensaver</dt><dd>{frame.screensaver.chosen === m.id ? "In use" : "Not in use"}</dd><button class="quiet small" onClick={onScreensaver}>Choose</button></div>}
             {m.actions.length > 0 && <div><dt>Assistants can</dt><dd>{m.actions.map((a) => a.title.toLowerCase()).join(", ")}</dd></div>}
+            {m.looks && <div><dt>Looks at</dt><dd>what your other modules tell assistants, but nothing private</dd></div>}
             <div><dt>Version</dt><dd>{m.version}{m.commit && <small> ({m.commit.slice(0, 7)})</small>}</dd></div>
             <div><dt>From</dt><dd>{origin(m)}</dd>{!moving && <button class="quiet small" disabled={!!busy} onClick={() => setMoving(true)}>Change</button>}</div>
           </dl>

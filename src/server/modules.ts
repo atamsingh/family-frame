@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { SERVICES } from "../ai.ts";
-import type { ActionDef, Actor, HelperDef, InstalledModule, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
+import type { ActionDef, Actor, HelperDef, InstalledModule, Askable, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
 import { parseSize } from "../layout.ts";
 import { fits } from "../settings.ts";
 import type { Accounts } from "./accounts.ts";
-import { parseActions, readInput } from "./actions.ts";
+import { parseActions, readInput, shapeFor, toolName } from "./actions.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
 import { parseGitHub } from "./github.ts";
@@ -83,8 +83,9 @@ export function parseManifest(text: string): Manifest {
   for (const type of [...writes, ...emits])
     if (!mayName(m.id, type)) throw bad(`"${type}" isn't a shared type, so it must start with "${m.id}."`);
   const { models, keys, helpers } = parseNeeds(m, bad);
+  if (m.looks !== undefined && typeof m.looks !== "boolean") throw bad('"looks" must be true or false');
   return {
-    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers, actions: parseActions(m.actions ?? [], m.id, bad),
+    id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers, actions: parseActions(m.actions ?? [], m.id, bad), looks: !!m.looks,
     views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
     settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
@@ -261,7 +262,7 @@ export class Modules {
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
       views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null,
-      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), actions: (m.manifest.actions ?? []).map(({ id, title, kind, private: own }) => ({ id, title, kind, ...(own && { private: own }) })), usage: this.keys.usage(id), error: m.error,
+      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), actions: (m.manifest.actions ?? []).map(({ id, title, kind, private: own }) => ({ id, title, kind, ...(own && { private: own }) })), looks: !!m.manifest.looks, usage: this.keys.usage(id), error: m.error,
     }));
   }
 
@@ -460,6 +461,17 @@ export class Modules {
     return [...this.modules].map(([module, m]) => ({ module, name: m.manifest.name, actions: m.manifest.actions ?? [] }));
   }
 
+  /**
+   * What module `id` can ask the others: only to look, and nothing private. Modules that look at others themselves
+   * aren't in it, or two of them could keep asking each other.
+   */
+  private looksFor(id: string): (Askable & { action: string })[] {
+    return [...this.modules].filter(([other, m]) => other !== id && !m.manifest.looks && m.server).flatMap(([module, m]) =>
+      (m.manifest.actions ?? []).filter((a) => a.kind === "look" && !a.private).map((a) => ({
+        name: toolName(module, a.id), module, of: m.manifest.name, title: a.title, description: a.description, input: shapeFor(a.input, this.accounts.list()), action: a.id,
+      })));
+  }
+
   /** Does one thing for an assistant. Whether it may was checked before. */
   async act(id: string, action: string, given: unknown, by: Actor): Promise<unknown> {
     const m = this.get(id);
@@ -605,6 +617,17 @@ export class Modules {
         alive();
         this.helps(id, need);
         return this.helpers.helper(id, need, m.manifest.name, alive);
+      },
+      looks: async () => {
+        need(!!m.manifest.looks, "true", "looks");
+        return this.looksFor(id).map(({ action, ...look }) => structuredClone(look));
+      },
+      look: async (name, input = {}) => {
+        need(!!m.manifest.looks, "true", "looks");
+        const found = this.looksFor(id).find((l) => l.name === name);
+        if (!found) throw new Problem(`There's nothing called "${name}" to look at now.`, 404);
+        // For whoever set the frame up. It's a copy, so nobody changes what the other module keeps.
+        return structuredClone(await this.act(found.module, found.action, input, { person: this.accounts.list()[0].id, name: m.manifest.name }));
       },
       refresh: () => {
         if (!life.over) this.tell.refresh(id);

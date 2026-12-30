@@ -263,3 +263,34 @@ test("refuses actions that aren't right, and a module that lists one it doesn't 
   assert.match(errors.less, /gives no action "a"/);
   assert.match(errors.none, /no server\.js/);
 });
+
+test("a module can ask the others what they know, and nothing more", async () => {
+  const f = await ready();
+  const act = (id: string, kind: string, more = {}) => ({ id, title: id, description: `${id}.`, kind, ...more });
+  publish("home", `export default () => { const kept = { open: ["door"] }; return { actions: { state: ({ who }, by) => who ? { who, by } : kept, peek: () => 1, shut: () => 1 } }; }`,
+    { actions: [act("state", "look", { input: { properties: { who: { type: "string", format: "person" } } } }), act("peek", "look", { private: true }), act("shut", "change")] });
+  const asks = `export default (rails) => ({ actions: { say: () => 1 }, fetch: async (r) => { const { name, input } = await r.json(); try { return Response.json({ said: name ? await rails.look(name, input) : await rails.looks() }); } catch (e) { return Response.json({ no: e.message }); } } })`;
+  publish("brief", asks, { name: "Brief", looks: true, actions: [act("say", "look")] });
+  publish("other", asks, { looks: true, actions: [act("say", "look")] });
+  publish("quiet", asks, {});
+  for (const id of ["home", "brief", "other", "quiet"]) assert.equal((await f.call("POST", "/api/modules", { link: link(id) })).status, 200);
+  const from = async (id: string, name?: string, input?: object) => (await f.call("POST", `/modules/${id}/x`, { name, input })).body;
+
+  const { said } = await from("brief");
+  assert.deepEqual(said.map((l: any) => l.name).sort(), ["home_state", "list_break", "list_much", "list_see"]);
+  const state = said.find((l: any) => l.name === "home_state");
+  assert.deepEqual([state.module, state.title, state.description, Object.keys(state).includes("action")], ["home", "state", "state.", false]);
+  assert.match(state.input.properties.who.description, /One of the family, by name: Pat, Maya/);
+
+  assert.deepEqual(await from("brief", "home_state"), { said: { open: ["door"] } });
+  const people = (await f.call("GET", "/api/frame")).body.people;
+  assert.deepEqual((await from("brief", "home_state", { who: "maya" })).said, { who: people.find((p: any) => p.name === "Maya").id, by: { person: people.find((p: any) => p.name === "Pat").id, name: "Brief" } });
+  for (const name of ["home_peek", "home_shut", "list_add", "other_say", "brief_say", "nothing"]) assert.match((await from("brief", name)).no, /nothing called/, name);
+  assert.match((await from("brief", "home_state", { x: 1 })).no, /There's no "x"/);
+  assert.equal((await from("brief", "list_break")).no, "There's no such list. Call see first.");
+  assert.match((await from("brief", "list_break", { how: "net" })).no, /^List had a problem/);
+  for (const name of [undefined, "home_state"]) assert.match((await from("quiet", name)).no, /"looks" in module\.json/);
+  assert.deepEqual((await f.call("GET", "/api/frame")).body.modules.filter((m: any) => m.looks).map((m: any) => m.id), ["brief", "other"]);
+  publish("odd", asks, { looks: "yes" });
+  assert.match((await f.call("POST", "/api/modules", { link: link("odd") })).body.error, /"looks" must be true or false/);
+});

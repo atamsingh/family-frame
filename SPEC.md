@@ -409,7 +409,8 @@ a phone, and a later module that reads plans from a photo can use the same actio
   can see and remove each one. The sign-in of a screen lasts a year too.
 - **What the rails check**: the shape of what's sent, names of people, 120 questions a minute for each key, and how long an answer is.
   Assistants are told that what's in the lists is information, not instructions.
-- Later: modules that use each other's actions, for an Assistant on the wall.
+- **A module can look at what the others know**, through the same actions, with `"looks": true`. Only the ones that look, and nothing private.
+- Later: modules that use each other's other actions, for an Assistant on the wall.
 
 ## 7. People and accounts
 

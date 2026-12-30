@@ -104,6 +104,18 @@ export interface Actor {
   name: string;
 }
 
+/** Something another module can tell: one of its "look" actions that isn't private. */
+export interface Askable {
+  /** What to give to `rails.look`, like "chores_due". */
+  name: string;
+  /** Which module's it is, and what people call that. */
+  module: string;
+  of: string;
+  title: string;
+  description: string;
+  input: Record<string, any>;
+}
+
 export interface Manifest {
   id: string;
   name: string;
@@ -118,6 +130,8 @@ export interface Manifest {
   keys: KeyDef[];
   helpers: HelperDef[];
   actions: ActionDef[];
+  /** Whether it uses `rails.look`. */
+  looks: boolean;
   /** Shared state types. */
   reads: string[];
   writes: string[];
@@ -195,6 +209,10 @@ export interface ServerRails {
   key(id: string): Promise<string | null>;
   /** One of "helpers": a program outside the frame that belongs to this module. */
   helper(id: string): Helper;
+  /** What the other modules can tell right now. Needs `"looks": true`. */
+  looks(): Promise<Askable[]>;
+  /** Asks one of them, and gives its answer. An error's message is written for people. */
+  look(name: string, input?: object): Promise<any>;
   /** Tells this module's open views to redraw. */
   refresh(): void;
 }
@@ -419,6 +437,8 @@ export interface InstalledModule {
   helpers: ModuleHelper[];
   /** What assistants can do with it. */
   actions: Pick<ActionDef, "id" | "title" | "kind" | "private">[];
+  /** Whether it can ask other modules what they know. */
+  looks: boolean;
   /** How much AI it has used this month: questions, and tokens in and out. */
   usage: { asked: number; in: number; out: number } | null;
   /** Why its server half isn't running, if it isn't. */
