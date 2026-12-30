@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { SERVICES } from "../ai.ts";
 import type { ActionDef, Actor, HelperDef, InstalledModule, Askable, KeyDef, Manifest, ModelDef, ModuleServer, Newer, ServerRails, StreamEvent, SettingDef } from "../contract.ts";
-import { parseSize } from "../layout.ts";
+import { hasSize, parseSize, tileSizes } from "../layout.ts";
 import { fits } from "../settings.ts";
 import type { Accounts } from "./accounts.ts";
 import { parseActions, readInput, shapeFor, toolName } from "./actions.ts";
@@ -76,6 +76,12 @@ export function parseManifest(text: string): Manifest {
       if (typeof s === "string" && Object.hasOwn(special, s)) special[s as keyof typeof special]++;
       else if (typeof s !== "string" || !parseSize(s)) throw bad(`view "${v.id}": "${s}" isn't a size like "6x4", "full", "screensaver", "setup" or "away"`);
     }
+    if (v.min === undefined && v.max === undefined) continue;
+    const [min, max] = [v.min, v.max].map((s) => (typeof s === "string" ? parseSize(s) : null));
+    if (!min || !max || min.w > max.w || min.h > max.h) throw bad(`view "${v.id}": "min" and "max" go together, both like "6x4", with the smallest in "min"`);
+    if (!tileSizes(v).length) throw bad(`view "${v.id}" has "min" and "max", but no size for a tile`);
+    const out = tileSizes(v).find((s) => !hasSize({ ...v, sizes: [] }, s));
+    if (out) throw bad(`view "${v.id}": "${out}" isn't between its "min" and "max"`);
   }
   for (const [size, n] of Object.entries(special)) if (n > 1) throw bad(`only one view can be "${size}"`);
   const writes = strings("writes");
@@ -86,7 +92,7 @@ export function parseManifest(text: string): Manifest {
   if (m.looks !== undefined && typeof m.looks !== "boolean") throw bad('"looks" must be true or false');
   return {
     id: m.id, name: m.name.trim(), description: m.description?.trim() ?? "", version: m.version, contract: 1, models, keys, helpers, actions: parseActions(m.actions ?? [], m.id, bad), looks: !!m.looks,
-    views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes] })),
+    views: m.views.map((v: any) => ({ id: v.id, sizes: [...v.sizes], ...(v.min && { min: v.min, max: v.max }) })),
     settings: parseSettings(m.settings ?? [], seen, bad),
     reads: strings("reads"), writes, emits, listens: strings("listens"),
   };

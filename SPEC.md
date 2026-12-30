@@ -60,6 +60,8 @@ full pages, are for touch.
 - The icon bar has an icon for every module with a full page. Any of them can be hidden, or moved along the bar. A hidden
   one's page still opens from its tile. Settings and the wall's own icon always stay.
 - Nothing reaches the wall until Save. Then every screen updates.
+- A view offers a few sizes, and can say its smallest and largest tile. Then people can drag its corner to anything in between, or go
+  one cell at a time. After an update that allows less, a tile gets the closest size there is.
 - A newly installed module goes on the wall by itself if there's room. One that's removed and installed again goes back
   where it was.
 

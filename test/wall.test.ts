@@ -112,3 +112,27 @@ test("a frame from before the builder keeps its modules on the wall, and its gri
   const { grid, theme, tiles } = await frameOf(f);
   assert.deepEqual([grid, theme, where(tiles)], [24, "notebook", ["clock/digital 12x5 0,0", "next-up/a 12x6 12,0"]]);
 });
+
+test("a tile can have any size its view allows, also after an update that allows less", async () => {
+  const f = await open(await testDb());
+  await f.enter();
+  const views = (more: object) => ({ views: [{ id: "a", sizes: ["6x4", "4x4"], ...more }] });
+  const add = async () => (await f.call("POST", "/api/modules", { link: link("rubber") })).body;
+  for (const [more, says] of [[{ min: "2x2" }, /go together/], [{ min: "4x4", max: "3x9" }, /go together/], [{ min: "big", max: "12x8" }, /go together/], [{ min: "5x2", max: "12x8" }, /"4x4" isn't between/], [{ sizes: ["full"], min: "2x2", max: "4x4" }, /no size for a tile/]] as const) {
+    publish("rubber", null, views(more));
+    assert.match((await add()).error, says);
+  }
+  publish("rubber", null, views({ min: "2x2", max: "12x8" }));
+  assert.deepEqual(await add(), { id: "rubber" });
+  const now = async (): Promise<FrameState> => (await f.call("GET", "/api/frame")).body;
+  const put = async (size: string) => (await f.call("PUT", "/api/layout", { ...(await now()), tiles: [{ id: "r", module: "rubber", view: "a", size, x: 0, y: 0, settings: {} }] })).status;
+  assert.deepEqual([await put("7x5"), await put("12x9"), await put("1x2")], [200, 400, 400]);
+  const after = async (more: object) => {
+    publish("rubber", null, { ...views(more), version: String(Math.random()) });
+    assert.equal((await f.call("POST", "/api/modules/rubber/update")).status, 200);
+    return (await now()).tiles[0].size;
+  };
+  assert.equal(await after({ min: "2x2", max: "6x4" }), "6x4");
+  assert.equal(await put("5x3"), 200);
+  assert.equal(await after({}), "6x4", "the closest of those that are left");
+});

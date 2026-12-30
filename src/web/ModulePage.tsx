@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FrameState, InstalledModule, Newer } from "../contract.ts";
-import { parseSize, screensaverView, setupView, tileSizes } from "../layout.ts";
+import { hasSize, parseSize, screensaverView, setupView, tileSizes } from "../layout.ts";
 import { dress } from "../themes.ts";
 import { api } from "./api.ts";
 import { HelperList } from "./HelperList.tsx";
@@ -9,10 +9,11 @@ import { Needs } from "./Needs.tsx";
 import { Icon, LinkForm, ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { useHour } from "./theme.ts";
+import { SizePicker } from "./SizePicker.tsx";
 
 /** One module: what it looks like, one view at a time, then the few things you can do with it. */
 export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensaver, onSetup, onBack }: { module: InstalledModule; frame: FrameState; newer?: Newer; keys: KeyList | null; onAddKey(): void; onScreensaver(): void; onSetup(): void; onBack(): void }) {
-  const views = m.views.map((v) => ({ id: v.id, sizes: tileSizes(v) })).filter((v) => v.sizes.length);
+  const views = m.views.map((v) => ({ ...v, sizes: tileSizes(v) })).filter((v) => v.sizes.length);
   const [picked, setPicked] = useState({ view: views[0]?.id, size: views[0]?.sizes[0] });
   const [worn, setWorn] = useState(frame.theme);
   const [width, setWidth] = useState(0);
@@ -32,8 +33,8 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensa
   // An update can take a view or a size away while this is open.
   const at = Math.max(0, views.findIndex((v) => v.id === picked.view));
   const view = views[at];
-  const size = view && (view.sizes.includes(picked.size!) ? picked.size! : view.sizes[0]);
-  const boxes = views.flatMap((v) => v.sizes.map((s) => parseSize(s)!));
+  const size = view && (picked.size && hasSize(view, picked.size) ? picked.size : view.sizes[0]);
+  const boxes = views.flatMap((v) => [...v.sizes, v.max ?? []].flat().map((s) => parseSize(s)!));
   // One scale for all of them, so a small size looks small.
   const cell = Math.floor((width * 0.92) / Math.max(12, ...boxes.map((b) => b.w)));
   const wear = { ...look.vars, colorScheme: look.dark ? "dark" : "light" };
@@ -84,9 +85,7 @@ export function ModulePage({ module: m, frame, newer, keys, onAddKey, onScreensa
               {cell > 0 && <Preview key={`${view.id} ${size} ${worn}`} module={m} view={view.id} size={size} cell={cell} look={look} index={at} example />}
             </div>
             <div class="options">
-              <div class="sizes" role="group" aria-label="Size">
-                {view.sizes.map((s) => <button key={s} aria-pressed={s === size} onClick={() => setPicked({ view: view.id, size: s })}>{s.replace("x", " × ")}</button>)}
-              </div>
+              <SizePicker view={view} size={size} onPick={(s) => setPicked({ view: view.id, size: s })} />
               <label>Theme
                 <select value={worn} onChange={(e) => setWorn(e.currentTarget.value)}>
                   {frame.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}

@@ -20,7 +20,7 @@ These are planned, so don't rely on them:
 | `description` | A sentence or two for Settings, at most 300 characters. Optional |
 | `version` | Like `1.0.0` |
 | `contract` | `1` |
-| `views` | At least one, each with an `id` and its `sizes` |
+| `views` | At least one, each with an `id` and its `sizes`, and `min` and `max` when it can be [anything in between](modules.md#every-size) |
 | `settings` | What can be set on each tile. Optional, at most 30 |
 | `reads`, `writes` | The shared types it uses. Optional |
 | `emits`, `listens` | The events it uses. Optional |

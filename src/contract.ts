@@ -8,7 +8,11 @@ export type Size = string;
 
 export interface ViewDef {
   id: string;
+  /** The ones to choose from. The first is what people get. */
   sizes: Size[];
+  /** The smallest and largest tile, when it can also be anything in between. Both or neither. */
+  min?: Size;
+  max?: Size;
 }
 
 /** One thing people can set on each tile. The rails draw the form and keep the answers. */

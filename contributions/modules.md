@@ -59,7 +59,8 @@ export function mount(el, frame) {
   Fill the element you get, and use `min()` or `aspect-ratio` for what has to stay round.
 - **Draw to fit.** `frame.cols` and `frame.rows` are the size in cells, and `1em` is 0.3 of a cell. Sized in `em`, a
   view looks the same on every screen.
-- **Offer several sizes**, with at least one 6 wide or less, so it fits every grid.
+- **Work at every size in between.** Give each view the smallest and largest tile it looks right at, as `min` and `max`, and people can
+  drag it to anything from one to the other. [More below](#every-size).
 - **Use the theme's colours and fonts**, like `var(--ink)`. It's optional, but then your module matches every wall.
 - **Look inside `el`, not `document`.** Each view is in its own shadow root, so your styles can't reach other modules.
 - **Tidy up.** If you start a timer, return a function that stops it.
@@ -219,10 +220,37 @@ return {
 
 Start with looking, adding and removing. [What to know](reference.md#assistants)
 
+### Every size
+
+```json
+{ "id": "list", "sizes": ["6x4", "4x4", "12x4"], "min": "3x2", "max": "12x12" }
+```
+
+`sizes` are the ones people are offered, and the first is what they get. With at least one 6 wide or less, it fits every grid.
+
+- **Only promise what looks right.** A month squeezed into 2x2 is no good to anyone, so start at the smallest tile that's still useful,
+  and stop where more room adds nothing. The usual wall is 12 cells wide.
+- **Go by the room, not by a list of sizes.** Decide from `frame.cols` and `frame.rows`, or container queries, what fits: a low, wide tile
+  can put things next to each other, a tall one below each other, and a small one shows only what matters most.
+- **Use the room.** Larger letters first, up to what's pleasant, and then more to see. A few words lost in a large tile look unfinished,
+  also when there's nothing to show yet.
+- **Cut nothing in half.** Leave out a row that doesn't fit, and say how many more there are.
+- A frame from before this ignores `min` and `max`, and offers only `sizes`.
+
+To see all of them at once, and a list of what's cut off, scrolls, is tiny or leaves a tile empty (needs Chrome):
+
+```bash
+npm run sizes -- ../my-module data.mjs out
+```
+
+`data.mjs` stands in for your server half: `export const call = async (path, body) => ({ … })`, and if you like `people` and `settings`. Without it, views
+show their example. Make a few: nothing yet, one thing, a normal day, far too much and very long words. Look at the pictures too, because the list
+can't tell whether it's nice. What still scrolls or has a lot of room on purpose may stay in the list.
+
 ## 9. Check it
 
 - `node --test` in your folder. The starter has a [test](starter/server.test.mjs) with a stand-in for `rails`.
-- Every size, in every theme: open your module in Settings.
+- [Every size](#every-size), from the smallest to the largest, and in every theme: open your module in Settings.
 - Nothing in it, one thing, far too many, and very long words. Two windows changing it at once. The frame stopped and
   started again.
 - With the tiles see-through, in Settings under Themes.

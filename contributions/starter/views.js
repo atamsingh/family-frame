@@ -2,7 +2,15 @@
 const css = `
   button { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
-  .tile { width: 100%; height: 100%; border: 0; background: none; display: grid; place-content: center; gap: .3em; overflow: hidden; }
+  /* cqh and cqw are a hundredth of the tile's own height and width, so the number is as large as the tile has room for. */
+  .room { height: 100%; container-type: size; }
+  .tile { width: 100%; height: 100%; padding: 0 4cqw; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; overflow: hidden; }
+  .tile .name { max-width: 100%; font-size: max(1em, min(10cqh, 8cqw)); }
+  .tile .number { font-size: min(60cqh, 84cqw / (var(--digits) * .66)); }
+  .low .tile { flex-direction: row; gap: 4cqw; }
+  .low .name { font-size: min(30cqh, 6cqw); }
+  .low .number { font-size: min(76cqh, 50cqw / (var(--digits) * .66)); }
+  .low .name[hidden] + .number { font-size: min(76cqh, 88cqw / (var(--digits) * .66)); }
   .name { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .number { font: 700 3em/1 var(--font-display); color: var(--accent); }
   .page { padding: 1em; display: grid; gap: 1em; justify-items: center; }
@@ -23,13 +31,20 @@ export function mount(el, frame) {
          <button class="add">Add one</button>
          <div class="problem" role="alert"></div>
        </div>`
-    : `<button class="tile"><span class="name"></span><span class="number"></span></button>`);
+    : `<div class="room"><button class="tile"><span class="name"></span><span class="number"></span></button></div>`);
   const find = (selector) => el.querySelector(selector);
 
-  // What people typed goes in as text, never as HTML. The smallest tile only has room for the number.
+  // What people typed goes in as text, never as HTML.
   find(".name").textContent = frame.settings.name;
-  find(".name").hidden = !full && frame.rows < 3;
-  const show = ({ count }) => { find(".number").textContent = count; };
+  if (!full && frame.rows < 3) {
+    // Low and wide: next to each other. The smallest tile only has room for the number.
+    find(".room").classList.add("low");
+    find(".name").hidden = frame.cols < 5;
+  }
+  const show = ({ count }) => {
+    find(".number").textContent = count;
+    find(".number").style.setProperty("--digits", String(count).length);
+  };
 
   if (full) {
     find(".back").onclick = () => frame.close();

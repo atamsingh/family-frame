@@ -1,5 +1,5 @@
 import { type Bar, DENSITIES, type Density, HOME_AFTER, type InstalledModule, type Layout, SAVER_AFTER, type ScreensaverChoice, SIDES, type Tile } from "../contract.ts";
-import { type Saver, addView, isPlaced, settle, tileSizes, wallFor } from "../layout.ts";
+import { type Saver, addView, hasSize, isPlaced, nearestSize, parseSize, settle, wallFor } from "../layout.ts";
 import { keepSettings, settingsOf } from "../settings.ts";
 import { AS_IT_IS, CLEAREST, MODES, type Style, WIDEST } from "../themes.ts";
 import type { Db } from "./db.ts";
@@ -116,13 +116,13 @@ export class Wall {
   }
 
   /**
-   * After a module changed: its tiles stay, and one whose size is gone gets the first size its view has now. Never adds
+   * After a module changed: its tiles stay, and one whose size is gone gets the closest one its view has now. Never adds
    * one, because then people took it off on purpose.
    */
   async refit(m: InstalledModule) {
     const tiles = this.now.tiles.map((t) => {
       const view = t.module === m.id && m.views.find((v) => v.id === t.view);
-      return view && !tileSizes(view).includes(t.size) && tileSizes(view).length ? { ...t, size: tileSizes(view)[0] } : t;
+      return view && !hasSize(view, t.size) ? { ...t, size: nearestSize(view, parseSize(t.size)!) ?? t.size } : t;
     });
     await this.save({ tiles: settle(tiles, this.shape) });
   }
@@ -142,7 +142,7 @@ export class Wall {
       const view = module?.views.find((v) => v.id === t.view);
       // Its module was removed while the wall was being arranged.
       if (!module || !view) continue;
-      if (typeof t.id !== "string" || !t.id || clean.some((c) => c.id === t.id) || !tileSizes(view).includes(t.size)) throw new Problem("That wall doesn't add up. Reload and try again.");
+      if (typeof t.id !== "string" || !t.id || clean.some((c) => c.id === t.id) || !hasSize(view, t.size)) throw new Problem("That wall doesn't add up. Reload and try again.");
       const placed = [t.x, t.y].every(Number.isInteger);
       if (!placed && (t.x !== null || t.y !== null)) throw new Problem("That wall doesn't add up. Reload and try again.");
       clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y, settings: keepSettings(settingsOf(module, view.id), t.settings) });

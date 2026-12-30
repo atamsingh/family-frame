@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, type Tile, type ViewDef } from "../contract.ts";
-import { addView, arrange, boxOf, isPlaced, onBar, parseSize, type Placed, setupView, settle, tileSizes, wallFor } from "../layout.ts";
+import { addView, arrange, boxOf, hasSize, isPlaced, nearestSize, onBar, parseSize, rangeOf, settle, setupView, tileSizes, wallFor, type Placed } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { type Worn, pageVars, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
@@ -9,6 +9,7 @@ import { Icon, ModuleIcon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { ScreenPanel } from "./ScreenPanel.tsx";
 import { SetupPage } from "./SetupPage.tsx";
+import { SizePicker } from "./SizePicker.tsx";
 import { TileSettings } from "./TileSettings.tsx";
 
 interface Drag {
@@ -127,7 +128,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   const swap = (t: Placed, v: ViewDef) => {
     const now = boxOf(t);
     const off = (s: Size) => Math.abs(parseSize(s)!.w - now.w) + Math.abs(parseSize(s)!.h - now.h);
-    const sizes = tileSizes(v).sort((a, b) => off(a) - off(b));
+    const sizes = [nearestSize(v, now, shape) ?? [], tileSizes(v).sort((a, b) => off(a) - off(b))].flat();
     const size = sizes.find((s) => arrange(draft.tiles, { ...t, view: v.id, size: s }, shape));
     if (size) place({ ...t, view: v.id, size });
     else setMessage("None of that view's sizes fit there.");
@@ -149,9 +150,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
     if (kind === "move") want = { ...tile, x: Math.round(tile.x + dx / cell), y: Math.round(tile.y + dy / cell) };
     else {
       const box = boxOf(tile);
-      const off = (s: Size) => Math.abs(parseSize(s)!.w - box.w - dx / cell) + Math.abs(parseSize(s)!.h - box.h - dy / cell);
-      const fits = tileSizes(view(tile)!).filter((s) => parseSize(s)!.w <= shape.cols && parseSize(s)!.h <= shape.rows);
-      want = { ...tile, size: fits.reduce((a, b) => (off(b) < off(a) ? b : a), tile.size) };
+      want = { ...tile, size: nearestSize(view(tile)!, { w: box.w + dx / cell, h: box.h + dy / cell }, shape) ?? tile.size };
     }
     setDrag({ id: tile.id, kind, dx, dy, result: arrange(draft.tiles, want, shape) });
   };
@@ -167,7 +166,10 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
   };
   const key = (e: KeyboardEvent, t: Placed) => {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (step) place({ ...t, x: t.x + step[0], y: t.y + step[1] });
+    if (step && e.shiftKey) {
+      const size = `${boxOf(t).w + step[0]}x${boxOf(t).h + step[1]}`;
+      if (hasSize(view(t)!, size)) place({ ...t, size });
+    } else if (step) place({ ...t, x: t.x + step[0], y: t.y + step[1] });
     else if (e.key === "Delete" || e.key === "Backspace") remove(t.id);
     else if (e.key === "Escape") setPicked(null);
     else return;
@@ -240,7 +242,7 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
                   onFocus={() => setPicked(t.id)} onKeyDown={(e) => key(e, t)}
                 >
                   <Preview module={m} view={t.view} size={t.size} cell={cell} look={look} settings={t.settings} index={i} />
-                  {picked === t.id && tileSizes(view(t)!).length > 1 && (
+                  {picked === t.id && (rangeOf(view(t)!) || tileSizes(view(t)!).length > 1) && (
                     <i
                       class="corner" aria-hidden="true" onPointerDown={(e) => (e.stopPropagation(), down(e, t))}
                       onPointerMove={(e) => (e.stopPropagation(), move(e, "size"))} onPointerUp={(e) => (e.stopPropagation(), up())} onPointerCancel={cancelDrag}
@@ -285,13 +287,8 @@ export function Builder({ frame, look, back, onDone }: { frame: FrameState; look
             )}
             <section>
               <h3>Size</h3>
-              <div class="tabs" role="group" aria-label="Size">
-                {tileSizes(view(pickedTile)!).map((s) => (
-                  <button key={s} aria-pressed={s === pickedTile.size} disabled={parseSize(s)!.w > shape.cols || parseSize(s)!.h > shape.rows} onClick={() => place({ ...pickedTile, size: s })}>
-                    {s.replace("x", " × ")}
-                  </button>
-                ))}
-              </div>
+              <SizePicker view={view(pickedTile)!} size={pickedTile.size} shape={shape} onPick={(size) => place({ ...pickedTile, size })} />
+              <p class="hint">Or drag the tile's corner.</p>
             </section>
             {pickedModule.views.filter((v) => tileSizes(v).length).length > 1 && (
               <section>

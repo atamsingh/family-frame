@@ -12,6 +12,7 @@
     "dev": "vite build && tsx watch src/server/main.ts",
     "examples": "tsx examples/serve.ts",
     "pictures": "tsx scripts/pictures.ts",
+    "sizes": "tsx scripts/pictures.ts --every-size",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts contributions/starter/server.test.mjs"
   },

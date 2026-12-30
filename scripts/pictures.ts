@@ -3,6 +3,8 @@
  *
  *   npm run pictures -- ../family-frame-module-clock   a module: views.png, themes.png and, with one, page.png and screensaver.png
  *   npm run pictures -- ../my-theme               a theme: theme.png, a tall wall, a wide one and a full page in each of its looks, and its screensaver.png
+ *   npm run sizes -- ../my-module [data.mjs] [folder]   every size a module's views can have, into that folder or a new one, and a
+ *                                                 list of what's cut off, scrolls or leaves a tile empty
  *
  * Checks module.json or theme.json first, the same way a frame does. Draws modules by themselves, with no server behind
  * them, so views that need theirs show example data or an error. Uses the Chrome on this computer; set CHROME to use
@@ -15,7 +17,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { Manifest } from "../src/contract.ts";
-import { gridFor, parseSize, screensaverView } from "../src/layout.ts";
+import { gridFor, parseSize, rangeOf, screensaverView } from "../src/layout.ts";
 import { FACE_CSS } from "../src/people.ts";
 import { parseManifest } from "../src/server/modules.ts";
 import { fillSettings, settingsOf } from "../src/settings.ts";
@@ -23,7 +25,11 @@ import { type Look, type Theme, lookAt, mapFiles, parseTheme } from "../src/them
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const WIDTH = 1200;
-const folder = resolve(process.argv[2] ?? ".");
+/** For every size: a cell on a 1080p wall, how wide a sheet of them is, and how much smaller its picture gets, which Chrome allows down to half. */
+const CELL = 90, SHEET = 4800, SMALLER = 0.5;
+const everySize = process.argv.includes("--every-size");
+const [from = ".", ...rest] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const folder = resolve(from);
 
 /** A theme from a folder, with its pictures and fonts where Chrome can find them. */
 async function readTheme(from: string) {
@@ -43,6 +49,9 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 const fonts = ["@fontsource-variable/atkinson-hyperlegible-next/index.css", "@fontsource-variable/bricolage-grotesque/index.css", "@fontsource-variable/fredoka/index.css", "@fontsource/patrick-hand/latin-400.css", "@fontsource/cabin-sketch/latin-700.css"]
   .map((f) => `@import url("${new URL(`../node_modules/${f}`, import.meta.url)}");`).join("\n");
+
+/** For `npm run sizes`: a file that stands in for the server half. */
+const data = everySize && rest[0] ? Buffer.from(await readFile(resolve(rest[0]), "utf8")).toString("base64") : null;
 
 interface Shot { module: string; view: string; size: string; w: number; h: number }
 
@@ -71,6 +80,7 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
   globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(moment); } static now() { return moment; } };
   const code = ${JSON.stringify(Object.fromEntries([...modules].map(([id, m]) => [id, Buffer.from(m.code).toString("base64")])))};
   const FACE_CSS = ${JSON.stringify(FACE_CSS)};
+  const given = ${data ? `await import("data:text/javascript;base64,${data}")` : "{}"};
   const mounts = Object.fromEntries(await Promise.all(Object.entries(code).map(async ([id, c]) => [id, (await import("data:text/javascript;base64," + c)).mount])));
   await Promise.all([...document.querySelectorAll("[data-shot]")].flatMap((e) => ["--font-display", "--font"].map((n) => getComputedStyle(e).getPropertyValue(n))).flatMap((f) => [document.fonts.load("700 40px " + f), document.fonts.load("400 40px " + f)]));
   for (const host of document.querySelectorAll("[data-shot]")) {
@@ -80,9 +90,15 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
     const nothing = () => {};
     const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.className = "ff-face"; e.style.background = p.color; e.innerHTML = "<span></span>"; e.firstChild.textContent = p.name[0]; return e; };
     try {
-      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings, example: true, call: async () => { throw new Error("no server in a picture"); }, openFull: nothing, openSetup: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => [], face, isDark: () => dark, onTheme: nothing });
+      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, settings: { ...settings, ...given.settings }, example: !given.call, call: given.call ?? (async () => { throw new Error("no server in a picture"); }), openFull: nothing, openSetup: nothing, opened: null, stayOpen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => given.people ?? [], face: (p) => face(typeof p === "string" ? given.people?.find((x) => x.id === p) : p), isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
+  ${everySize ? `await new Promise((r) => setTimeout(r, 1500)); // what comes after an answer
+  const __name = (f) => f; // the compiler that runs this script adds calls to it
+  const lookOver = ${lookOver};
+  const found = document.createElement("pre"); found.id = "found"; found.hidden = true;
+  found.textContent = btoa(encodeURIComponent(JSON.stringify([...document.querySelectorAll("[data-shot]")].map((e) => { const { w, h } = JSON.parse(e.dataset.shot); return lookOver(e, w, h); }))));
+  document.body.append(found);` : ""}
   document.title = String(Math.ceil(document.body.getBoundingClientRect().height));
 </script>`;
 
@@ -149,8 +165,68 @@ async function drawTheme(): Promise<[string, string][]> {
   return [["theme", page(body, theme.css)], drawSaver("saver", "screensaver", theme.looks[0])];
 }
 
+/** What `npm run sizes` finds in a tile. Runs in the page, so it can't use anything from here. */
+function lookOver(host: HTMLElement, w: number, h: number) {
+  const box = host.getBoundingClientRect(), root = host.shadowRoot!.querySelector(".module")!;
+  const said = new Set<string>(), short = (e: Element) => JSON.stringify((e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30));
+  const seen = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  let least = Infinity;
+  const walk = (e: Element, clip: { left: number; top: number; right: number; bottom: number }, dots: boolean) => {
+    const s = getComputedStyle(e);
+    if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0) return;
+    const r = e.getBoundingClientRect();
+    if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1 || /auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1) said.add(`scrolls: ${short(e)}`);
+    if (s.overflow !== "visible") clip = { left: Math.max(clip.left, r.left), top: Math.max(clip.top, r.top), right: Math.min(clip.right, r.right), bottom: Math.min(clip.bottom, r.bottom) };
+    // Cutting text short with an ellipsis is a choice.
+    dots ||= s.textOverflow === "ellipsis" || !["none", ""].includes(s.webkitLineClamp);
+    const mark = (q: DOMRect, text: boolean) => {
+      const inside = { left: Math.max(q.left, clip.left), top: Math.max(q.top, clip.top), right: Math.min(q.right, clip.right), bottom: Math.min(q.bottom, clip.bottom) };
+      if (inside.right - inside.left < 1 || inside.bottom - inside.top < 1) return; // all of it is out of sight, like the rest of a list
+      if (text) {
+        const size = parseFloat(s.fontSize);
+        least = Math.min(least, size);
+        if (!dots && (q.left < clip.left - 2 || q.right > clip.right + 2)) said.add(`cut off at the side: ${short(e)}`);
+        // A line is taller than its letters, so a little may be missing.
+        if (q.top < clip.top - size * 0.3 || q.bottom > clip.bottom + size * 0.3) said.add(`cut off above or below: ${short(e)}`);
+      }
+      seen.left = Math.min(seen.left, inside.left); seen.top = Math.min(seen.top, inside.top); seen.right = Math.max(seen.right, inside.right); seen.bottom = Math.max(seen.bottom, inside.bottom);
+    };
+    // A coloured shape is something to see too, but not one that's behind everything.
+    if ((!/, 0\)$|^transparent$/.test(s.backgroundColor) || s.backgroundImage !== "none" || parseFloat(s.borderTopWidth) > 0) && r.width * r.height < box.width * box.height * 0.8) mark(r, false);
+    if (["svg", "img", "canvas", "video"].includes(e.localName)) return void (r.width && mark(r, false));
+    for (const n of e.childNodes) {
+      if (n.nodeType !== 3 || !n.nodeValue!.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const q of range.getClientRects()) if (q.width > 0) mark(q, true);
+    }
+    for (const c of e.children) if (c.localName !== "style") walk(c, clip, dots);
+  };
+  walk(root, box, false);
+  const wide = Math.max(0, seen.right - seen.left) / box.width, high = Math.max(0, seen.bottom - seen.top) / box.height;
+  if (!(wide > 0)) said.add("nothing to see");
+  else if (wide * high < 0.3) said.add(`mostly empty: what's in it takes ${Math.round(wide * 100)}% of the width and ${Math.round(high * 100)}% of the height`);
+  if (least < 15) said.add(`small text: ${Math.round(least)}px`);
+  return { size: `${w}x${h}`, said: [...said] };
+}
+
+/** Every size between a view's smallest and largest, or the ones it lists, as large as on a 1080p wall and then made smaller. */
+async function drawSizes(): Promise<[string, string][]> {
+  const manifest = await addModule(folder);
+  const theme = lookAt(await readTheme(here("../themes/sky")), 12);
+  return manifest.views.flatMap((v): [string, string][] => {
+    const range = rangeOf(v);
+    const sizes = range
+      ? Array.from({ length: range.max.h - range.min.h + 1 }, (_, y) => Array.from({ length: range.max.w - range.min.w + 1 }, (_, x) => ({ w: range.min.w + x, h: range.min.h + y })))
+      : [v.sizes.flatMap((s) => parseSize(s) ?? [])];
+    if (!sizes.flat().length) return [];
+    const rows = sizes.map((row) => `<div class="row">${row.map((s) => tile({ module: manifest.id, view: v.id, size: `${s.w}x${s.h}`, ...s }, CELL, theme, 0, `${s.w} × ${s.h}`)).join("")}</div>`).join("");
+    return [[v.id, page(`<div class="band" style="${wear(theme, CELL)}">${rows}</div>`, `body { width: ${SHEET}px !important; } figcaption { font-size: 40px !important; }`)]];
+  });
+}
+
 const isTheme = await access(join(folder, "theme.json")).then(() => true, () => false);
-const drawings = await (isTheme ? drawTheme() : drawModule()).catch((e: Error) => {
+const drawings = await (everySize ? drawSizes() : isTheme ? drawTheme() : drawModule()).catch((e: Error) => {
   console.error(e.message);
   process.exit(1);
 });
@@ -158,18 +234,23 @@ const drawings = await (isTheme ? drawTheme() : drawModule()).catch((e: Error) =
 const run = promisify(execFile);
 const work = await mkdtemp(join(tmpdir(), "family-frame-pictures-"));
 try {
-  await mkdir(join(folder, "docs"), { recursive: true });
+  const into = everySize ? resolve(rest[1] ?? (await mkdtemp(join(tmpdir(), "family-frame-sizes-")))) : join(folder, "docs");
+  await mkdir(into, { recursive: true });
   await Promise.all(drawings.map(async ([name, html]) => {
     const file = join(work, `${name}.html`);
     await writeFile(file, html);
     const chrome = (...args: string[]) =>
       run(CHROME, ["--headless=new", `--user-data-dir=${join(work, name)}`, "--no-first-run", "--hide-scrollbars", "--allow-file-access-from-files", "--lang=en-US", "--virtual-time-budget=8000", ...args, pathToFileURL(file).href], { timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
     // Once to learn how tall the page is, once to take the picture.
-    const height = /<title>(\d+)<\/title>/.exec((await chrome(`--window-size=${WIDTH},1000`, "--dump-dom")).stdout)?.[1];
+    const width = everySize ? SHEET : WIDTH;
+    const { stdout } = await chrome(`--window-size=${width},1000`, "--dump-dom");
+    const height = /<title>(\d+)<\/title>/.exec(stdout)?.[1];
     if (!height) throw new Error(`${name}: the page didn't finish drawing`);
-    const out = join(folder, "docs", `${name}.png`);
-    await chrome(`--window-size=${WIDTH},${height}`, "--force-device-scale-factor=2", `--screenshot=${out}`);
-    console.log(`${out} (${WIDTH}x${height})`);
+    const out = join(into, `${name}.png`);
+    await chrome(`--window-size=${width},${height}`, `--force-device-scale-factor=${everySize ? SMALLER : 2}`, `--screenshot=${out}`);
+    const found: { size: string; said: string[] }[] = everySize ? JSON.parse(decodeURIComponent(atob(/id="found"[^>]*>([^<]*)</.exec(stdout)![1]))) : [];
+    const odd = found.filter((f) => f.said.length);
+    console.log([`${out} (${width}x${height})${everySize ? `: ${found.length} sizes, ${odd.length} to look at` : ""}`, ...odd.map((f) => `  ${f.size}: ${f.said.join("; ")}`)].join("\n"));
   }));
 } finally {
   await rm(work, { recursive: true, force: true });

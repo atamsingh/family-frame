@@ -163,10 +163,30 @@ export function arrange(tiles: Tile[], want: Placed, shape: Shape): Tile[] | nul
 
 export const tileSizes = (view: ViewDef) => view.sizes.filter((s) => parseSize(s));
 
-/** Adds a view in the first free spot, at the first of its sizes that has one. Returns null if none does. */
+/** Between which sizes a view can be anything, if it can. */
+export const rangeOf = ({ min, max }: ViewDef) => (min && max ? { min: parseSize(min)!, max: parseSize(max)! } : null);
+
+/** Whether a tile with this view can have that size. */
+export function hasSize(view: ViewDef, size: Size) {
+  const s = parseSize(size), range = rangeOf(view);
+  return !!s && (view.sizes.includes(size) || (!!range && s.w >= range.min.w && s.h >= range.min.h && s.w <= range.max.w && s.h <= range.max.h));
+}
+
+/** The view's size that's closest to what's wanted, on a wall with that much room. Null if it has none that small. */
+export function nearestSize(view: ViewDef, want: { w: number; h: number }, { cols, rows }: Shape = { cols: 99, rows: 99 }): Size | null {
+  const range = rangeOf(view);
+  if (range && range.min.w <= cols && range.min.h <= rows) {
+    const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.round(n), least), most);
+    return `${within(want.w, range.min.w, Math.min(range.max.w, cols))}x${within(want.h, range.min.h, Math.min(range.max.h, rows))}`;
+  }
+  const off = (s: Size) => Math.abs(parseSize(s)!.w - want.w) + Math.abs(parseSize(s)!.h - want.h);
+  return tileSizes(view).filter((s) => parseSize(s)!.w <= cols && parseSize(s)!.h <= rows).sort((a, b) => off(a) - off(b))[0] ?? null;
+}
+
+/** Adds a view in the first free spot, at the first of its sizes that has one, or else as small as it goes. Returns null if none does. */
 export function addView(tiles: Tile[], module: string, view: ViewDef, id: string, shape: Shape, settings: SettingValues = {}): Tile[] | null {
   const boxes = tiles.filter(isPlaced).map(boxOf);
-  for (const size of tileSizes(view)) {
+  for (const size of [...tileSizes(view), ...(view.min ? [view.min] : [])]) {
     const at = spotFor(size, boxes, shape);
     if (at) return [...tiles, { id, module, view: view.id, size, ...at, settings }];
   }

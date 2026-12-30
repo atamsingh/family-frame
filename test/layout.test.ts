@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Tile } from "../src/contract.ts";
-import { addView, arrange, boxOf, fitGrid, gridFor, isPlaced, onBar, type Placed, settle, wallFor } from "../src/layout.ts";
+import { addView, arrange, boxOf, fitGrid, gridFor, hasSize, isPlaced, nearestSize, onBar, settle, wallFor, type Placed } from "../src/layout.ts";
 
 test("the grid matches the spec's table", () => {
   const shape = (w: number, h: number, d: 6 | 12 | 24) => {
@@ -122,4 +122,18 @@ test("space around the edge is as asked on every side, and never moves a tile to
   // A screen with another shape than the wall's: nothing is pulled out of shape to fill it.
   const phone = fitGrid({ w: 390, h: 844 }, { cols: 21, rows: 12 }, { edge: 0.5, gap: 14 });
   assert.ok(sum(phone.cols) <= 390 && sum(phone.rows) < 250);
+});
+
+test("a view with a smallest and largest size can be anything in between", () => {
+  const any = { id: "v", sizes: ["6x4", "12x4"], min: "3x2", max: "12x8" }, listed = { id: "v", sizes: ["full", "6x4", "12x4"] };
+  assert.deepEqual(["3x2", "7x5", "12x8", "2x2", "3x1", "13x4", "12x9", "full"].map((s) => hasSize(any, s)), [true, true, true, false, false, false, false, false]);
+  assert.deepEqual(["6x4", "7x5", "full"].map((s) => hasSize(listed, s)), [true, false, false]);
+  assert.equal(nearestSize(any, { w: 7.4, h: 4.6 }), "7x5");
+  assert.equal(nearestSize(any, { w: 1, h: 30 }), "3x8");
+  assert.equal(nearestSize(any, { w: 12, h: 8 }, { cols: 6, rows: 5 }), "6x5");
+  assert.equal(nearestSize(any, { w: 3, h: 2 }, { cols: 2, rows: 9 }), null);
+  assert.equal(nearestSize(listed, { w: 10, h: 4 }), "12x4");
+  assert.equal(nearestSize(listed, { w: 10, h: 4 }, { cols: 11, rows: 9 }), "6x4");
+  // With no room for the ones it offers, it goes up as small as it can be.
+  assert.deepEqual(at(addView([], "m", any, "a", { cols: 5, rows: 5 })), { a: "0,0 3x2" });
 });
