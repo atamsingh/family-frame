@@ -139,6 +139,8 @@ const MIGRATIONS = [
      created_at timestamptz NOT NULL DEFAULT now(),
      used_at timestamptz
    );`,
+  // Private actions a key may do. None, for the keys that are there already.
+  "ALTER TABLE access_keys ADD COLUMN also jsonb NOT NULL DEFAULT '[]';",
 ];
 
 /**

@@ -48,7 +48,7 @@ test("a key opens the assistant's address and nothing else, until it's removed",
   assert.match(key, /^ff_[A-Za-z0-9]{40}$/);
   const { hash, ...shown } = (await f.call("GET", "/api/access")).body[0];
   assert.equal(hash, undefined);
-  assert.deepEqual({ ...shown, person: "" }, { id, name: "Claude", ending: key.slice(-4), person: "", can: "change", without: [], used: null });
+  assert.deepEqual({ ...shown, person: "" }, { id, name: "Claude", ending: key.slice(-4), person: "", can: "change", without: [], also: [], used: null });
 
   assert.equal((await f.ask(key, "tools/list")).result.tools.length, 6);
   const none = await f.send(null, { jsonrpc: "2.0", id: 1, method: "tools/list" });
@@ -117,15 +117,36 @@ test("only does what was allowed, also after that changes", async () => {
   assert.equal((await f.call("GET", "/api/access")).body[0].name, "Mine");
 });
 
+test("private things stay off until someone ticks them, and can be pictures", async () => {
+  const f = await ready(), { id, key } = await f.make();
+  const actions = [{ id: "look", title: "See the door", description: "A still.", kind: "look", private: true, input: { properties: { how: { type: "string" } } } }, { id: "list", title: "List", description: "Which there are.", kind: "look" }];
+  publish("eyes", `const data = "/9j/4AAQ"; const all = { one: [{ type: "image/jpeg", data }], many: Array(7).fill({ type: "image/jpeg", data }), big: [{ type: "image/png", data: "A".repeat(1_500_001) }], odd: [{ type: "text/html", data }], bad: [{ type: "image/png", data: "<b>" }] };
+    export default () => ({ actions: { list: () => ["door"], look: ({ how }) => ({ text: "The door, just now", pictures: all[how] }) } })`, { actions });
+  await f.call("POST", "/api/modules", { link: link("eyes") });
+  assert.deepEqual((await f.call("GET", "/api/frame")).body.modules.find((m: any) => m.id === "eyes").actions, [{ id: "look", title: "See the door", kind: "look", private: true }, { id: "list", title: "List", kind: "look" }]);
+  assert.deepEqual(await f.use(key, "eyes_look", { how: "one" }), { unknown: "Unknown tool: eyes_look" });
+  assert.equal((await f.use(key, "eyes_list")).isError, false);
+  const allow = (more: object) => f.call("PUT", `/api/access/${id}`, { name: "Claude", can: "look", also: ["eyes_look"], ...more });
+  await allow({});
+  const see = async (how: string) => (await f.ask(key, "tools/call", { name: "eyes_look", arguments: { how } })).result;
+  assert.deepEqual(await see("one"), { content: [{ type: "text", text: "The door, just now" }, { type: "image", data: "/9j/4AAQ", mimeType: "image/jpeg" }], isError: false });
+  for (const how of ["many", "big", "odd", "bad"]) assert.equal((await see(how)).isError, true, how);
+  await allow({ without: ["eyes"] });
+  assert.ok((await f.use(key, "eyes_look", { how: "one" })).unknown, "its module is off");
+  await allow({ also: [] });
+  assert.ok((await f.use(key, "eyes_look", { how: "one" })).unknown);
+  assert.equal((await allow({ also: "eyes_look" })).status, 400);
+});
+
 test("keys are still there after a restart, without the key itself", async () => {
   const db = await testDb(), f = await open(db);
   await f.enter();
-  const { key } = (await f.call("POST", "/api/access", { name: "Claude", can: "look", without: ["list"] })).body;
+  const { key } = (await f.call("POST", "/api/access", { name: "Claude", can: "look", without: ["list"], also: ["eyes_look"] })).body;
   const { rows } = await db.query("SELECT * FROM access_keys");
   assert.ok(!JSON.stringify(rows).includes(key.slice(3)));
   const again = await open(db);
   assert.equal(again.access.open(`Bearer ${key}`)?.name, "Claude");
-  assert.deepEqual(again.access.list()[0].without, ["list"]);
+  assert.deepEqual([again.access.list()[0].without, again.access.list()[0].also], [["list"], ["eyes_look"]]);
 });
 
 test("stops one that asks without end", async () => {
@@ -214,6 +235,7 @@ test("refuses actions that aren't right, and a module that lists one it doesn't 
   assert.match(await says([action, action]), /two actions/);
   assert.match(await says([{ ...action, id: "a".repeat(41), title: "" }]), /title/);
   assert.match(await says([{ ...action, kind: "write" }]), /kind/);
+  assert.match(await says([{ ...action, private: "yes" }]), /"private"/);
   assert.match(await says([{ ...action, input: { type: "array" } }]), /JSON Schema for an object/);
   assert.match(await says([{ ...action, input: { properties: { x: { $ref: "#/y" } } } }]), /\$ref/);
   assert.match(await says([{ ...action, input: { properties: { who: { type: "number", format: "person" } } } }]), /"person"/);

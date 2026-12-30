@@ -458,6 +458,7 @@ comes from the modules. List yours in `actions` in `module.json`, at most 20:
 | `title` | For people, who read it when they decide what to allow: "Add items". At most 60 characters |
 | `kind` | `look` changes nothing, `change` adds or changes something, `remove` takes something away. People can allow only looking, and an assistant may ask before it removes |
 | `description` | For the assistant: what it does, when to use it, and what comes back. At most 1000 characters |
+| `private` | `true` for what people should choose on purpose, like a picture from a camera. It stays off for every key until someone ticks it for that key, also when an update adds it. Optional |
 | `input` | What it needs, as JSON Schema: `properties`, each with a `description`, and `required`. Leave it out when it needs nothing |
 
 The server half gives a function for each, by `id`, next to `fetch`:
@@ -476,6 +477,9 @@ return {
 - **The input has been checked** when it reaches you, also for names that aren't in `properties`. Defaults aren't filled in.
 - **What you return is the answer**, as any JSON or text. An error's message goes to the assistant, so say what to do instead: "There's no
   item with that id. Call list first." Never put a link, a key or a password in either.
+- **To show a picture**, return `{ text, pictures: [{ type: "image/jpeg", data }] }`, with `data` as base64. `text` says what it is and when it's from.
+  At most 6 pictures and about 1 MB together, as JPEG, PNG or WebP. It leaves the family's home and goes to whoever runs the assistant, so
+  make the action `private`.
 - **For someone in the family**, use `{ "type": "string", "format": "person" }`, by itself or as the `items` of a list. The assistant
   writes a name, and you get the person's `id`. When you answer, give names, not ids.
 - `by.person` is the id of whoever the assistant works for, and `by.name` is what they call it, like "Claude". Save the person when

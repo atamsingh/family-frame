@@ -255,7 +255,7 @@ export class Modules {
       id, name: m.manifest.name, description: m.manifest.description ?? "", version: m.manifest.version,
       link: m.link, commit: m.commit, tag: m.tag, hash: m.hash,
       views: m.manifest.views, settings: m.manifest.settings ?? [], hasIcon: m.files["icon.svg"] !== undefined, held: heldLink(m), previous: m.previous?.manifest.version ?? null,
-      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), actions: (m.manifest.actions ?? []).map(({ id, title, kind }) => ({ id, title, kind })), usage: this.keys.usage(id), error: m.error,
+      needs: this.keys.needs(id, m.manifest), helpers: this.helpers.list(id, m.manifest), actions: (m.manifest.actions ?? []).map(({ id, title, kind, private: own }) => ({ id, title, kind, ...(own && { private: own }) })), usage: this.keys.usage(id), error: m.error,
     }));
   }
 

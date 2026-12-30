@@ -393,6 +393,8 @@ a phone, and a later module that reads plans from a photo can use the same actio
   nothing else: not Settings, and not a module's own server.
 - **People choose per key** whether it may only look or also change things, and which modules it may use. Modules added later are
   included. Removing a key stops it at once.
+- **Some things need a yes of their own.** A module can mark an action `private`, like a still from a camera. It's off for every key, also ones that
+  exist already, until someone ticks it for that key.
 - **The Claude app can't be given a key by hand**, so it gets one by sending people to `/connect`. They sign in, choose the same
   things, and it shows up in the same list. That's OAuth, as small as the standard allows: apps introduce themselves and nothing is kept about
   them, the page says where people will be sent back to, and a code works once, for five minutes, for whoever started.

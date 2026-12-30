@@ -3,12 +3,13 @@ import type { AccessKey, InstalledModule } from "../contract.ts";
 import { api } from "./api.ts";
 import { Copyable, Icon, Page, RemoveButton, useWork } from "./parts.tsx";
 
-export type Allow = Pick<AccessKey, "can" | "without">;
+export type Allow = Pick<AccessKey, "can" | "without" | "also">;
 
 /** Choosing how much an assistant may do, and with what. */
 export function AllowFields({ modules, value, onChange }: { modules: InstalledModule[]; value: Allow; onChange(next: Allow): void }) {
   const able = modules.filter((m) => m.actions.length);
   const toggle = (id: string, on: boolean) => onChange({ ...value, without: on ? value.without.filter((m) => m !== id) : [...value.without, id] });
+  const tick = (name: string, on: boolean) => onChange({ ...value, also: on ? [...value.also, name] : value.also.filter((a) => a !== name) });
   return (
     <>
       <div>
@@ -23,17 +24,29 @@ export function AllowFields({ modules, value, onChange }: { modules: InstalledMo
         {able.length ? (
           <div class="ticks" role="group" aria-labelledby="with">
             {able.map((m) => {
-              const can = m.actions.filter((a) => a.kind === "look" || value.can === "change").map((a) => a.title.toLowerCase());
+              const can = m.actions.filter((a) => a.kind === "look" || value.can === "change");
+              const usual = can.filter((a) => !a.private), on = !value.without.includes(m.id);
               return (
-                <label key={m.id} class="tick">
-                  <input type="checkbox" checked={!value.without.includes(m.id)} onChange={(e) => toggle(m.id, e.currentTarget.checked)} />
-                  <span><b>{m.name}</b><small>{can.join(", ") || "Nothing, as long as it only looks"}</small></span>
-                </label>
+                <div key={m.id}>
+                  <label class="tick">
+                    <input type="checkbox" checked={on} onChange={(e) => toggle(m.id, e.currentTarget.checked)} />
+                    <span><b>{m.name}</b><small>{usual.map((a) => a.title.toLowerCase()).join(", ") || (can.length ? "Only what you tick below" : "Nothing, as long as it only looks")}</small></span>
+                  </label>
+                  {on && can.filter((a) => a.private).map((a) => {
+                    const name = `${m.id}_${a.id}`;
+                    return (
+                      <label key={a.id} class="tick own">
+                        <input type="checkbox" checked={value.also.includes(name)} onChange={(e) => tick(name, e.currentTarget.checked)} />
+                        <span>{a.title}<small>Private, so it's off until you tick it. What it sees goes to the company that runs the assistant.</small></span>
+                      </label>
+                    );
+                  })}
+                </div>
               );
             })}
           </div>
         ) : <p class="hint">None of your modules can be used by assistants yet. An update may bring it.</p>}
-        <small>Modules you add later are included. It never gets into Settings, and always sees who's in the family.</small>
+        <small>Modules you add later are included, without anything private. It never gets into Settings, and always sees who's in the family.</small>
       </div>
     </>
   );
@@ -47,9 +60,10 @@ const when = (used: string | null) => {
 
 function KeyRow({ saved: k, modules, open, onOpen, onChanged }: { saved: AccessKey; modules: InstalledModule[]; open: boolean; onOpen(): void; onChanged(): Promise<void> }) {
   const [name, setName] = useState(k.name);
-  const [allow, setAllow] = useState<Allow>({ can: k.can, without: k.without });
+  const [allow, setAllow] = useState<Allow>({ can: k.can, without: k.without, also: k.also });
   const { busy, error, run } = useWork();
-  const changed = name.trim() !== k.name || allow.can !== k.can || [...allow.without].sort().join() !== [...k.without].sort().join();
+  const same = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+  const changed = name.trim() !== k.name || allow.can !== k.can || !same(allow.without, k.without) || !same(allow.also, k.also);
   return (
     <li>
       <button aria-expanded={open} onClick={onOpen}>
@@ -76,7 +90,7 @@ function KeyRow({ saved: k, modules, open, onOpen, onChanged }: { saved: AccessK
 
 function MakeKey({ modules, address, onMade }: { modules: InstalledModule[]; address: string; onMade(): Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [allow, setAllow] = useState<Allow>({ can: "change", without: [] });
+  const [allow, setAllow] = useState<Allow>({ can: "change", without: [], also: [] });
   /** Only here, and only until it's closed: the frame doesn't keep it. */
   const [made, setMade] = useState<string | null>(null);
   const { busy, error, run } = useWork();
@@ -128,7 +142,7 @@ export function AssistantsPage({ modules }: { modules: InstalledModule[] }) {
       <p class="hint">Let Claude or another assistant use your frame: ask what's on this week, or have it add milk to the list. Each one can only do what you allow.</p>
       {error && <p class="error" role="alert">{error}</p>}
       {!!keys?.length && (
-        <ul class="rows">{keys.map((k) => <KeyRow key={`${k.id} ${k.name} ${k.can} ${k.without}`} saved={k} modules={modules} open={open === k.id} onOpen={() => setOpen(open === k.id ? null : k.id)} onChanged={load} />)}</ul>
+        <ul class="rows">{keys.map((k) => <KeyRow key={`${k.id} ${k.name} ${k.can} ${k.without} ${k.also}`} saved={k} modules={modules} open={open === k.id} onOpen={() => setOpen(open === k.id ? null : k.id)} onChanged={load} />)}</ul>
       )}
       <section class="group">
         <h2>Connect the Claude app</h2>

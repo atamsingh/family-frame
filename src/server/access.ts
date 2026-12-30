@@ -1,5 +1,6 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import type { AccessKey, ActionKind } from "../contract.ts";
+import type { AccessKey, ActionDef } from "../contract.ts";
+import { toolName } from "./actions.ts";
 import type { Db } from "./db.ts";
 import { Problem } from "./errors.ts";
 
@@ -14,16 +15,18 @@ const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
 const makeKey = () => PREFIX + Array.from({ length: LENGTH }, () => LETTERS[randomInt(LETTERS.length)]).join("");
 
 /** What someone chose for a key: how much it may do, and with which modules. */
-export type Allowed = Pick<AccessKey, "can" | "without">;
+export type Allowed = Pick<AccessKey, "can" | "without" | "also">;
 
 export function readAllowed(want: Record<string, unknown>): Allowed {
-  const { can, without = [] } = want;
+  const { can, without = [], also = [] } = want;
   if (can !== "look" && can !== "change") throw new Problem("Choose what it may do.");
   if (!Array.isArray(without) || without.length > 200 || !without.every((m) => typeof m === "string" && m.length <= 60)) throw new Problem("Choose which modules it may use.");
-  return { can, without: [...new Set(without as string[])] };
+  if (!Array.isArray(also) || also.length > 200 || !also.every((a) => typeof a === "string" && a.length <= 100)) throw new Problem("Choose which private things it may do.");
+  return { can, without: [...new Set(without as string[])], also: [...new Set(also as string[])] };
 }
 
-export const mayDo = (key: Allowed, module: string, kind: ActionKind) => (kind === "look" || key.can === "change") && !key.without.includes(module);
+export const mayDo = (key: Allowed, module: string, { id, kind, private: own }: ActionDef) =>
+  (kind === "look" || key.can === "change") && !key.without.includes(module) && (!own || key.also.includes(toolName(module, id)));
 
 /**
  * Keys that open the frame to an assistant, and nothing else: not Settings, not the screens. Only a hash is kept, so a
@@ -37,12 +40,12 @@ export class Access {
   static async open(db: Db) {
     const all = new Access(db);
     const { rows } = await db.query<any>("SELECT * FROM access_keys ORDER BY created_at");
-    for (const r of rows) all.keys.set(r.id, { id: r.id, name: r.name, hash: r.hash, ending: r.ending, person: r.person_id, can: r.can, without: r.without, used: r.used_at && new Date(r.used_at).toISOString() });
+    for (const r of rows) all.keys.set(r.id, { id: r.id, name: r.name, hash: r.hash, ending: r.ending, person: r.person_id, can: r.can, without: r.without, also: r.also, used: r.used_at && new Date(r.used_at).toISOString() });
     return all;
   }
 
   list(): AccessKey[] {
-    return [...this.keys.values()].map(({ hash, ...k }) => ({ ...k, without: [...k.without] }));
+    return [...this.keys.values()].map(({ hash, ...k }) => ({ ...k, without: [...k.without], also: [...k.also] }));
   }
 
   private name(name: unknown) {
@@ -53,13 +56,13 @@ export class Access {
 
   /** The key itself is only ever in this answer. */
   async make(person: string, want: Record<string, unknown>): Promise<{ id: string; key: string }> {
-    const [name, { can, without }] = [this.name(want.name), readAllowed(want)];
+    const [name, { can, without, also }] = [this.name(want.name), readAllowed(want)];
     if (this.keys.size >= MOST) throw new Problem(`There's room for ${MOST} assistants. Remove one you don't use.`, 409);
     const [id, key] = [randomUUID(), makeKey()];
-    const row = { id, name, hash: hashOf(key), ending: key.slice(-4), person, can, without, used: null };
+    const row = { id, name, hash: hashOf(key), ending: key.slice(-4), person, can, without, also, used: null };
     this.keys.set(id, row); // counted before it's saved, so many at once can't go over
     try {
-      await this.db.query("INSERT INTO access_keys (id, name, hash, ending, person_id, can, without) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)", [id, name, row.hash, row.ending, person, can, JSON.stringify(without)]);
+      await this.db.query("INSERT INTO access_keys (id, name, hash, ending, person_id, can, without, also) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)", [id, name, row.hash, row.ending, person, can, JSON.stringify(without), JSON.stringify(also)]);
     } catch (e) {
       this.keys.delete(id);
       throw e;
@@ -76,7 +79,7 @@ export class Access {
   async change(id: string, want: Record<string, unknown>) {
     const key = this.find(id);
     const next = { name: this.name(want.name), ...readAllowed(want) };
-    await this.db.query("UPDATE access_keys SET name = $2, can = $3, without = $4::jsonb WHERE id = $1", [id, next.name, next.can, JSON.stringify(next.without)]);
+    await this.db.query("UPDATE access_keys SET name = $2, can = $3, without = $4::jsonb, also = $5::jsonb WHERE id = $1", [id, next.name, next.can, JSON.stringify(next.without), JSON.stringify(next.also)]);
     Object.assign(key, next);
   }
 

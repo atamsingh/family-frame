@@ -8,7 +8,7 @@ import { useWork } from "./parts.tsx";
 export function ConnectPage({ person }: { person: { name: string } }) {
   const [asks, setAsks] = useState<{ name: string; to: string | null } | null>(null);
   const [frame, setFrame] = useState<FrameState | null>(null);
-  const [allow, setAllow] = useState<Allow>({ can: "change", without: [] });
+  const [allow, setAllow] = useState<Allow>({ can: "change", without: [], also: [] });
   /** Someone chose, and the browser is on its way back to the app. */
   const [done, setDone] = useState(false);
   const { busy, error, run } = useWork();

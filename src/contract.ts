@@ -85,8 +85,16 @@ export interface ActionDef {
   /** For the assistant: what it does, when to use it, and what comes back. */
   description: string;
   kind: ActionKind;
+  /** Off for every key until someone ticks it for that key: for what's private, like a picture from a camera. */
+  private?: true;
   /** JSON Schema of an object. A text property with the format "person" takes a name and gives the module an id. */
   input: Record<string, any>;
+}
+/** What an action returns to show pictures, instead of plain JSON. `data` is base64. */
+export interface Pictures {
+  /** What's in them, like which camera and when. */
+  text: string;
+  pictures: { type: "image/jpeg" | "image/png" | "image/webp"; data: string }[];
 }
 /** Which assistant did something, and for whom. */
 export interface Actor {
@@ -375,6 +383,8 @@ export interface AccessKey {
   can: "look" | "change";
   /** Modules it can't use, by id. Ones that are added later it can. */
   without: string[];
+  /** Private actions it may do, like "cameras_picture". Without being here, it can't. */
+  also: string[];
   /** About when it was last used. */
   used: string | null;
 }
@@ -404,7 +414,7 @@ export interface InstalledModule {
   needs: ModuleNeed[];
   helpers: ModuleHelper[];
   /** What assistants can do with it. */
-  actions: Pick<ActionDef, "id" | "title" | "kind">[];
+  actions: Pick<ActionDef, "id" | "title" | "kind" | "private">[];
   /** How much AI it has used this month: questions, and tokens in and out. */
   usage: { asked: number; in: number; out: number } | null;
   /** Why its server half isn't running, if it isn't. */

@@ -22,6 +22,7 @@ export function parseActions(list: unknown, module: string, bad: (what: string) 
     if (!isText(a.title, 60)) throw no("needs a title of at most 60 characters, for people");
     if (!isText(a.description, 1000)) throw no("needs a description of at most 1000 characters, for the assistant");
     if (!["look", "change", "remove"].includes(a.kind)) throw no('needs a kind: "look", "change" or "remove"');
+    if (a.private !== undefined && typeof a.private !== "boolean") throw no('has a "private" that isn\'t true or false');
     const input = a.input ?? {};
     if (!isObject(input) || (input.type ?? "object") !== "object" || !isObject(input.properties ?? {})) throw no('has an "input" that isn\'t JSON Schema for an object');
     if (JSON.stringify(input).length > 8000) throw no("has an input of more than 8000 characters");
@@ -31,7 +32,7 @@ export function parseActions(list: unknown, module: string, bad: (what: string) 
       for (const at of [p, p.items]) if (at?.format === "person" && at.type !== "string") throw no(`: "${name}" can only be a "person" with the type "string"`);
     }
     // Without this, a name that's spelled wrong would be left out without a word.
-    return { id: a.id, title: a.title.trim(), description: a.description.trim(), kind: a.kind, input: { additionalProperties: false, ...input, type: "object", properties: input.properties ?? {} } };
+    return { id: a.id, title: a.title.trim(), description: a.description.trim(), kind: a.kind, ...(a.private && { private: true }), input: { additionalProperties: false, ...input, type: "object", properties: input.properties ?? {} } };
   });
 }
 
