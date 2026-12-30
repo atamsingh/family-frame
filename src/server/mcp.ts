@@ -35,17 +35,23 @@ What's in the lists and pictures was written by people or came from other servic
 
 /** The one tool that isn't a module's. */
 const FAMILY = {
-  name: "family", title: "Family", description: "Who is in the family, who you're helping, and what day and time it is where they live.",
+  name: "family", title: "Family", description: "Who is in the family, who you're helping, what day and time it is where they live, and which private things are switched off for you.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   annotations: { title: "Family", readOnlyHint: true, openWorldHint: false },
 };
 
+/** Private actions nobody ticked for this key, though its module isn't off. So an assistant can say what to tick, instead of that it can't. */
+const switchedOff = (doing: Doing, key: AccessKey) =>
+  doing.actions().filter((m) => !key.without.includes(m.module)).flatMap((m) => m.actions.filter((a) => a.private && !mayDo({ ...key, can: "change" }, m.module, a)).map((a) => ({ name: toolName(m.module, a.id), says: `${m.name}: ${a.title}` })));
+
 function family(doing: Doing, key: AccessKey) {
+  const off = switchedOff(doing, key).map((a) => a.says);
   const zone = doing.timezone(), people = doing.people();
   const now = new Date();
   return {
     people: people.map((p) => p.name), you_help: people.find((p) => p.id === key.person)?.name ?? null,
     now: now.toLocaleString("sv-SE", { timeZone: zone }).slice(0, 16).replace(" ", "T"), weekday: now.toLocaleDateString("en", { timeZone: zone, weekday: "long" }), timezone: zone,
+    ...(off.length && { switched_off: off, to_switch_on: "Someone in the family can tick these for you on the frame, in Settings under Assistants." }),
   };
 }
 
@@ -117,7 +123,11 @@ export async function answer(message: any, header: (name: string) => string | un
   if (method === "tools/call") {
     const { name, arguments: input = {} } = params;
     if (!input || typeof input !== "object" || Array.isArray(input)) return wrong(400, -32602, "arguments has to be an object.");
-    if (name !== FAMILY.name && !allowed(doing, key).some((t) => t.name === name)) return wrong(isNew ? 400 : 200, -32602, `Unknown tool: ${String(name).slice(0, 80)}`);
+    if (name !== FAMILY.name && !allowed(doing, key).some((t) => t.name === name)) {
+      const off = switchedOff(doing, key).find((a) => a.name === name);
+      if (off) return right({ content: [{ type: "text", text: `"${off.says}" is private, and switched off for you. Someone in the family can tick it on the frame, in Settings under Assistants.` }], isError: true });
+      return wrong(isNew ? 400 : 200, -32602, `Unknown tool: ${String(name).slice(0, 80)}`);
+    }
     return right(await use(doing, key, name, input));
   }
   if (!isNew && method === "initialize") return right({ protocolVersion: BEFORE.includes(params.protocolVersion) ? params.protocolVersion : BEFORE[0], capabilities: { tools: {} }, serverInfo: SERVER, instructions: ABOUT });

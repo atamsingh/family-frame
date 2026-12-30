@@ -132,17 +132,25 @@ test("private things stay off until someone ticks them, and can be pictures", as
     export default () => ({ actions: { list: () => ["door"], look: ({ how }) => ({ text: "The door, just now", pictures: all[how] }) } })`, { actions });
   await f.call("POST", "/api/modules", { link: link("eyes") });
   assert.deepEqual((await f.call("GET", "/api/frame")).body.modules.find((m: any) => m.id === "eyes").actions, [{ id: "look", title: "See the door", kind: "look", private: true }, { id: "list", title: "List", kind: "look" }]);
-  assert.deepEqual(await f.use(key, "eyes_look", { how: "one" }), { unknown: "Unknown tool: eyes_look" });
+  const off = await f.use(key, "eyes_look", { how: "one" });
+  assert.equal(off.isError, true);
+  assert.match(off.text!, /: See the door" is private, and switched off for you\. .*Settings under Assistants/);
+  const about = async () => JSON.parse((await f.use(key, "family")).text!).switched_off;
+  assert.match((await about())[0], /: See the door$/);
+  assert.deepEqual((await f.ask(key, "tools/list")).result.tools.map((t: any) => t.name).filter((n: string) => n.startsWith("eyes")), ["eyes_list"]);
   assert.equal((await f.use(key, "eyes_list")).isError, false);
   const allow = (more: object) => f.call("PUT", `/api/access/${id}`, { name: "Claude", can: "look", also: ["eyes_look"], ...more });
   await allow({});
   const see = async (how: string) => (await f.ask(key, "tools/call", { name: "eyes_look", arguments: { how } })).result;
   assert.deepEqual(await see("one"), { content: [{ type: "text", text: "The door, just now" }, { type: "image", data: "/9j/4AAQ", mimeType: "image/jpeg" }], isError: false });
   for (const how of ["many", "big", "odd", "bad"]) assert.equal((await see(how)).isError, true, how);
+  assert.equal(await about(), undefined);
+  await allow({ without: ["eyes"], also: [] });
+  assert.equal(await about(), undefined, "a module that's off isn't mentioned");
   await allow({ without: ["eyes"] });
   assert.ok((await f.use(key, "eyes_look", { how: "one" })).unknown, "its module is off");
   await allow({ also: [] });
-  assert.ok((await f.use(key, "eyes_look", { how: "one" })).unknown);
+  assert.equal((await f.use(key, "eyes_look", { how: "one" })).isError, true);
   assert.equal((await allow({ also: "eyes_look" })).status, 400);
 });
 

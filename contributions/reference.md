@@ -425,7 +425,7 @@ In the server half, with `const home = rails.helper("home")`:
 | | |
 |---|---|
 | `home.connected` | Whether it's there now. Your views' `onRefresh` runs when that changes |
-| `home.ask(body, { seconds })` | Asks it something and gives you its answer. Fails when it isn't there, says it can't, or takes more than 15 seconds. The message is written for people |
+| `home.ask(body, { seconds })` | Asks it something and gives you its answer. Fails when it isn't there, says it can't, or takes more than 15 seconds, or your `seconds`, up to 120. What the helper gave as `error` comes through as the message, so write it for people |
 | `home.on(handler)` | Hears what it says by itself. What the handler returns goes back |
 
 - **Say hello again after a lost connection.** The frame may have started again and forgotten what you told it. Keep what the
@@ -433,8 +433,11 @@ In the server half, with `const home = rails.helper("home")`:
 - **Keep secrets at home.** Links to cameras and passwords belong in the helper's own settings. Send the frame only what a screen
   has to show.
 - **Send little.** A message can be 256 kB, but everything counts towards the 5 GB a free host has each month. Never send
-  pictures or video this way. Let the screen and the helper connect to each other, like with WebRTC, and use messages only to
-  introduce them.
+  video this way, or pictures for a screen. Let the screen and the helper connect to each other, like with WebRTC, and use messages only to
+  introduce them. One small picture is fine when an assistant asks for it: 120 kB or less, and not more than a few a minute.
+- **Say what your helper can do** when it says hello, like `{ can: ["still"] }`. People update the module and the helper at different
+  times. When it can't do something yet, say that the helper needs an update, and don't ask it. Only updating the module doesn't make the
+  helper say hello again, so ask for it when your server half starts.
 - **Do only what you know.** Answer a short list of questions, and never run or open something just because a message says so.
 - **When the code in the settings changes, stop the request that's waiting** before you start with the new one.
 - **Log line by line, without links or codes.** Half a link at the end of a chunk slips past a filter.
@@ -482,8 +485,10 @@ return {
   "There's no item with that id. Call groceries_list for the ones there are." Never put a link, a key or a password in it.
   Mistakes in your code, and errors from `fetch`, never get through: the assistant only hears that there was a problem, and the frame's log has the rest.
 - **To show a picture**, return `{ text, pictures: [{ type: "image/jpeg", data }] }`, with `data` as base64. `text` says what it is and when it's from.
-  At most 6 pictures and about 1 MB together, as JPEG, PNG or WebP. It leaves the family's home and goes to whoever runs the assistant, so
-  make the action `private`.
+  At most 6 pictures, as JPEG, PNG or WebP, and 1.5 million characters of base64 together, which is about 1.1 MB of pictures. More than that is an error. It leaves the family's home and goes to whoever runs the assistant, so
+  make the action `private`. It stays off until someone ticks it for that assistant. Until then the frame tells the assistant that it's switched off, and where to tick it.
+- **Limit what's slow or costs something.** Share one answer between everyone who asks within a few seconds, and say no after a few a
+  minute. A frame lets each assistant ask 120 things a minute.
 - **For someone in the family**, use `{ "type": "string", "format": "person" }`, by itself or as the `items` of a list. The assistant
   writes a name, and you get the person's `id`. When you answer, give names, not ids.
 - `by.person` is the id of whoever the assistant works for, always someone in the family, and `by.name` is what they call it, like "Claude". Save the person when
