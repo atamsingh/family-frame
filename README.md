@@ -48,8 +48,8 @@ In Settings, open Modules or Themes, press Add, and paste a link or a GitHub rep
 `atamsingh/family-frame-module-clock@v1.2.0`. To get newer ones after all, press Switch to the newest on the module's
 page. You can also change where a module comes from there, and keep its tiles and what it saved.
 
-Nothing updates by itself. When a module has a newer version, Modules says so, and its page has an Update button. What it
-saved stays, and you can go back to the version you had.
+Nothing updates by itself. When a module has a newer version, Modules says so. Press Update all there, or
+Update on one module's page. What it saved stays, and each page has a way back to the version before.
 
 Under Themes you can also make tiles and full pages see-through, put another theme's background behind them, and keep the wall
 always light or always dark. Text stays readable whatever you pick.

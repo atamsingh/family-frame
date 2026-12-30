@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { FrameState, Newer } from "../contract.ts";
 import { setupView } from "../layout.ts";
 import { type Worn, pageVars } from "../themes.ts";
-import { api } from "./api.ts";
+import { type ApiError, api } from "./api.ts";
 import { AssistantsPage } from "./AssistantsPage.tsx";
 import { FamilyPage } from "./FamilyPage.tsx";
 import { type KeyList, KeysPage } from "./KeysPage.tsx";
@@ -42,8 +42,10 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
   const { busy, error, run } = useWork();
   const installed = frame.modules.map((m) => `${m.id} ${m.hash} ${m.link}`).join();
   useEffect(() => {
+    let current = true;
     // Not being able to check only means there's nothing to show.
-    api("GET", "/api/updates").then(setUpdates, () => {});
+    api("GET", "/api/updates").then((found) => current && setUpdates(found), () => {});
+    return () => void (current = false);
   }, [installed]);
   const show = (id: string | null, setting = false) => {
     setAbout(id);
@@ -56,7 +58,29 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
   /** Where adding a key started, to go back to. */
   const asking = tab === "keys" ? frame.modules.find((m) => m.id === about) : undefined;
   const module = tab === "modules" ? frame.modules.find((m) => m.id === about) : undefined;
-  const waiting = frame.modules.filter((m) => updates[m.id]).length;
+  const old = frame.modules.filter((m) => updates[m.id]);
+  const waiting = old.length;
+  /** How far updating all of them is. */
+  const [round, setRound] = useState<{ at: number; of: number; name: string } | null>(null);
+  const updateAll = () => run("updates", async () => {
+    const failed: string[] = [];
+    try {
+      for (const [i, { id, name }] of old.entries()) {
+        setRound({ at: i + 1, of: old.length, name });
+        try {
+          await api("POST", `/api/modules/${id}/update`);
+          setUpdates(({ [id]: _, ...rest }) => rest);
+        } catch (e) {
+          // One that can't be updated doesn't hold up the others. Without a server, none of them can.
+          if (!(e as ApiError).status) throw e;
+          failed.push(`${name} wasn't updated: ${(e as Error).message}`);
+        }
+      }
+    } finally {
+      setRound(null);
+    }
+    if (failed.length) throw new Error(failed.join("\n"));
+  });
 
   return (
     <div class="behind">
@@ -79,6 +103,15 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
           <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("keys")} onScreensaver={() => go("screensaver")} onSetup={() => show(module.id, true)} onBack={() => show(null)} />
         ) : tab === "modules" ? (
           <Page title="Modules">
+            {(round || waiting > 0) && (
+              <div class="notice">
+                <span role="status">{round
+                  ? <><b>Updating {round.name}</b>{round.of > 1 && `, ${round.at} of ${round.of}`}</>
+                  : <><b>{waiting === 1 ? `${old[0].name} has a newer version` : `${waiting} modules have a newer version`}.</b> Your tiles and what {waiting === 1 ? "it" : "they"} saved stay.</>}</span>
+                <button class="primary" disabled={!!busy} onClick={updateAll}>{round ? "Updating…" : waiting === 1 ? "Update" : "Update all"}</button>
+              </div>
+            )}
+            {error && <p class="error lines" role="alert">{error}</p>}
             <ul class="rows">
               {frame.modules.map((m) => (
                 <li key={m.id}>
@@ -91,7 +124,6 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
                 </li>
               ))}
             </ul>
-            {error && <p class="error" role="alert">{error}</p>}
             <div class="last">
               <AddLink what="module" hint="Only add modules you trust. They can read and change this frame's data."
                 onAdd={async (link) => {

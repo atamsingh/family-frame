@@ -193,7 +193,7 @@ Settings.
 - Installing pins the exact version. The rails save that copy of the files in the database and always run it, even if
   the link later points at something newer.
 - Modules never update themselves. When Settings shows the modules, the rails check each link for something different,
-  and offer an Update button. A module installed with its version tag, like `@v1.2.0`, stays on it. Its page says
+  and offer an Update button, and one for all of them. One that can't be updated doesn't hold up the others. A module installed with its version tag, like `@v1.2.0`, stays on it. Its page says
   so, and has a button to switch to the newest.
 - A module can be moved to another link that has the same module, such as from a computer to GitHub. That's an update
   too: data and tiles stay, and it can be undone.
