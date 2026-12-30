@@ -1,4 +1,4 @@
-import { type Schema, Validator } from "@cfworker/json-schema";
+import { type OutputUnit, type Schema, Validator } from "@cfworker/json-schema";
 import type { ActionDef, Person } from "../contract.ts";
 import { Problem } from "./errors.ts";
 
@@ -54,16 +54,38 @@ export function shapeFor(input: Props, people: Person[]): Props {
   };
 }
 
+const KINDS: Record<string, string> = { array: "a list", string: "text", integer: "a whole number", number: "a number", boolean: "true or false", object: "an object", null: "null" };
+
+/** The checker's own words are for programmers. These say what to send instead. */
+function inWords(errors: OutputUnit[], shape: Props): string {
+  const said = new Set<string>();
+  for (const { keyword, instanceLocation, keywordLocation, error } of errors) {
+    const path = instanceLocation.replace(/^#\/?/, "").replaceAll("/", ".");
+    const quoted = /"([^"]*)"/.exec(error)?.[1];
+    // What the schema says at that spot. The first part of the address is the "#".
+    const at = keywordLocation.split("/").slice(1).reduce<any>((o, k) => o?.[k.replaceAll("~1", "/").replaceAll("~0", "~")], shape);
+    const what = path ? `"${path}"` : "The input";
+    if (["properties", "items", "prefixItems", "false"].includes(keyword)) continue; // only that something inside is wrong, or said already
+    else if (keyword === "additionalProperties") said.add(`There's no "${path ? `${path}.` : ""}${quoted}"${path ? "" : `. There's ${Object.keys(shape.properties).join(", ") || "nothing to fill in"}`}.`);
+    else if (keyword === "required") said.add(`"${path ? `${path}.` : ""}${quoted}" is missing.`);
+    else if (keyword === "type") said.add(`${what} has to be ${[at].flat().map((t) => KINDS[t] ?? t).join(" or ")}.`);
+    else if (keyword === "enum") said.add(`${what} has to be one of: ${(at as unknown[])?.map((v) => JSON.stringify(v)).join(", ")}.`);
+    else if (keyword === "minItems" || keyword === "maxItems") said.add(`${what} needs at ${keyword === "minItems" ? "least" : "most"} ${at}.`);
+    else if (keyword === "minLength" || keyword === "maxLength") said.add(`${what} needs at ${keyword === "minLength" ? "least" : "most"} ${at} characters.`);
+    else if (keyword === "minimum" || keyword === "maximum") said.add(`${what} has to be at ${keyword === "minimum" ? "least" : "most"} ${at}.`);
+    else if (keyword === "format") said.add(`${what} isn't a ${at}${at === "date" ? " like 2027-01-12" : ""}.`);
+    else said.add(`${what}: ${error}`);
+  }
+  return [...said].slice(0, 5).join(" ");
+}
+
 /** Checks what an assistant sent, and turns people's names into their ids. Throws a Problem that tells it what to do. */
 export function readInput(def: ActionDef, given: unknown, people: Person[]): Props {
   const input = structuredClone(given ?? {}) as Props;
   if (!isObject(input)) throw new Problem("Send an object.");
-  const { valid, errors } = new Validator(shapeFor(def.input, people) as Schema, "2020-12", false).validate(input);
-  if (!valid) {
-    // The outer ones only say that something inside is wrong.
-    const said = errors.filter((e) => e.keyword !== "properties" && e.keyword !== "items").slice(0, 5).map((e) => `${e.instanceLocation.replace(/^#\/?/, "") || "input"}: ${e.error}`);
-    throw new Problem(`That doesn't fit. ${said.join(" ")}`);
-  }
+  const shape = shapeFor(def.input, people);
+  const { valid, errors } = new Validator(shape as Schema, "2020-12", false).validate(input);
+  if (!valid) throw new Problem(`That doesn't fit, so nothing was done. ${inWords(errors, shape)}`);
   const idOf = (who: unknown) => {
     if (typeof who !== "string") return who; // null, where that's allowed
     const found = people.find((p) => p.id === who || p.name.toLowerCase() === who.trim().toLowerCase());

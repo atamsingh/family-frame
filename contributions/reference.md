@@ -474,18 +474,25 @@ return {
 };
 ```
 
-- **The input has been checked** when it reaches you, also for names that aren't in `properties`. Defaults aren't filled in.
-- **What you return is the answer**, as any JSON or text. An error's message goes to the assistant, so say what to do instead: "There's no
-  item with that id. Call list first." Never put a link, a key or a password in either.
+- **The input has been checked** when it reaches you, also for names that aren't in `properties`. Defaults aren't filled in. You can use
+  `type`, `enum`, `minimum` and `maximum`, `minItems` and `maxItems`, `minLength` and `maxLength`, `pattern`, the format `date`, and
+  objects inside a list. Keep it flat where you can, and leave out `oneOf`, `anyOf` and `$ref`: not every assistant understands them.
+- **What you return is the answer**, as any JSON or text.
+- **To say no, throw an `Error`.** Its message goes to the assistant, so say what to do instead, with the full name it knows:
+  "There's no item with that id. Call groceries_list for the ones there are." Never put a link, a key or a password in it.
+  Mistakes in your code, and errors from `fetch`, never get through: the assistant only hears that there was a problem, and the frame's log has the rest.
 - **To show a picture**, return `{ text, pictures: [{ type: "image/jpeg", data }] }`, with `data` as base64. `text` says what it is and when it's from.
   At most 6 pictures and about 1 MB together, as JPEG, PNG or WebP. It leaves the family's home and goes to whoever runs the assistant, so
   make the action `private`.
 - **For someone in the family**, use `{ "type": "string", "format": "person" }`, by itself or as the `items` of a list. The assistant
   writes a name, and you get the person's `id`. When you answer, give names, not ids.
-- `by.person` is the id of whoever the assistant works for, and `by.name` is what they call it, like "Claude". Save the person when
+- `by.person` is the id of whoever the assistant works for, always someone in the family, and `by.name` is what they call it, like "Claude". Save the person when
   you'd save `frame.who()`. The assistant can see who's in the family and what day it is by itself.
 - **Use the same code as your views**, one change at a time, and call `rails.refresh()`, so the wall shows it within seconds.
 - **Give everything an id**, and let changing and removing ask for that id. Names can be the same twice.
+- **When one of several ids isn't there**, change nothing and say which. For removing, being gone already is fine: say so and remove the rest.
+- **Someone may have changed it on the wall meanwhile.** An assistant can hold on to a list for an hour. Where that would lose what someone
+  wrote, ask for the old text too, like `was`, and refuse when it's different now. [Notes](https://github.com/atamsingh/family-frame-module-notes) does.
 - **Take several at once** where people would say several: "milk, eggs and bread" should be one call, not three.
 - **Doing it again should be harmless.** An assistant that didn't get an answer may try once more. It waits for a minute.
 - **Say dates the family's way**: `{ "type": "string", "format": "date" }` for `2027-01-12`, and `2027-01-12T10:00` for a time, without a
@@ -493,7 +500,10 @@ return {
 - **Answer with what's useful, not with everything.** At most 100,000 characters go through, and a few hundred are easier to use. For
   something long, take a first and last day.
 - **What's hidden on the wall stays hidden here**, like the title of a plan that only shows as "Busy".
-- **Three or four good actions beat twenty.** Every description is read each time, by an assistant that has other things to do too.
+- **A few good actions beat twenty.** Every description is read each time, by an assistant that has other things to do too. Split one in two
+  only when they answer different questions: what's to do today, and which chores there are.
+- **What only a tile knows, like its place, doesn't reach your server half by itself.** Send it along with `frame.call`, and keep it in `store`
+  when it changes, so there's an answer with every screen off. [Weather](https://github.com/atamsingh/family-frame-module-weather) does.
 - Everything in `actions` has to be there when your server half starts, or it won't run.
 
 Assistants only reach your actions, never `fetch`. A frame from before this ignores `actions`, so you don't lose anyone.

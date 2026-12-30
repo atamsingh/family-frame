@@ -232,7 +232,8 @@ Start with looking, adding and removing. [What to know](reference.md#assistants)
   console, with the key: `await fetch("/mcp", { method: "POST", headers: { authorization: "Bearer ff_…", "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "my-module_add", arguments: { items: ["Milk"] } } }) }).then((r) => r.json())`
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.
 
-To set up a frame for this quickly, sign in once and paste this in the browser's console:
+To set up a frame for this quickly, sign in once and paste this in the browser's console. From a script, first
+`POST /api/sign-up` with `{ name, email, password }` on an empty frame, or `/api/sign-in` with the last two, and send the cookie you get along:
 
 ```js
 const send = (method, path, body) => fetch(`/api/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -242,6 +243,7 @@ await send("POST", "modules", { link: "http://localhost:4801/my-module" }); // a
 await send("POST", "modules/my-module/update"); // after you change your files
 const { grid, screen, bar } = await fetch("/api/frame").then((r) => r.json());
 await send("PUT", "layout", { grid, screen, bar, tiles: [{ id: "one", module: "my-module", view: "tile", size: "6x4", x: 0, y: 0, settings: {} }] }); // the whole wall
+const { key } = await send("POST", "access", { name: "Test", can: "change", also: [] }); // for /mcp; private actions go in also, like "my-module_look"
 await send("PUT", "theme", { theme: "blocks" });
 await send("PUT", "style", { clear: 50, backdrop: null, mode: "dark" }); // see-through, 0 to 90; mode: auto, light or dark
 await send("PUT", "style", { edge: 6, gap: 30 }); // the least room for tiles: space around the wall, 0 to 6, and between tiles, 0 to 30

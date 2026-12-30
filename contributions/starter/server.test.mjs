@@ -1,5 +1,6 @@
 // Checks the server half without a frame. Run it with: node --test
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import start from "./server.js";
 
@@ -35,6 +36,11 @@ test("counts, tells every screen, and still knows after a restart", async () => 
   assert.equal((await m.call("add", { by: 2 })).count, 2);
   assert.equal(m.refreshed(), 1);
   assert.equal((await (await open(m.kept)).call("count")).count, 2);
+});
+
+test("does every action that's in module.json, or it won't start", async () => {
+  const { actions } = JSON.parse(readFileSync(new URL("./module.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys((await open()).actions).sort(), actions.map((a) => a.id).sort());
 });
 
 test("an assistant adds to the same number", async () => {

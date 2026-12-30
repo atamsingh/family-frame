@@ -9,7 +9,7 @@ const LIST = {
     { id: "see", title: "See the list", description: "Everything on it.", kind: "look" },
     { id: "add", title: "Add items", description: "Adds them.", kind: "change", input: { properties: { items: { type: "array", items: { type: "string" }, maxItems: 5 }, for: { type: "string", format: "person", description: "Who it's for." }, with: { type: "array", items: { type: "string", format: "person" } } }, required: ["items"] } },
     { id: "clear", title: "Clear it", description: "Removes everything.", kind: "remove" },
-    { id: "break", title: "Break", description: "Fails.", kind: "look" },
+    { id: "break", title: "Break", description: "Fails.", kind: "look", input: { properties: { how: { type: "string", enum: ["slip", "net"] }, day: { type: "string", format: "date" }, n: { type: "integer", minimum: 1 }, many: { type: "array", minItems: 1, items: { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false } } } } },
     { id: "much", title: "Say a lot", description: "Too much.", kind: "look" },
   ],
 };
@@ -17,7 +17,7 @@ const SERVER = `export default (rails) => { let items = []; return { actions: {
   see: () => ({ items }),
   add: async (input, by) => { items.push(...input.items); rails.refresh(); return { ...input, by }; },
   clear: () => { items = []; },
-  break: () => { throw new Error("There's no such list. Call see first."); },
+  break: ({ how }) => { if (how === "slip") return null.x; if (how === "net") throw Object.assign(new Error("https://secret.example"), { code: "ECONNREFUSED" }); throw new Error("There's no such list. Call see first."); },
   much: () => "x".repeat(100_001),
 } }; }`;
 const NEW = "2026-07-28";
@@ -93,9 +93,17 @@ test("does what a module can, with names for people", async () => {
 test("says what's wrong in a way an assistant can use", async () => {
   const f = await ready(), { key } = await f.make();
   const wrong = async (name: string, input?: object) => { const r = await f.use(key, name, input); assert.equal(r.isError, true, r.text); return r.text!; };
-  assert.match(await wrong("list_add", {}), /That doesn't fit\..*items/);
-  assert.match(await wrong("list_add", { items: ["a"], fro: "Maya" }), /fro/);
-  assert.match(await wrong("list_add", { items: [1] }), /items\/0/);
+  const fit = "That doesn't fit, so nothing was done. ";
+  assert.equal(await wrong("list_add", {}), `${fit}"items" is missing.`);
+  assert.equal(await wrong("list_add", { items: ["a"], fro: "Maya" }), `${fit}There's no "fro". There's items, for, with.`);
+  assert.equal(await wrong("list_add", { items: [1] }), `${fit}"items.0" has to be text.`);
+  assert.equal(await wrong("list_add", { items: "Milk" }), `${fit}"items" has to be a list.`);
+  assert.equal(await wrong("list_add", { items: Array(6).fill("a") }), `${fit}"items" needs at most 5.`);
+  assert.equal(await wrong("list_break", { how: "x", n: 0 }), `${fit}"how" has to be one of: "slip", "net". "n" has to be at least 1.`);
+  assert.equal(await wrong("list_break", { day: "2027-02-30" }), `${fit}"day" isn't a date like 2027-01-12.`);
+  assert.equal(await wrong("list_break", { many: [{ b: 1 }] }), `${fit}"many.0.a" is missing. There's no "many.0.b".`);
+  assert.equal(await wrong("list_see", { x: 1 }), `${fit}There's no "x". There's nothing to fill in.`);
+  for (const how of ["slip", "net"]) assert.equal(await wrong("list_break", { how }), "List had a problem. It may have worked partly, so look before you try again.");
   assert.equal(await wrong("list_add", { items: ["a"], for: "Bob" }), `There's nobody called "Bob" in the family. There's Pat, Maya.`);
   assert.equal(await wrong("list_break"), "There's no such list. Call see first.");
   assert.match(await wrong("list_much"), /too much/);

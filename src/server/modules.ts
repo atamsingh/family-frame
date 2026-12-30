@@ -203,6 +203,12 @@ function heldLink({ link, tag }: Module) {
   return at && tag && at.ref === tag ? [at.owner, at.repo, at.path].filter(Boolean).join("/") : null;
 }
 
+/**
+ * An error nobody wrote for others to read: a mistake in the code, or one from the network or the database, which can have a
+ * private link in it. Those have a code, or aren't a plain Error.
+ */
+const isSlip = (e: unknown) => !(e instanceof Error) || e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError || "code" in e || e.name === "AbortError" || e.name === "TimeoutError";
+
 let loads = 0;
 /**
  * Imports module code straight from memory: the database is the only place it's kept. The counter makes every start a
@@ -463,7 +469,13 @@ export class Modules {
     const run = m.server?.actions?.[action];
     if (!def || typeof run !== "function") throw new Problem(`${name} can't do that.`, 404);
     const input = readInput(def, given, this.accounts.list());
-    return within(ACT_MS, (async () => run.call(m.server!.actions, input, { ...by }))(), `${name} took more than a minute. It may still have worked, so look before you try again.`);
+    try {
+      return await within(ACT_MS, (async () => run.call(m.server!.actions, input, { ...by }))(), `${name} took more than a minute. It may still have worked, so look before you try again.`);
+    } catch (e) {
+      if (!isSlip(e)) throw e;
+      console.error(`module ${id}, action ${action}:`, e);
+      throw new Problem(`${name} had a problem. It may have worked partly, so look before you try again.`, 502);
+    }
   }
 
   private async start(id: string) {
