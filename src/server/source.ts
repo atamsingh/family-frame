@@ -24,7 +24,7 @@ export async function findSource(link: string): Promise<Source> {
     throw new Problem(NOT_A_LINK);
   }
   if (base.protocol !== "http:" && base.protocol !== "https:") throw new Problem(NOT_A_LINK);
-  base.pathname = `${base.pathname.replace(/\/(module|theme)\.json$/, "").replace(/\/$/, "")}/`;
+  base.pathname = `${base.pathname.replace(/\/(module|theme|seasons)\.json$/, "").replace(/\/$/, "")}/`;
   return { base: base.href, commit: null, tag: null };
 }
 

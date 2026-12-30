@@ -4,11 +4,12 @@ import { test } from "node:test";
 import { SERVICES } from "../src/ai.ts";
 import { SHARED_TYPES } from "../src/server/stream.ts";
 import { COLORS, CONTRAST, STYLES, filesOf, parseTheme } from "../src/themes.ts";
+import { parseCollection } from "../src/seasons.ts";
 import { files, link, open, testDb } from "./helper.ts";
 
 const folder = new URL("../contributions/", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, folder), "utf8");
-const [guide, reference, themes] = [read("modules.md"), read("reference.md"), read("themes.md")];
+const [guide, reference, themes, seasons] = [read("modules.md"), read("reference.md"), read("themes.md"), read("seasons.md")];
 const contract = readFileSync(new URL("../src/contract.ts", import.meta.url), "utf8");
 
 /** What an interface in the contract has, with "store.get" for what's inside "store". */
@@ -45,7 +46,7 @@ test("the guide and the reference name nothing that's gone", () => {
   const named = [...(guide + reference).matchAll(/(?<![\w-])(rails|frame|ai)\.([a-z]\w*(?:\.(?:get|put|list|delete))?)/g)].map((m) => `${m[1]}.${m[2]}`);
   assert.ok(named.length > 20);
   assert.deepEqual([...new Set(named)].filter((n) => !real.has(n)), []);
-  for (const [, to] of (read("README.md") + guide + reference + themes).matchAll(/\]\((?!http|#)([^)#]+)/g)) assert.ok(existsSync(new URL(to, folder)), `${to} doesn't exist`);
+  for (const [, to] of (read("README.md") + guide + reference + themes + seasons).matchAll(/\]\((?!http|#)([^)#]+)/g)) assert.ok(existsSync(new URL(to, folder)), `${to} doesn't exist`);
 });
 
 test("the starter installs, counts, and says what's wrong", async () => {
@@ -69,4 +70,9 @@ test("the theme guide covers every variable and font, and its example is a good 
   for (const least of Object.values(CONTRAST)) assert.ok(themes.includes(`at ${least} to 1`));
   const example = parseTheme(/```json\n(\{[\s\S]*?\n\})\n```/.exec(themes)![1]);
   assert.deepEqual(filesOf(example), ["waves.svg"]);
+});
+
+test("the example of seasons is a good one", () => {
+  const { days, screensaver } = parseCollection(/```json\n(\{[\s\S]*?\n\})\n```/.exec(seasons)![1]);
+  assert.deepEqual([days.length, screensaver], [3, "falling.js"]);
 });

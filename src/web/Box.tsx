@@ -63,7 +63,7 @@ export function Box({ source, view, cols, rows, cell, settings, example = false,
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
-  const values = JSON.stringify(fillSettings(settingsOf(source, view), settings));
+  const values = JSON.stringify(source.given ?? fillSettings(settingsOf(source, view), settings));
   const file = source.script ?? `/module-files/${source.id}/${source.hash}/views.js`;
   const people = () => (source.script ? [] : family().map(({ id, name, color }) => ({ id, name, color })));
 

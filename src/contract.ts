@@ -1,4 +1,5 @@
 import type { Service } from "./ai.ts";
+import type { Collection, OwnDay } from "./seasons.ts";
 import type { Look, Style } from "./themes.ts";
 
 /** The contract between the rails and a module (SPEC.md, sections 3 to 6), as types. */
@@ -332,7 +333,7 @@ export interface Layout {
 /** Minutes without a touch before the screensaver starts by itself; 0 is never. */
 export const SAVER_AFTER = [0, 2, 5, 10, 15, 30, 60];
 export interface ScreensaverChoice {
-  /** A module's id, "theme:" and a theme's, or null for none. */
+  /** A module's id, "theme:" and a theme's, ":seasons", or null for none. */
   chosen: string | null;
   after: number;
   /** By screensaver, so one that was set up stays that way while another is chosen. */
@@ -343,6 +344,31 @@ export interface ScreensaverChoice {
 export const HOME_AFTER = [1, 2, 5, 10, 30, 0];
 
 /** What a signed-in screen loads. */
+/** What people choose about the seasons. */
+export interface SeasonsChoice {
+  /** Whether the wall wears the day's theme. */
+  look: boolean;
+  /** Whether what's new at the link comes by itself. */
+  auto: boolean;
+  /** The days this family doesn't keep. */
+  off: string[];
+  own: OwnDay[];
+}
+export interface Seasons extends SeasonsChoice, Omit<Collection, "screensaver"> {
+  link: string;
+  hash: string;
+  /** Where the screensaver's script is, if there's one. */
+  screensaver: string | null;
+  /** The family's date, as 2026-12-29. */
+  date: string;
+  /** What today is, if it's anything: a day of the collection or one of their own. */
+  today: { id: string; name: string; theme: string } | null;
+  /** What the screensaver gets. */
+  saver: { id: string; name: string; [more: string]: unknown } | null;
+  /** Why the last look for something new didn't work. */
+  problem: string | null;
+}
+
 export interface FrameState extends Layout {
   home: number;
   screensaver: ScreensaverChoice;
@@ -357,6 +383,8 @@ export interface FrameState extends Layout {
   themes: InstalledTheme[];
   /** Themes that came with the frame and were removed. */
   availableThemes: { name: string; link: string }[];
+  /** The themes of its days are in `themes` too, with "season:" in front. `theme` is what the wall wears now. */
+  seasons: Seasons | null;
 }
 
 export interface InstalledTheme {

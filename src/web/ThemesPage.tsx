@@ -7,7 +7,7 @@ import { StylePanel } from "./StylePanel.tsx";
 import { useHour } from "./theme.ts";
 
 /** Press a theme to wear it. Removing is a separate mode, so it can't happen by accident. */
-export function ThemesPage({ frame }: { frame: FrameState }) {
+export function ThemesPage({ frame, onSeasons }: { frame: FrameState; onSeasons(): void }) {
   const [removing, setRemoving] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
   const { busy, error, run } = useWork();
@@ -20,10 +20,15 @@ export function ThemesPage({ frame }: { frame: FrameState }) {
     return run(id, () => api("DELETE", `/api/themes/${id}`));
   };
 
+  const { seasons } = frame;
+  // The seasons' own are under Seasons.
+  const themes = frame.themes.filter((t) => !t.id.startsWith("season:"));
+
   return (
     <Page title="Themes">
+      {seasons?.look && seasons.today && <p class="hint">The wall is dressed up for {seasons.today.name} now. Pick a theme here and it stays with that. <button class="link" onClick={onSeasons}>Seasons</button></p>}
       <div class="themes">
-        {frame.themes.map((t) => {
+        {themes.map((t) => {
           const look = dress(frame.themes, t.id, { ...frame.style, backdrop: null }, hour);
           const worn = t.id === frame.theme;
           return (
@@ -49,7 +54,7 @@ export function ThemesPage({ frame }: { frame: FrameState }) {
           {frame.availableThemes.map((a) => (
             <button key={a.link} class="quiet add" disabled={!!busy} onClick={() => run(a.link, () => api("POST", "/api/themes", { link: a.link }))}><Icon name="plus" /> Add {a.name}</button>
           ))}
-          {frame.themes.length > 1 && <button class="quiet" onClick={() => setRemoving(true)}>Remove themes</button>}
+          {themes.length > 1 && <button class="quiet" onClick={() => setRemoving(true)}>Remove themes</button>}
         </div>
       )}
       {!removing && <StylePanel frame={frame} hour={hour} />}

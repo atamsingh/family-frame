@@ -115,6 +115,17 @@ A theme is data: colours, fonts, corners and a backdrop. The frame wears one, ch
 | `--font`, `--font-display` | Text, and clocks or headings |
 | `--radius` | Corners of a tile |
 
+### Seasons
+
+A frame can have one collection of seasons: a `seasons.json` from a link, with dates, a theme for each day and one screensaver for all.
+
+- **The server picks the day** by the family's time zone, and tells the screens when another begins. When several are on, the shortest wins.
+- **It brings itself up to date**, once a day, code and all. That's fine here and not for modules, because a theme is only data and a
+  screensaver runs in a box. A new version comes as a whole or not at all, and people can switch this off.
+- **People untick the days they don't keep**, and add their own, which go before all others.
+- Picking a theme by hand switches the dressing up off. On a day with nothing, the wall wears the theme people picked.
+- A new day is on by itself, because someone who adds a collection wants what's in it.
+
 ## 4. A module
 
 A module is a folder of already-built files. Installing means pasting where it is:

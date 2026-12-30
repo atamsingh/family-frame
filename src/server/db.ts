@@ -141,6 +141,19 @@ const MIGRATIONS = [
    );`,
   // Private actions a key may do. None, for the keys that are there already.
   "ALTER TABLE access_keys ADD COLUMN also jsonb NOT NULL DEFAULT '[]';",
+  // Seasons and holidays from a link: at most one collection. It's replaced as a whole, so it's never half updated.
+  `CREATE TABLE seasons (
+     id int PRIMARY KEY CHECK (id = 1),
+     link text NOT NULL,
+     commit_sha text,
+     tag text,
+     hash text NOT NULL,
+     collection jsonb NOT NULL,
+     -- By the folder's name.
+     themes jsonb NOT NULL,
+     -- As base64, by where they are in the collection.
+     files jsonb NOT NULL
+   );`,
 ];
 
 /**

@@ -28,10 +28,18 @@ const check = (text: string) => {
   }
 };
 
+/** A theme for screens: `at` says where its files are. */
+export const forScreens = (id: string, { link, commit, tag, hash, theme }: Omit<Kept, "files">, at: (file: string) => string): InstalledTheme => ({
+  id, name: theme.name, description: theme.description, version: theme.version, link, commit, tag, hash,
+  looks: theme.looks.map((l) => ({ ...l, vars: Object.fromEntries(Object.entries(l.vars).map(([k, v]) => [k, mapFiles(v, at)])) as typeof l.vars })),
+  fonts: theme.fonts.map(({ file, ...f }) => ({ ...f, url: at(file) })),
+  screensaver: theme.screensaver ? at(theme.screensaver) : null,
+});
+
 /** Reads a theme and everything it needs. */
-async function collect(read: (name: string) => Promise<Buffer | undefined>) {
+export async function collect(read: (name: string) => Promise<Buffer | undefined>) {
   const json = await read("theme.json");
-  if (!json) throw new Problem((await read("module.json")) ? "That's a module. Add it under Modules." : "There's no theme.json at that link.", 404);
+  if (!json) throw new Problem((await read("module.json")) ? "That's a module. Add it under Modules." : (await read("seasons.json")) ? "Those are seasons. Add them under Seasons." : "There's no theme.json at that link.", 404);
   const theme = check(json.toString("utf8"));
   const names = filesOf(theme);
   if (names.length > MAX_FILES) throw new Problem(`theme.json: uses ${names.length} files, and the most is ${MAX_FILES}`);
@@ -73,15 +81,7 @@ export class Themes {
   }
 
   list(): InstalledTheme[] {
-    return this.all.map(([id, { link, commit, tag, hash, theme }]) => {
-      const at = (file: string) => `/theme-files/${id}/${hash}/${file}`;
-      return {
-        id, name: theme.name, description: theme.description, version: theme.version, link, commit, tag, hash,
-        looks: theme.looks.map((l) => ({ ...l, vars: Object.fromEntries(Object.entries(l.vars).map(([k, v]) => [k, mapFiles(v, at)])) as typeof l.vars })),
-        fonts: theme.fonts.map(({ file, ...f }) => ({ ...f, url: at(file) })),
-        screensaver: theme.screensaver ? at(theme.screensaver) : null,
-      };
-    });
+    return this.all.map(([id, t]) => forScreens(id, t, (file) => `/theme-files/${id}/${t.hash}/${file}`));
   }
 
   /** Themes that came with the frame and were removed. */

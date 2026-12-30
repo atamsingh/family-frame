@@ -24,7 +24,7 @@ export function StylePanel({ frame, hour }: { frame: FrameState; hour: number })
   const only = has(true) && has(false) ? null : has(true) ? "dark" : "light";
   const look = dress(frame.themes, frame.theme, draft, hour);
   const chosen = draft.backdrop && draft.backdrop !== theme.id && (draft.backdrop === PLAIN || frame.themes.some((t) => t.id === draft.backdrop)) ? draft.backdrop : null;
-  const backdrops = [{ id: null, name: "The theme's own" }, { id: PLAIN, name: "Plain" }, ...frame.themes.filter((t) => t.id !== theme.id).map((t) => ({ id: t.id, name: t.name }))];
+  const backdrops = [{ id: null, name: "The theme's own" }, { id: PLAIN, name: "Plain" }, ...frame.themes.filter((t) => t.id !== theme.id && !t.id.startsWith("season:")).map((t) => ({ id: t.id, name: t.name }))];
 
   const slider = (id: "clear" | "edge" | "gap", label: string, max: number, step: number, least: string, most: string) => (
     <div>

@@ -18,7 +18,9 @@ import { PLAIN } from "../themes.ts";
 import { Themes } from "./themes.ts";
 import { Secrets } from "./secrets.ts";
 import { Vault } from "./vault.ts";
-import { screensavers } from "../layout.ts";
+import { SEASONS, screensavers } from "../layout.ts";
+import { Seasons } from "./seasons.ts";
+import { dateIn } from "../seasons.ts";
 import { Wall } from "./wall.ts";
 
 /** Browsers share cookies between ports, so a second frame on one computer needs a name of its own. */
@@ -31,7 +33,7 @@ const YEAR = 365 * 24 * 3600;
 /** What open screens are told: load the frame again, or redraw one module's views. */
 type Notice = { what: "frame" } | { what: "refresh"; module: string };
 
-export async function createApp(db: Db, { off, build = "dev", secret, times }: { off?: (module: string) => boolean; build?: string; secret?: string; times?: { wait: number; away: number } } = {}) {
+export async function createApp(db: Db, { off, build = "dev", secret, times, clock = Date.now }: { off?: (module: string) => boolean; build?: string; secret?: string; times?: { wait: number; away: number }; clock?: () => number } = {}) {
   const screens = new EventEmitter().setMaxListeners(0);
   const tell = (n: Notice) => screens.emit("notice", n);
   const accounts = await Accounts.open(db);
@@ -45,7 +47,22 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     refresh: (module) => tell({ what: "refresh", module }),
   }, off);
   const themes = await Themes.open(db);
+  const seasons = await Seasons.open(db);
   const wall = await Wall.open(db, modules.list());
+  const dressed = () => {
+    const [own, day] = [themes.list(), seasons.state(dateIn(accounts.timezone ?? "UTC", clock()), (id) => themes.has(id))];
+    return { themes: [...own, ...seasons.themes()], seasons: day, theme: day?.look && day.today ? day.today.theme : wall.state.theme };
+  };
+  const savers = () => screensavers({ modules: modules.list(), ...dressed() });
+  /** Once a minute: screens are told when another day begins, and what's new is looked for once a day. */
+  let day = JSON.stringify(dressed().seasons?.today);
+  const minute = async () => {
+    const now = JSON.stringify(dressed().seasons?.today);
+    if (now !== day) tell({ what: "frame" });
+    day = now;
+    if (await seasons.look(clock())) tell({ what: "frame" });
+  };
+  setInterval(() => void minute().catch((e) => console.error("seasons:", e)), 60_000).unref();
   const access = await Access.open(db);
   const connect = new Connect(access);
   const installed = (id: string) => modules.list().find((m) => m.id === id)!;
@@ -131,13 +148,14 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
   app.use("/modules/*", signedIn);
   app.use("/module-files/*", signedIn);
   app.use("/theme-files/*", signedIn);
+  app.use("/season-files/*", signedIn);
 
   app.post("/api/sign-out", async (c) => {
     await accounts.signOut(getCookie(c, cookieFor(c))!);
     deleteCookie(c, cookieFor(c), { path: "/" });
     return c.json({ ok: true });
   });
-  app.get("/api/frame", (c) => c.json({ ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), themes: themes.list(), availableThemes: themes.available() } satisfies FrameState));
+  app.get("/api/frame", (c) => c.json({ ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), ...dressed(), availableThemes: themes.available() } satisfies FrameState));
   /** Any module may show people or go by the day: screens draw all their views again once they have the change. */
   const familyChanged = (c: Context) => {
     tell({ what: "frame" });
@@ -157,6 +175,8 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     const { theme } = await body(c);
     if (!themes.has(theme)) throw new Problem("There's no theme with that name.");
     await wall.setTheme(theme);
+    // Whoever picks a theme expects to see it.
+    if (dressed().seasons?.look) await seasons.choose({ look: false }, themes.has.bind(themes));
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
@@ -169,6 +189,30 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     const id = await themes.install(linkIn(await body(c), "Paste a theme's link."));
     tell({ what: "frame" });
     return c.json({ id });
+  });
+  app.post("/api/seasons", async (c) => {
+    await seasons.install(linkIn(await body(c), "Paste a link to seasons."), clock());
+    await wall.setStyle({ backdrop: null }, () => true);
+    await wall.offer(SEASONS, savers());
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
+  app.put("/api/seasons", async (c) => {
+    const want = await body(c);
+    await seasons.choose(want, themes.has.bind(themes));
+    if (want.look === true) await wall.setStyle({ backdrop: null }, () => true);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
+  app.post("/api/seasons/look", async (c) => {
+    await seasons.look(clock(), true);
+    tell({ what: "frame" });
+    return c.json({ ok: true });
+  });
+  app.delete("/api/seasons", async (c) => {
+    await seasons.remove();
+    tell({ what: "frame" });
+    return c.json({ ok: true });
   });
   app.delete("/api/themes/:id", async (c) => {
     const id = c.req.param("id");
@@ -184,7 +228,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     return c.json({ ok: true });
   });
   app.put("/api/screensaver", async (c) => {
-    await wall.setScreensaver(await body(c), screensavers({ modules: modules.list(), themes: themes.list() }));
+    await wall.setScreensaver(await body(c), savers());
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
@@ -198,7 +242,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     const id = await modules.install(linkIn(await body(c), "Paste a module's link."));
     const before = had.has(id);
     await (before ? wall.refit(installed(id)) : wall.show(installed(id)));
-    if (!before) await wall.offer(id, screensavers({ modules: modules.list(), themes: themes.list() }));
+    if (!before) await wall.offer(id, savers());
     tell({ what: "frame" });
     return c.json({ id });
   });
@@ -293,10 +337,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     return c.body(file, 200, { "Content-Type": name === "icon.svg" ? "image/svg+xml" : "text/javascript; charset=utf-8" });
   });
 
-  app.get("/theme-files/:id/:hash/*", (c) => {
-    const { id, hash } = c.req.param();
-    const name = c.req.path.split("/").slice(4).join("/");
-    const file = themes.file(id, hash, name);
+  const themeFile = (c: Context, name: string, file: Buffer | undefined) => {
     if (!file) throw new Problem("No such file.", 404);
     const kind = name.split(".").at(-1)!.toLowerCase();
     const type = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", woff2: "font/woff2", js: "text/javascript; charset=utf-8" }[kind]!;
@@ -304,6 +345,14 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
       "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
     });
+  };
+  app.get("/theme-files/:id/:hash/*", (c) => {
+    const name = c.req.path.split("/").slice(4).join("/");
+    return themeFile(c, name, themes.file(c.req.param("id"), c.req.param("hash"), name));
+  });
+  app.get("/season-files/:hash/*", (c) => {
+    const name = c.req.path.split("/").slice(3).join("/");
+    return themeFile(c, name, seasons.file(c.req.param("hash"), name));
   });
 
   app.all("/modules/:id/*", async (c) => {
@@ -319,5 +368,5 @@ export async function createApp(db: Db, { off, build = "dev", secret, times }: {
     return out;
   });
 
-  return { app, stream, modules, accounts, helpers, access };
+  return { app, stream, modules, accounts, helpers, access, minute };
 }

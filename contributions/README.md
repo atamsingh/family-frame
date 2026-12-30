@@ -1,11 +1,12 @@
 # Make something for Family Frame
 
-There are two things you can make. Both are a folder of files in a public GitHub repo, and people add them to their
+There are three things you can make. All are a folder of files in a public GitHub repo, and people add them to their
 frame by pasting its name, like `you/your-repo`.
 
 | | What it is | Start here |
 |---|---|---|
 | **Theme** | How everything looks: colours, fonts and the picture behind the wall. No code | [themes.md](themes.md) |
+| **Seasons** | Themes with dates, for the time of year and for holidays, and a screensaver to go with them | [seasons.md](seasons.md) |
 | **Module** | Something on the wall, like a clock or the weather. Plain JavaScript | [modules.md](modules.md) |
 
 A module can also be used by assistants like Claude: "add milk to the list" works from a phone when your module

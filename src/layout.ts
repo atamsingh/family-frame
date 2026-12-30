@@ -60,15 +60,21 @@ export interface Saver {
   /** What draws it. A theme's has no settings and no server, only a script. */
   source: Source;
 }
-export type Source = Pick<InstalledModule, "id" | "name" | "hash" | "error" | "settings"> & { script?: string };
+export type Source = Pick<InstalledModule, "id" | "name" | "hash" | "error" | "settings"> & { script?: string; /** Its settings, when people don't choose them. */ given?: SettingValues };
 
-/** Every screensaver there is to choose from: modules' and themes'. */
-export const screensavers = ({ modules, themes }: Pick<FrameState, "modules" | "themes">): Saver[] => [
+/** The screensaver that goes with the day. No module or theme can have this id. */
+export const SEASONS = ":seasons";
+/** The theme of a day in the collection. */
+export const seasonTheme = (day: string) => `season:${day}`;
+type HasSavers = Pick<FrameState, "modules" | "themes" | "seasons">;
+/** Every screensaver there is to choose from: modules', themes', and the seasons'. */
+export const screensavers = ({ modules, themes, seasons }: HasSavers): Saver[] => [
   ...modules.flatMap((m) => { const view = screensaverView(m); return view ? [{ id: m.id, name: m.name, view: view.id, source: m }] : []; }),
   ...themes.flatMap((t) => (t.screensaver ? [{ id: `theme:${t.id}`, name: t.name, view: "screensaver", source: { id: `theme:${t.id}`, name: t.name, hash: t.hash, error: null, settings: [], script: t.screensaver } }] : [])),
+  ...(seasons?.screensaver ? [{ id: SEASONS, name: seasons.name, view: "screensaver", source: { id: SEASONS, name: seasons.name, hash: seasons.hash, error: null, settings: [], script: seasons.screensaver, given: { day: seasons.saver } as never } }] : []),
 ];
 /** The chosen one, while it's there. */
-export const screensaverOf = (frame: Pick<FrameState, "modules" | "themes" | "screensaver">) => screensavers(frame).find((s) => s.id === frame.screensaver.chosen) ?? null;
+export const screensaverOf = (frame: HasSavers & Pick<FrameState, "screensaver">) => screensavers(frame).find((s) => s.id === frame.screensaver.chosen) ?? null;
 /** How many whole cells the full screen has, without the bar. */
 export const screenGrid = (screen: Layout["screen"], cell: number) => ({ cols: Math.max(1, Math.floor(screen.w / cell)), rows: Math.max(1, Math.floor(screen.h / cell)) });
 

@@ -10,6 +10,7 @@ import { ModulePage } from "./ModulePage.tsx";
 import { isWaiting } from "./Needs.tsx";
 import { AddLink, Icon, ModuleIcon, Page, useWork } from "./parts.tsx";
 import { ScreensaverPage } from "./ScreensaverPage.tsx";
+import { SeasonsPage } from "./SeasonsPage.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 import { ThemesPage } from "./ThemesPage.tsx";
 
@@ -24,7 +25,7 @@ interface Props {
   onSignedOut(): void;
 }
 
-type Tab = "modules" | "themes" | "screensaver" | "keys" | "assistants" | "family";
+type Tab = "modules" | "themes" | "seasons" | "screensaver" | "keys" | "assistants" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
 export function Settings({ frame, look, person, start, onArrange, onClose, onSignedOut }: Props) {
@@ -65,6 +66,7 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
         <button onClick={onArrange}><Icon name="wall" /> Arrange the wall</button>
         <button aria-current={tab === "modules" ? "page" : undefined} onClick={() => go("modules")}><Icon name="modules" /> Modules {waiting > 0 && <span class="badge" aria-label={`${waiting} to update`}>{waiting}</span>}</button>
         <button aria-current={tab === "themes" ? "page" : undefined} onClick={() => go("themes")}><Icon name="themes" /> Themes</button>
+        <button aria-current={tab === "seasons" ? "page" : undefined} onClick={() => go("seasons")}><Icon name="season" /> Seasons</button>
         <button aria-current={tab === "screensaver" ? "page" : undefined} onClick={() => go("screensaver")}><Icon name="moon" /> Screensaver</button>
         <button aria-current={tab === "keys" ? "page" : undefined} onClick={() => go("keys")}><Icon name="key" /> Keys</button>
         <button aria-current={tab === "assistants" ? "page" : undefined} onClick={() => go("assistants")}><Icon name="assistant" /> Assistants</button>
@@ -103,7 +105,9 @@ export function Settings({ frame, look, person, start, onArrange, onClose, onSig
             </div>
           </Page>
         ) : tab === "themes" ? (
-          <ThemesPage frame={frame} />
+          <ThemesPage frame={frame} onSeasons={() => go("seasons")} />
+        ) : tab === "seasons" ? (
+          <SeasonsPage frame={frame} />
         ) : tab === "screensaver" ? (
           <ScreensaverPage frame={frame} />
         ) : tab === "keys" ? (
