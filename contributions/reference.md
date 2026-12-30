@@ -68,6 +68,8 @@ size `setup`, and draw what you like in it, as with any view. A module can have 
 It opens right after your module is added, from its page in Settings, and from any of its tiles while people arrange the wall. Your own
 views open it with `frame.openSetup()`, like from an **Add a calendar** button in a tile that's still empty.
 
+[Calendar](https://github.com/atamsingh/family-frame-module-calendar) has one to look at.
+
 - **The frame draws the title and the way back.** Start with your own content. `frame.close()` goes back too: to the wall, your full page,
   or your module's page in Settings, wherever it was opened.
 - **Give each form its own Cancel.** The way back leaves the whole screen, without asking. Keep what's half typed outside `mount`, as in
