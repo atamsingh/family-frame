@@ -43,12 +43,12 @@ The same container runs anywhere Docker does: `docker build -t family-frame .`, 
 
 ## Add modules and themes
 
-In Settings, open Modules, or Look for themes, press Add, and paste a link or a GitHub repo, like
+In Settings, open Modules and press Add. Ready-made modules, themes and seasons are there to add with one press. For any other, paste a link or a GitHub repo, like
 `atamsingh/family-frame-module-weather` or `atamsingh/family-frame-theme-christmas`. Add a tag to stay on one version:
 `atamsingh/family-frame-module-clock@v1.2.0`. To get newer ones after all, press Switch to the newest on the module's
 page. You can also change where a module comes from there, and keep its tiles and what it saved.
 
-Nothing updates by itself. When a module has a newer version, Modules says so. Press Update all there, or
+Nothing updates by itself, except seasons, unless you turn that off. When a module or theme has a newer version, Modules says so. Press Update all there, or
 Update on one module's page. What it saved stays, and each page has a way back to the version before.
 
 Under Look, press Adjust to make tiles and full pages see-through, put another theme's background behind them, and keep the wall

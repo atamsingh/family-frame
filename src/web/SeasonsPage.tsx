@@ -1,14 +1,15 @@
 import { useState } from "preact/hooks";
+import { READY } from "../catalog.ts";
 import type { FrameState, Seasons } from "../contract.ts";
 import { seasonTheme } from "../layout.ts";
 import { type OwnDay, type When, nextSpan } from "../seasons.ts";
 import { AS_IT_IS, dress } from "../themes.ts";
 import { api } from "./api.ts";
-import { AddLink, Icon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
+import { add } from "./AddPage.tsx";
+import { Icon, Page, useWork } from "./parts.tsx";
 import { useHour } from "./theme.ts";
 
-const FIRST = "atamsingh/family-frame-seasons";
-const HINT = "Seasons are themes with dates, and a screensaver to go with them.";
+const FIRST = READY.find((r) => r.kind === "seasons")!;
 
 const at = (date: string) => new Date(`${date}T12:00:00Z`);
 /** "December 1 – 26", with the year when that isn't this one and the day moves. */
@@ -26,18 +27,17 @@ function inWords(when: When, today: string) {
 interface Way { back: string; onBack(): void }
 
 /** Which days the wall dresses up for. */
-export function SeasonsPage({ frame, back, onBack }: { frame: FrameState } & Way) {
+export function SeasonsPage({ frame, onAdd, back, onBack }: { frame: FrameState; onAdd(): void } & Way) {
   const { busy, error, run } = useWork();
   const { seasons } = frame;
-  const add = (link: string) => api("POST", "/api/seasons", { link });
   if (!seasons) {
     return (
       <Page title="Seasons" back={back} onBack={onBack}>
         <p>The wall can dress up for the time of year: snow in winter, lanterns for a holiday, and back again by itself afterwards. You choose which days your family keeps, and new ones arrive over time.</p>
         {error && <p class="error" role="alert">{error}</p>}
         <div class="last">
-          <button class="primary" disabled={!!busy} onClick={() => run("add", () => add(FIRST))}>{busy ? "Adding…" : "Add seasons and holidays"}</button>
-          <AddLink what="link to others" hint={HINT} onAdd={add} />
+          <button class="primary" disabled={!!busy} onClick={() => run("add", () => add(FIRST.link))}>{busy ? "Adding…" : "Add seasons and holidays"}</button>
+          <button class="quiet" onClick={onAdd}>Others, with a link</button>
         </div>
       </Page>
     );
@@ -69,7 +69,6 @@ function Kept({ frame, seasons: s, back, onBack }: { frame: FrameState; seasons:
       <p class="hint">{s.today ? <>Today is <b>{s.today.name}</b>.</> : "Today is nothing special, so the wall wears your own theme."}</p>
       <div class="fields card">
         {toggle("look", "Dress up the wall", s.look, s.look ? "On other days it wears the theme you picked." : null, (look) => save("look", { look }))}
-        {s.problem && <p class="error" role="alert">The last look for new ones didn't work: {s.problem}</p>}
         {error && <p class="error" role="alert">{error}</p>}
       </div>
 
@@ -80,7 +79,6 @@ function Kept({ frame, seasons: s, back, onBack }: { frame: FrameState; seasons:
             <Icon name={listing ? "down" : "next"} />
           </button>
           {listing && (
-            <>
               <ul class="days">
                 {[...s.days].sort((a, b) => next(a.when).localeCompare(next(b.when))).map((d) => (
                   <li key={d.id}>
@@ -93,8 +91,6 @@ function Kept({ frame, seasons: s, back, onBack }: { frame: FrameState; seasons:
                   </li>
                 ))}
               </ul>
-              <div class="fields inside">{toggle("auto", "Get new ones by themselves", s.auto, "Looks once a day. Nothing in it can see your family's data.", (auto) => save("auto", { auto }))}</div>
-            </>
           )}
         </li>
       </ul>
@@ -116,11 +112,6 @@ function Kept({ frame, seasons: s, back, onBack }: { frame: FrameState; seasons:
       )}
       <AddDay frame={frame} busy={!!busy} onAdd={(day) => save("own", { own: [...s.own, day] })} />
 
-      <div class="last">
-        <p class="hint">{s.name} {s.version}. {origin(s)}</p>
-        {!s.auto && <button class="quiet" disabled={!!busy} onClick={() => run("now", () => api("POST", "/api/seasons/look", {}))}>{busy === "now" ? "Looking…" : "Look for new ones now"}</button>}
-        <RemoveButton name={s.name} note="The wall goes back to your own theme. Your choices are kept, in case you add it again." busy={!!busy} onRemove={() => void run("remove", () => api("DELETE", "/api/seasons"))} />
-      </div>
     </Page>
   );
 }

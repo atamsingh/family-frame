@@ -206,6 +206,7 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .step button { width: 44px; height: 44px; padding: 0; background: var(--field); font-size: 1.2em; }
 .step b { min-width: 1.8em; text-align: center; font-variant-numeric: tabular-nums; }
 .facts { margin: 0; }
+.rows .inside button.link { display: inline; padding: 0; border-radius: 0; }
 .rows .inside .small { margin-top: 0.4em; padding: 0.2em 0.8em; }
 .facts div { padding: 0.6em 0; border-bottom: 1px solid var(--line); }
 .facts dt { color: var(--dim); font-size: 0.9em; }

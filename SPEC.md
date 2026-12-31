@@ -127,7 +127,7 @@ A theme is data: colours, fonts, corners and a backdrop. The frame wears one, ch
   that gets stuck is stopped while the wall goes on.
 - Five themes come with the rails, in the same format. Any theme can be removed except the one that's on, so there's
   always one. The ones that came with the frame can be added back.
-- A theme has nothing saved to lose, so updating one is adding its link again.
+- A theme has nothing saved to lose, so updating one is adding its link again. Modules shows when there's a newer one, and offers to.
 - **People's own changes go on top of any theme**, in Settings, Look, Adjust: how see-through the tiles, full pages and Settings are (0 to 90%), which
   backdrop is behind them (any theme's, or plain), whether it's always light, always dark or follows the time, and how much space
   there is around the wall and between tiles, which is set while arranging the wall. Spacing is people's choice, not the theme's, because it depends on their screen. It
@@ -222,6 +222,8 @@ Settings.
   moved.
 - Installing pins the exact version. The rails save that copy of the files in the database and always run it, even if
   the link later points at something newer.
+- **One Add button takes everything.** It has a ready-made list (`src/catalog.ts`), and a field for any other link, where the frame finds out itself
+  whether that's a module, a theme or seasons. All of them are also updated and removed under Modules. Which theme or screensaver is on is chosen under Look.
 - Modules never update themselves. When Settings shows the modules, the rails check each link for something different,
   and offer an Update button, and one for all of them. One that can't be updated doesn't hold up the others. A module installed with its version tag, like `@v1.2.0`, stays on it. Its page says
   so, and has a button to switch to the newest.

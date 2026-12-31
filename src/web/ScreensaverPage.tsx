@@ -4,7 +4,7 @@ import { gridFor, screenGrid, screensaverOf, screensavers } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { api } from "./api.ts";
 import { ModuleView } from "./ModuleView.tsx";
-import { AddLink, Page, useWork } from "./parts.tsx";
+import { Icon, Page, useWork } from "./parts.tsx";
 import { TileSettings } from "./TileSettings.tsx";
 
 interface Choice {
@@ -16,7 +16,7 @@ interface Choice {
 }
 
 /** Picking a screensaver, like picking a theme: every module's and theme's, live, and what can be set on the chosen one. */
-export function ScreensaverPage({ frame, back, onBack }: { frame: FrameState; back: string; onBack(): void }) {
+export function ScreensaverPage({ frame, onAdd, back, onBack }: { frame: FrameState; onAdd(): void; back: string; onBack(): void }) {
   const saver = screensaverOf(frame);
   const saved: Choice = { chosen: saver?.id ?? null, after: frame.screensaver.after, settings: (saver && frame.screensaver.settings[saver.id]) || {} };
   const [draft, show] = useState(saved);
@@ -75,9 +75,7 @@ export function ScreensaverPage({ frame, back, onBack }: { frame: FrameState; ba
         </div>
       )}
       {error && <p class="error" role="alert">{error}</p>}
-      <div class="last">
-        <AddLink what="screensaver" hint="A screensaver is a module. Only add ones you trust. They can read and change this frame's data." onAdd={(link) => api("POST", "/api/modules", { link })} />
-      </div>
+      <div class="last"><button class="quiet add" onClick={onAdd}><Icon name="plus" /> Get more screensavers</button></div>
     </Page>
   );
 }

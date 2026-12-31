@@ -49,6 +49,22 @@ export async function download({ base }: Source, name: string, most = 5): Promis
   return body;
 }
 
+/** What a link is for. */
+export async function kindAt(link: string): Promise<"module" | "theme" | "seasons"> {
+  const source = await findSource(link);
+  for (const kind of ["module", "theme", "seasons"] as const) if (await download(source, `${kind}.json`, 1)) return kind;
+  throw new Problem("There's no module.json, theme.json or seasons.json at that link.", 404);
+}
+
+/** The link of something that was added with its version tag, without the tag. */
+export function heldLink({ link, tag }: { link: string; tag: string | null }) {
+  const at = parseGitHub(link);
+  return at && tag && at.ref === tag ? [at.owner, at.repo, at.path].filter(Boolean).join("/") : null;
+}
+
+/** How long to remember what GitHub said, so opening Settings doesn't ask about everything again. */
+export const CHECK_MS = 10 * 60_000;
+
 /** Runs what it's given one at a time, in order. */
 export function inLine() {
   let last: Promise<unknown> = Promise.resolve();

@@ -17,6 +17,7 @@ import { Modules } from "./modules.ts";
 import { readParcel } from "./parcel.ts";
 import { Phones, forPhone } from "./phones.ts";
 import { Senders } from "./senders.ts";
+import { kindAt } from "./source.ts";
 import { Stream } from "./stream.ts";
 import { PLAIN } from "../themes.ts";
 import { Themes } from "./themes.ts";
@@ -56,7 +57,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
   const wall = await Wall.open(db, modules.list());
   const dressed = () => {
     const [own, day] = [themes.list(), seasons.state(dateIn(accounts.timezone ?? "UTC", clock()), (id) => themes.has(id))];
-    return { themes: [...own, ...seasons.themes()], seasons: day, theme: day?.look && day.today ? day.today.theme : wall.state.theme };
+    return { themes: [...own, ...seasons.themes()], seasons: day, ownTheme: wall.state.theme, theme: day?.look && day.today ? day.today.theme : wall.state.theme };
   };
   const savers = () => screensavers({ modules: modules.list(), ...dressed() });
   /** Once a minute: screens are told when another day begins, and what's new is looked for once a day. */
@@ -243,16 +244,20 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
-  app.post("/api/themes", async (c) => {
-    const id = await themes.install(linkIn(await body(c), "Paste a theme's link."));
+  const addTheme = async (link: string) => {
+    const id = await themes.install(link);
     tell({ what: "frame" });
-    return c.json({ id });
-  });
-  app.post("/api/seasons", async (c) => {
-    await seasons.install(linkIn(await body(c), "Paste a link to seasons."), clock());
+    return id;
+  };
+  const addSeasons = async (link: string) => {
+    await seasons.install(link, clock());
     await wall.setStyle({ backdrop: null }, () => true);
     await wall.offer(SEASONS, savers());
     tell({ what: "frame" });
+  };
+  app.post("/api/themes", async (c) => c.json({ id: await addTheme(linkIn(await body(c), "Paste a theme's link.")) }));
+  app.post("/api/seasons", async (c) => {
+    await addSeasons(linkIn(await body(c), "Paste a link to seasons."));
     return c.json({ ok: true });
   });
   app.put("/api/seasons", async (c) => {
@@ -300,18 +305,32 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     tell({ what: "frame" });
     return c.json({ ok: true });
   });
-  app.post("/api/modules", async (c) => {
+  const addModule = async (link: string) => {
     const had = new Set(modules.list().map((m) => m.id));
-    const id = await modules.install(linkIn(await body(c), "Paste a module's link."));
+    const id = await modules.install(link);
     const before = had.has(id);
     await (before ? wall.refit(installed(id)) : wall.show(installed(id)));
     await phones.refit((home) => fitPhone(installed(id), home));
     if (!before) await wall.offer(id, savers());
     tell({ what: "frame" });
-    return c.json({ id });
+    return id;
+  };
+  app.post("/api/modules", async (c) => c.json({ id: await addModule(linkIn(await body(c), "Paste a module's link.")) }));
+  /** Adds whatever is at a link, and says what that was. */
+  app.post("/api/add", async (c) => {
+    const link = linkIn(await body(c), "Paste a link, or a GitHub repo like owner/repo.");
+    const kind = !link.startsWith("builtin:") ? await kindAt(link) : themes.available().some((t) => t.link === link) ? "theme" : "module";
+    if (kind === "seasons") {
+      await addSeasons(link);
+      return c.json({ kind, id: null });
+    }
+    return c.json({ kind, id: await (kind === "theme" ? addTheme : addModule)(link) });
   });
-  /** Which modules have something newer at their link. */
-  app.get("/api/updates", async (c) => c.json(await modules.newer()));
+  /** What has something newer at its link: modules by their id, and themes by "theme:" and theirs. Seasons do it themselves. */
+  app.get("/api/updates", async (c) => {
+    const [mods, looks] = await Promise.all([modules.newer(), themes.newer()]);
+    return c.json({ ...mods, ...Object.fromEntries(Object.entries(looks).map(([id, newer]) => [`theme:${id}`, newer])) });
+  });
   const changed = async (c: Context, id: string) => {
     await wall.refit(installed(id));
     await phones.refit((home) => fitPhone(installed(id), home));

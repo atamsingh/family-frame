@@ -27,7 +27,7 @@ npm install && npm run dev
 npm run examples
 ```
 
-Open `http://localhost:4800` and create an account. In Settings, press Modules, then Add a module, and paste
+Open `http://localhost:4800` and create an account. In Settings, press Modules, then Add, and paste
 `http://localhost:4801/tally`. A tile with a count appears on the wall; tap it for its full page, and press Add one.
 
 ## 2. Make it yours

@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { InstalledTheme } from "../contract.ts";
+import type { InstalledTheme, Newer } from "../contract.ts";
 import { type Theme, filesOf, mapFiles, parseTheme } from "../themes.ts";
 import type { Db } from "./db.ts";
 import { Problem, messageOf } from "./errors.ts";
-import { download, findSource, inLine } from "./source.ts";
+import { parseGitHub } from "./github.ts";
+import { CHECK_MS, download, findSource, heldLink, inLine } from "./source.ts";
 
 interface Kept {
   link: string;
@@ -39,7 +40,7 @@ export const forScreens = (id: string, { link, commit, tag, hash, theme }: Omit<
 /** Reads a theme and everything it needs. */
 export async function collect(read: (name: string) => Promise<Buffer | undefined>) {
   const json = await read("theme.json");
-  if (!json) throw new Problem((await read("module.json")) ? "That's a module. Add it under Modules." : (await read("seasons.json")) ? "Those are seasons. Add them under Look, Seasons." : "There's no theme.json at that link.", 404);
+  if (!json) throw new Problem((await read("module.json")) ? "That's a module, not a theme." : (await read("seasons.json")) ? "Those are seasons, not a theme." : "There's no theme.json at that link.", 404);
   const theme = check(json.toString("utf8"));
   const names = filesOf(theme);
   if (names.length > MAX_FILES) throw new Problem(`theme.json: uses ${names.length} files, and the most is ${MAX_FILES}`);
@@ -54,6 +55,7 @@ export async function collect(read: (name: string) => Promise<Buffer | undefined
 /** Which themes a frame has. Installed ones are pinned like modules: what's shown is always the copy in the database. */
 export class Themes {
   private inTurn = inLine();
+  private checked = new Map<string, { at: number; hash: string; newer: Newer | null }>();
   private constructor(private db: Db, private shipped: Map<string, Kept>, private hidden: Set<string>, private added: Map<string, Kept>) {}
 
   static async open(db: Db) {
@@ -92,6 +94,26 @@ export class Themes {
   file(id: string, hash: string, name: string): Buffer | undefined {
     const t = this.added.get(id) ?? this.shipped.get(id);
     return t?.hash === hash ? t.files.get(name) : undefined;
+  }
+
+  /** Which added themes have something else at their link now. One that can't be reached is left out, like a module. */
+  async newer(): Promise<Record<string, Newer>> {
+    const all = await Promise.all([...this.added].map(async ([id, t]) => {
+      const known = this.checked.get(id);
+      if (known?.hash === t.hash && Date.now() - known.at < CHECK_MS) return [id, known.newer] as const;
+      if (heldLink(t)) return [id, null] as const;
+      try {
+        const source = await findSource(t.link);
+        const found = t.commit && t.commit === source.commit ? null : await collect((name) => download(source, name, name === "theme.json" ? 1 : 3));
+        const newer = found && found.theme.id === id && found.hash !== t.hash ? { version: found.theme.version } : null;
+        if (parseGitHub(t.link)) this.checked.set(id, { at: Date.now(), hash: t.hash, newer });
+        return [id, newer] as const;
+      } catch (e) {
+        console.error(`checking the theme ${id} for updates:`, messageOf(e));
+        return [id, null] as const;
+      }
+    }));
+    return Object.fromEntries(all.filter((x): x is readonly [string, Newer] => !!x[1]));
   }
 
   /** Adds a theme. One that's already here is replaced by what's at the link now: it has no data to lose. */

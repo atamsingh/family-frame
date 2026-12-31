@@ -15,7 +15,7 @@ import type { Helpers } from "./helpers.ts";
 import type { Keys } from "./keys.ts";
 import type { Secrets } from "./secrets.ts";
 import type { Senders } from "./senders.ts";
-import { type Source, download, findSource, inLine } from "./source.ts";
+import { CHECK_MS, type Source, download, findSource, heldLink, inLine } from "./source.ts";
 import { type Stream, checkShape, mayName, plain } from "./stream.ts";
 
 const FILES = ["module.json", "icon.svg", "views.js", "server.js"] as const;
@@ -25,8 +25,6 @@ type Files = Partial<Record<FileName, string>>;
 const START_MS = 10_000;
 /** How long an assistant waits for an action. */
 const ACT_MS = 60_000;
-/** How long to remember what GitHub said, so opening Settings doesn't ask about every module again. */
-const CHECK_MS = 10 * 60_000;
 
 /** One exact copy of a module. */
 interface Copy {
@@ -220,7 +218,7 @@ async function collect(link: string, have?: string | null): Promise<Copy | null>
   let files: Files;
   if (source) {
     files = Object.fromEntries(await Promise.all(FILES.map(async (n) => [n, (await download(source, n))?.toString("utf8")] as const)));
-    if (!files["module.json"]) throw new Problem((await download(source, "theme.json")) ? "That's a theme. Add it under Look." : "There's no module.json at that link.", 404);
+    if (!files["module.json"]) throw new Problem((await download(source, "theme.json")) ? "That's a theme, not a module." : "There's no module.json at that link.", 404);
     if (!files["views.js"]) throw new Problem("There's no views.js at that link.", 404);
   } else files = await readShipped(shipped![1]);
   const manifest = parseManifest(files["module.json"]!);
@@ -233,12 +231,6 @@ const within = <T>(ms: number, run: Promise<T>, message: string) => {
   const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Error(message)), ms)));
   return Promise.race([run, late]).finally(() => clearTimeout(timer));
 };
-
-/** The link of one that was added with its version tag, without the tag. */
-function heldLink({ link, tag }: Module) {
-  const at = parseGitHub(link);
-  return at && tag && at.ref === tag ? [at.owner, at.repo, at.path].filter(Boolean).join("/") : null;
-}
 
 /**
  * An error nobody wrote for others to read: a mistake in the code, or one from the network or the database, which can have a

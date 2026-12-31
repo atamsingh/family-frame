@@ -113,6 +113,8 @@ test("what's new comes by itself, whole or not at all, and only when they want t
   const seasons = async () => ((await f.call("GET", "/api/frame")).body as FrameState).seasons!;
   put("feed");
   assert.equal((await f.call("POST", "/api/seasons", { link: link("feed") })).status, 200);
+  const dressed = (await f.call("GET", "/api/frame")).body as FrameState;
+  assert.deepEqual([dressed.theme, dressed.ownTheme], ["season:christmas", "sky"]);
   const first = await seasons();
 
   const more = [...DAYS, { id: "new-year", name: "New Year", when: "12-31 to 01-01", theme: "new-year" }];

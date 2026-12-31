@@ -190,11 +190,13 @@ npm run examples -- ../my-theme
 ```
 
 Open `http://localhost:4800`. The first time, it asks you to create an account, which stays on your computer. Then go to
-Settings, Look, Add a theme, and paste `http://localhost:4801/<your id>`. After a change, add the same link again.
+Settings, Modules, Add, and paste `http://localhost:4801/<your id>`. Then press it under Look. After a change, open Modules, where it says Update, or add the same
+link again.
 
 ## 5. Share it
 
 1. Put the folder in a **public** GitHub repo, with `theme.json` at the top. Name it `family-frame-theme-<id>`, so people
    can tell what it is, and add a README with your picture.
 2. Tag the commit with the version, like `v1.0.0`.
-3. People add it by pasting `you/your-repo`. They keep that exact version until they add it again.
+3. People add it by pasting `you/your-repo`. They keep that exact version, and Modules
+   tells them when you've tagged a newer one.

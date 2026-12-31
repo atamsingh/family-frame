@@ -113,7 +113,7 @@ export class Seasons {
     if (have?.commit && have.commit === source.commit) return null;
     const json = await download(source, "seasons.json", 1);
     if (!json) {
-      const other = (await download(source, "theme.json", 1)) ? "That's a theme. Add it under Look." : (await download(source, "module.json", 1)) ? "That's a module. Add it under Modules." : "There's no seasons.json at that link.";
+      const other = (await download(source, "theme.json", 1)) ? "That's a theme, not seasons." : (await download(source, "module.json", 1)) ? "That's a module, not seasons." : "There's no seasons.json at that link.";
       throw new Problem(other, 404);
     }
     let collection: Collection;

@@ -468,7 +468,10 @@ export interface FrameState extends Layout {
   phone: PhoneLayout | null;
   home: number;
   screensaver: ScreensaverChoice;
+  /** What the wall wears now. */
   theme: string;
+  /** The one people picked: what it wears when no season dresses it up. */
+  ownTheme: string;
   style: Style;
   people: Member[];
   /** Null until a screen has said where it is. */
@@ -512,7 +515,7 @@ export interface InstalledTheme {
   screensaver: string | null;
 }
 
-/** What's at a module's link now, when that isn't what is installed. */
+/** What's at a module's or theme's link now, when that isn't what is installed. */
 export interface Newer {
   version: string;
 }
