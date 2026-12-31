@@ -20,7 +20,7 @@ The test for anything new: would a family with no chores still need it? If not, 
 | The event stream | What a module does with an event |
 | Themes | Whether a module follows the theme |
 | Letting assistants in, and what each may do | What a module's actions do |
-| Two surfaces: Frame (`/`) and Away (`/m`) | |
+| Two surfaces: Frame (`/`) and Away (`/m`), and who may come in | |
 
 ## 2. The grid
 
@@ -71,7 +71,19 @@ full pages, are for touch.
 - **It's separate from the wall.** Until someone arranges it, it follows the wall: one tile of each module, in the same order.
 - **Everything else is a page**, the module's `away` or else its `full`. The phone's own way back goes to the home page.
 - **It's always one person's.** Modules that ask who's there get whoever signed in. Nothing closes by itself and there's no screensaver.
-- There's one home page for now, because there's one login. Links that let someone else's phone in, with only some of the pages, come later.
+
+**Someone else's phone comes in with a link**, made in Settings under Phones. There's no account and no password.
+
+- A link belongs to someone in the family, and opens the modules that were ticked for it. One with a private action, like a camera, isn't
+  ticked until someone does it, and modules added later aren't included.
+- **The server decides, not the page.** A phone gets the frame with only its own modules in it, their files and their requests, and changes in them
+  as they happen. Everything else is refused, so what's added to the rails later is closed until it's opened on purpose (`visitors` in `src/server/app.ts`).
+- With a module, it can do what anyone can on that module's page. The frame doesn't open a setup screen for it, and tells the module's server half
+  that a request came from a phone with a link, so the module can refuse what belongs to its setup.
+- **The link is `/p/` and a secret, and works until it's replaced or removed**, which takes effect right away. It can be opened again on purpose: an
+  iPhone starts an app from its home screen without the browser's cookies, so it comes in again each time. Only a hash is kept, so the link is shown once.
+- Its home page follows the owner's, with only its own modules, until it gets one of its own in the same builder.
+- The secret takes the session's place in the cookie, so a browser is either signed in or someone's phone. One that's signed in is asked first.
 
 ### Back to the wall
 
@@ -489,7 +501,6 @@ phone's Shortcut with a photo. The rails don't know what a photo is for: they gi
 
 ## 9. What's next
 
-- **More phones.** Links that let someone else's phone in, with only some of the pages.
 - **A simple install at home**, with the same container.
 
 Not planned yet: access switches, sandboxing, a module directory, signing in with Google, password resets.

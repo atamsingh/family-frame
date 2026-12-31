@@ -170,6 +170,17 @@ const MIGRATIONS = [
      -- As base64, by where they are in the collection.
      files jsonb NOT NULL
    );`,
+  // Phones that come in with a link instead of a login: whose they are, the modules they see, and their own home page if they have one.
+  `CREATE TABLE phones (
+     id text PRIMARY KEY,
+     name text NOT NULL,
+     person_id uuid NOT NULL REFERENCES people ON DELETE CASCADE,
+     hash text NOT NULL UNIQUE,
+     pages jsonb NOT NULL,
+     home jsonb,
+     used_at timestamptz,
+     created_at timestamptz NOT NULL DEFAULT now()
+   );`,
 ];
 
 /**

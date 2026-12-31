@@ -20,8 +20,8 @@ export function useScreen() {
   return screen;
 }
 
-/** Everything about the frame, kept up to date, and its theme on the page. */
-export function useFrame(onSignedOut: () => void) {
+/** Everything about the frame, kept up to date, and its theme on the page. A phone with a link can't change any of it. */
+export function useFrame(onSignedOut: () => void, linked = false) {
   const [frame, setFrame] = useState<FrameState | null>(null);
   const [online, setOnline] = useState(true);
   useFonts(frame?.themes);
@@ -54,7 +54,7 @@ export function useFrame(onSignedOut: () => void) {
 
   // A frame from before the family had a time zone gets this screen's.
   useEffect(() => {
-    if (frame?.timezone === null) void api("PUT", "/api/timezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, first: true }).catch(() => {});
+    if (frame?.timezone === null && !linked) void api("PUT", "/api/timezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, first: true }).catch(() => {});
   }, [frame?.timezone]);
 
   return { frame, online, look };

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { FrameState, Newer } from "../contract.ts";
+import type { FrameState, LinkedPhone, Newer } from "../contract.ts";
 import { setupView } from "../layout.ts";
 import { type Worn, pageVars } from "../themes.ts";
 import { type ApiError, api } from "./api.ts";
@@ -9,10 +9,14 @@ import { type KeyList, KeysPage } from "./KeysPage.tsx";
 import { ModulePage } from "./ModulePage.tsx";
 import { isWaiting } from "./Needs.tsx";
 import { AddLink, Icon, ModuleIcon, Page, useWork } from "./parts.tsx";
+import { PhonesPage } from "./PhonesPage.tsx";
 import { ScreensaverPage } from "./ScreensaverPage.tsx";
 import { SeasonsPage } from "./SeasonsPage.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 import { ThemesPage } from "./ThemesPage.tsx";
+
+/** The wall, one's own phone, or someone else's. */
+export type Arranged = "wall" | "phone" | LinkedPhone;
 
 interface Props {
   frame: FrameState;
@@ -20,18 +24,20 @@ interface Props {
   person: { id: string; name: string };
   /** Opened by a module, to set itself up, and the way back to where that was. */
   start?: { module: string; back: string; onBack(): void };
-  onArrange(what: "wall" | "phone"): void;
+  onArrange(what: Arranged): void;
+  /** The page it opens on. */
+  first?: Tab;
   /** Where closing goes. */
   home?: string;
   onClose(): void;
   onSignedOut(): void;
 }
 
-type Tab = "modules" | "themes" | "seasons" | "screensaver" | "keys" | "assistants" | "family";
+type Tab = "modules" | "themes" | "seasons" | "screensaver" | "keys" | "assistants" | "phones" | "family";
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
-export function Settings({ frame, look, person, start, home = "the wall", onArrange, onClose, onSignedOut }: Props) {
-  const [tab, setTab] = useState<Tab>("modules");
+export function Settings({ frame, look, person, start, home = "the wall", first = "modules", onArrange, onClose, onSignedOut }: Props) {
+  const [tab, setTab] = useState<Tab>(first);
   /** The module whose page is open. */
   const [about, setAbout] = useState<string | null>(start?.module ?? null);
   /** Whether that's its setup screen, and if so, whether going back leaves Settings. */
@@ -105,6 +111,7 @@ export function Settings({ frame, look, person, start, home = "the wall", onArra
         <button aria-current={tab === "screensaver" ? "page" : undefined} onClick={() => go("screensaver")}><Icon name="moon" /> Screensaver</button>
         <button aria-current={tab === "keys" ? "page" : undefined} onClick={() => go("keys")}><Icon name="key" /> Keys</button>
         <button aria-current={tab === "assistants" ? "page" : undefined} onClick={() => go("assistants")}><Icon name="assistant" /> Assistants</button>
+        <button aria-current={tab === "phones" ? "page" : undefined} onClick={() => go("phones")}><Icon name="phones" /> Phones</button>
         <button aria-current={tab === "family" ? "page" : undefined} onClick={() => go("family")}><Icon name="person" /> Family</button>
       </nav>
       <main key={page} ref={main}>
@@ -157,6 +164,8 @@ export function Settings({ frame, look, person, start, home = "the wall", onArra
           <KeysPage list={keys} modules={frame.modules} back={asking?.name} onBack={asking && (() => setTab("modules"))} onChanged={loadKeys} />
         ) : tab === "assistants" ? (
           <AssistantsPage modules={frame.modules} />
+        ) : tab === "phones" ? (
+          <PhonesPage frame={frame} me={person.id} onArrange={onArrange} />
         ) : (
           <FamilyPage frame={frame} person={person} onSignedOut={onSignedOut} />
         )}

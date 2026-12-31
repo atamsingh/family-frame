@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { InstalledModule } from "../contract.ts";
+import type { InstalledModule, LinkedPhone } from "../contract.ts";
 import { PHONE, boxOf, closeUp, isPlaced, onBar, phoneOf, phoneView, setupView } from "../layout.ts";
 import { pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
@@ -18,13 +18,24 @@ const EDGE = 8, BAR = 62, WIDEST = 520;
 
 /**
  * The frame on someone's own phone, at /m: a home page they arrange like the wall, and every module's full page behind
- * an icon on the bar. A page has the phone's own cells, so text is as large as in a tile.
+ * an icon on the bar. A page has the phone's own cells, so text is as large as in a tile. With `linked`, it's someone who came in with a
+ * link: the server gives them only their pages, and there's no Settings.
  */
-export function Phone({ person, onSignedOut }: { person: { id: string; name: string }; onSignedOut(): void }) {
+export function Phone({ person, linked = false, onSignedOut }: { person: { id: string; name: string }; linked?: boolean; onSignedOut(): void }) {
   // Before anything on it can ask who's there.
   useMemo(() => setOwner(person.id), [person.id]);
-  const { frame, online, look } = useFrame(onSignedOut);
-  const [open, setOpenOnly] = usePages((page) => page === WALL || page === HOME);
+  const { frame, online, look } = useFrame(onSignedOut, linked);
+  const [at, setOpenOnly] = usePages((page) => !linked && (page === WALL || page === HOME));
+  // The address could say anything.
+  const open = linked && at?.startsWith(":") ? null : at;
+  /** Someone else's phone that's being arranged, and then where Settings goes back to. */
+  const [theirs, setTheirs] = useState<LinkedPhone>();
+  /** Shown for a moment, over the page. */
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = note && setTimeout(() => setNote(null), 4000);
+    return () => clearTimeout(timer || undefined);
+  }, [note]);
   /** The tile that opened it, if one did, and what that gave to the page. */
   const [opener, setOpener] = useState<string | null>(null);
   const handed = useRef<unknown>(null);
@@ -71,8 +82,8 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const close = () => setOpen(null);
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...(comeBack.current ?? { back: "Home", onBack: close }) } : undefined;
-  if (open === SETTINGS || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" onArrange={(what) => setOpen(what === "phone" ? HOME : WALL, SETTINGS)} onClose={close} onSignedOut={onSignedOut} />;
-  if (open === WALL || open === HOME) return <Builder key={open} phone={open === HOME} frame={frame} look={look} back={opener === SETTINGS ? "settings" : "home"} onDone={() => setOpen(opener === SETTINGS ? SETTINGS : null)} />;
+  if (open === SETTINGS || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" first={theirs && "phones"} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? WALL : HOME, SETTINGS); }} onClose={() => { setTheirs(undefined); close(); }} onSignedOut={onSignedOut} />;
+  if (open === WALL || open === HOME) return <Builder key={open} phone={open === HOME} theirs={open === HOME ? theirs : undefined} frame={frame} look={look} back={opener === SETTINGS ? "settings" : "home"} onDone={() => setOpen(opener === SETTINGS ? SETTINGS : null)} />;
 
   const mine = phoneOf(frame);
   const byId = new Map(frame.modules.map((m) => [m.id, m]));
@@ -85,6 +96,7 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
   /** A page is there again afterwards, as it was. */
   const openSetup = (m: InstalledModule, page = false) => {
     if (!setupView(m)) return;
+    if (linked) return setNote(`Ask ${frame.people.find((p) => p.signsIn)?.name ?? "whoever looks after the frame"} to set that up.`);
     const [tile, given] = [opener, handed.current];
     comeBack.current = page ? { back: m.name, onBack: () => setOpen(m.id, tile, given) } : { back: "Home", onBack: close };
     setOpen(SETUP + m.id);
@@ -109,8 +121,8 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
         </div>
         {tiles.length === 0 && (
           <div class="empty">
-            <h1>Your home page is empty</h1>
-            <button class="primary" onClick={() => setOpen(HOME)}>Arrange it</button>
+            <h1>{linked && !frame.modules.length ? "Nothing to open here yet" : "Your home page is empty"}</h1>
+            {!linked && <button class="primary" onClick={() => setOpen(HOME)}>Arrange it</button>}
           </div>
         )}
       </main>
@@ -124,7 +136,7 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
         </div>
       )}
 
-      {!online && <p class="offline" role="status">Reconnecting…</p>}
+      {(!online || note) && <p class="offline" role="status">{online ? note : "Reconnecting…"}</p>}
       <nav class="bar" aria-label="Pages" inert={filling} style={tileVars({ ...look, cards: undefined })}>
         <button aria-current={!page ? "page" : undefined} aria-label="Home" onClick={close}>
           <svg viewBox="0 0 24 24"><path d="M12 3.200L3 11v9.500h6.500V14h5v6.500H21V11z" /></svg>
@@ -134,9 +146,11 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
             <button key={m.id} aria-current={open === m.id ? "page" : undefined} aria-label={m.name} onClick={() => setOpen(m.id)}><ModuleIcon module={m} /></button>
           ))}
         </div>
-        <button aria-label="Settings" onClick={() => setOpen(SETTINGS)}>
-          <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-        </button>
+        {!linked && (
+          <button aria-label="Settings" onClick={() => setOpen(SETTINGS)}>
+            <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </button>
+        )}
       </nav>
       <WhoDialog people={frame.people} />
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { InstalledModule } from "../contract.ts";
+import type { InstalledModule, LinkedPhone } from "../contract.ts";
 import { boxOf, fitGrid, fullView, gridFor, isPlaced, onBar, screensaverOf, setupView, wallFor } from "../layout.ts";
 import { AS_IT_IS, pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
@@ -26,6 +26,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   /** What that tile gave to the page, and whether the page asked to stay. */
   const handed = useRef<unknown>(null);
   const staying = useRef(false);
+  /** Someone else's phone that's being arranged, and then where Settings goes back to. */
+  const [theirs, setTheirs] = useState<LinkedPhone>();
   /** A full page that has the whole screen, bar and all. */
   const [filling, setFilling] = useState(false);
   const setOpen = (page: string | null, tile: string | null = null, given: unknown = null) => {
@@ -73,8 +75,8 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...comeBack.current } : undefined;
-  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} onArrange={(what) => setOpen(what === "phone" ? PHONE : "builder", "settings")} onClose={() => setOpen(null)} onSignedOut={onSignedOut} />;
-  if (open === "builder" || open === PHONE) return <Builder key={open} phone={open === PHONE} frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
+  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} first={theirs && "phones"} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? "builder" : PHONE, "settings"); }} onClose={() => { setTheirs(undefined); setOpen(null); }} onSignedOut={onSignedOut} />;
+  if (open === "builder" || open === PHONE) return <Builder key={open} phone={open === PHONE} theirs={open === PHONE ? theirs : undefined} frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;
   const { cols, rows, bar } = wallFor(frame);

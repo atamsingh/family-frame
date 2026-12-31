@@ -23,6 +23,12 @@ const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX
 const isBar = (b: any): b is Bar => SIDES.includes(b?.side) && isIds(b.order) && isIds(b.hidden);
 const cleanBar = (b: Bar): Bar => ({ side: b.side, order: [...new Set(b.order)], hidden: [...new Set(b.hidden)] });
 
+const fit = (m: InstalledModule, tiles: Tile[], shape: { cols: number; rows: number }) => settle(tiles.map((t) => {
+  const view = t.module === m.id && m.views.find((v) => v.id === t.view);
+  return view && !hasSize(view, t.size) ? { ...t, size: nearestSize(view, parseSize(t.size)!) ?? t.size } : t;
+}), shape);
+export const fitPhone = (m: InstalledModule, phone: PhoneLayout): PhoneLayout => ({ ...phone, tiles: fit(m, phone.tiles, PHONE) });
+
 /** Everything about how the wall looks: which tiles are where, on what grid, in which theme. */
 export class Wall {
   private constructor(private db: Db, private now: Settings) {}
@@ -123,11 +129,7 @@ export class Wall {
    */
   async refit(m: InstalledModule) {
     const { phone } = this.now;
-    const fit = (tiles: Tile[], shape: { cols: number; rows: number }) => settle(tiles.map((t) => {
-      const view = t.module === m.id && m.views.find((v) => v.id === t.view);
-      return view && !hasSize(view, t.size) ? { ...t, size: nearestSize(view, parseSize(t.size)!) ?? t.size } : t;
-    }), shape);
-    await this.save({ tiles: fit(this.now.tiles, this.shape), ...(phone && { phone: { ...phone, tiles: fit(phone.tiles, PHONE) } }) });
+    await this.save({ tiles: fit(m, this.now.tiles, this.shape), ...(phone && { phone: fitPhone(m, phone) }) });
   }
 
   async setLayout(want: Record<string, unknown>, modules: InstalledModule[]) {
@@ -142,9 +144,12 @@ export class Wall {
   }
 
   /** What's on a phone's home page. */
-  async setPhone({ tiles, bar }: Record<string, unknown>, modules: InstalledModule[]) {
+  async setPhone(want: Record<string, unknown>, modules: InstalledModule[]) {
+    await this.save({ phone: this.readPhone(want, modules) });
+  }
+  readPhone({ tiles, bar }: Record<string, unknown>, modules: InstalledModule[]): PhoneLayout {
     if (!isBar(bar)) throw new Problem("That icon bar doesn't add up. Reload and try again.");
-    await this.save({ phone: { tiles: this.check(tiles, PHONE, modules), bar: { ...cleanBar(bar), side: "bottom" } } });
+    return { tiles: this.check(tiles, PHONE, modules), bar: { ...cleanBar(bar), side: "bottom" } };
   }
 
   /** The tiles someone arranged, if they're all right for that much room. */

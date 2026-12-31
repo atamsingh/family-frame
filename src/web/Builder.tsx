@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, TEXT, type Tile, type ViewDef } from "../contract.ts";
-import { PHONE, addView, arrange as arrangeWall, arrangePhone, boxOf, closeUp, hasSize, isPlaced, nearestSize, onBar, parseSize, phoneOf, phoneView, rangeOf, settle, setupView, tileSizes, wallFor, type Placed } from "../layout.ts";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { type FrameState, type InstalledModule, type Layout, type LinkedPhone, type SettingValue, type SettingValues, type Size, TEXT, type Tile, type ViewDef } from "../contract.ts";
+import { PHONE, addView, arrange as arrangeWall, arrangePhone, boxOf, closeUp, hasSize, homeFor, isPlaced, nearestSize, onBar, parseSize, phoneOf, phoneView, rangeOf, settle, setupView, tileSizes, wallFor, type Placed } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { type Worn, pageVars, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
@@ -67,8 +67,22 @@ const PHONE_CELL = 66, PHONE_SHAPE = 2;
 /** How close to the edge of a phone's home page a tile is dragged to scroll it. */
 const NEAR = 36;
 
-/** Arranges the wall, or with `phone`, a phone's home page. `back` is where it goes when it's done, for its button. */
-export function Builder({ frame, look, back, phone = false, onDone }: { frame: FrameState; look: Worn; back: string; phone?: boolean; onDone(): void }) {
+interface Arranging {
+  frame: FrameState;
+  look: Worn;
+  /** Where it goes when it's done, for its button. */
+  back: string;
+  /** A phone's home page instead of the wall. */
+  phone?: boolean;
+  /** Whose, when it's a phone with a link. */
+  theirs?: LinkedPhone;
+  onDone(): void;
+}
+
+/** Arranges the wall or a phone's home page. */
+export function Builder({ frame: all, look, back, phone = false, theirs, onDone }: Arranging) {
+  // A phone with a link has only its own modules to choose from.
+  const frame = useMemo(() => (theirs ? { ...all, modules: all.modules.filter((m) => theirs.pages.includes(m.id)), phone: homeFor(theirs, all) } : all), [all, theirs]);
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
   const [draft, setDraft] = useState<Layout>(() => {
     const { bar, tiles } = phone ? phoneOf(frame) : frame;
@@ -217,7 +231,7 @@ export function Builder({ frame, look, back, phone = false, onDone }: { frame: F
   const save = async () => {
     setSaving(true);
     try {
-      await (phone ? api("PUT", "/api/phone", { tiles: draft.tiles, bar: draft.bar }) : api("PUT", "/api/layout", draft));
+      await (phone ? api("PUT", theirs ? `/api/phones/${theirs.id}/home` : "/api/phone", { tiles: draft.tiles, bar: draft.bar }) : api("PUT", "/api/layout", draft));
       onDone();
     } catch (e) {
       setMessage((e as Error).message);
@@ -319,7 +333,7 @@ export function Builder({ frame, look, back, phone = false, onDone }: { frame: F
                 <TileSettings key={pickedTile.id} module={pickedModule.id} tile={pickedTile.id} defs={pickedSettings} values={fillSettings(pickedSettings, pickedTile.settings)} onChange={(id, v) => setSetting(pickedTile, id, v)} />
               </section>
             )}
-            {setupView(pickedModule) && (
+            {!theirs && setupView(pickedModule) && (
               <section>
                 <h3>For all of {pickedModule.name}</h3>
                 <button class="quiet onward" onClick={() => setSettingUp(pickedModule.id)}>Set up {pickedModule.name} <Icon name="next" /></button>
@@ -351,7 +365,7 @@ export function Builder({ frame, look, back, phone = false, onDone }: { frame: F
         ) : (
           <>
             <section>
-              <h2>{phone ? "Add to the home page" : "Add to the wall"}</h2>
+              <h2>{theirs ? `Add to ${theirs.name}` : phone ? "Add to the home page" : "Add to the wall"}</h2>
               <p class="hint">Press a view to add it. {phone ? "Press a tile to change it, then drag it to move it. The page scrolls, so there's always room below." : "Drag tiles to move them, and press one to change it."}</p>
               <Library modules={frame.modules} look={look} shape={shape} verb="Add" onPick={add} />
             </section>
@@ -382,7 +396,7 @@ export function Builder({ frame, look, back, phone = false, onDone }: { frame: F
               <p class="hint">{phone ? "Hide" : "Move it, hide"} icons you don't need, or change their order.</p>
               <button class="quiet" onClick={() => setPicked("bar")}>Change the icon bar</button>
             </section>
-            {phone && (
+            {phone && !theirs && (
               <section>
                 <h2>On your phone</h2>
                 <p class="hint">Open <b>{location.host}/m</b> in its browser and sign in. To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu.</p>

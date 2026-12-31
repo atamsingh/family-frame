@@ -142,6 +142,8 @@ bottom, which opens your full page. You don't need anything special for either:
 - **It's someone's own.** `frame.who()` answers with whose phone it is, without asking. Nothing goes back to the wall or home by itself, so don't close your page on a timer either: someone may be shopping with it.
 - **The keyboard covers the lower half.** Keep a field at the top, or in a part that scrolls. Letters in a field under 16px make an iPhone zoom in.
 - **Don't say "the wall" where it could be a phone.** "Press this tile while arranging" is right on both.
+- **It may be someone without an account.** The family can send a link that opens only some modules. There, `frame.openSetup()` says who to ask instead of
+  opening anything, and your server half can [tell](reference.md#in-the-server-half). Refuse what belongs to your setup, like adding an account or a private link.
 - **Leave swipes from the edges alone.** The phone uses them to go back, and that closes your page.
 
 If a phone needs a different page, give a view the size `away`. The phone uses that one instead of `full`. One view can have both,

@@ -11,6 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -50,6 +51,18 @@ app.get("/connect", async (c, next) => {
 }, serveStatic({ path: here("../../dist/index.html") }));
 // The same app, drawn for a phone, with what a phone needs to keep it on its home screen.
 app.get("/m", serveStatic({ path: here("../../dist/phone.html") }));
+// Someone else's phone, with a link. What's in the address is a secret, so no other site gets to see it. An app kept on a home screen
+// starts at the same address, because an iPhone doesn't give it the browser's cookies.
+const built = (name: string) => readFile(here(`../../dist/${name}`), "utf8");
+app.use("/p/*", async (c, next) => {
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("X-Robots-Tag", "noindex");
+  c.header("X-Frame-Options", "DENY");
+  await next();
+});
+app.get("/p/:key{\\w+}", async (c) => c.html((await built("phone.html")).replace("/phone.webmanifest", `/p/${c.req.param("key")}/app.webmanifest`)));
+app.get("/p/:key{\\w+}/app.webmanifest", async (c) => c.json({ ...JSON.parse(await built("phone.webmanifest")), start_url: `/p/${c.req.param("key")}` }, 200, { "Content-Type": "application/manifest+json" }));
 app.use("*", serveStatic({ root: here("../../dist") }));
 
 const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`family frame: http://localhost:${port}`));

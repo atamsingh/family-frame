@@ -15,16 +15,17 @@ import { Helpers } from "./helpers.ts";
 import { Keys } from "./keys.ts";
 import { Modules } from "./modules.ts";
 import { readParcel } from "./parcel.ts";
+import { Phones, forPhone } from "./phones.ts";
 import { Senders } from "./senders.ts";
 import { Stream } from "./stream.ts";
 import { PLAIN } from "../themes.ts";
 import { Themes } from "./themes.ts";
 import { Secrets } from "./secrets.ts";
 import { Vault } from "./vault.ts";
-import { SEASONS, screensavers } from "../layout.ts";
+import { SEASONS, homeFor, screensavers } from "../layout.ts";
 import { Seasons } from "./seasons.ts";
 import { dateIn } from "../seasons.ts";
-import { Wall } from "./wall.ts";
+import { Wall, fitPhone } from "./wall.ts";
 
 /** Browsers share cookies between ports, so a second frame on one computer needs a name of its own. */
 const cookieFor = (c: Context) => {
@@ -68,6 +69,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
   };
   setInterval(() => void minute().catch((e) => console.error("seasons:", e)), 60_000).unref();
   const access = await Access.open(db);
+  const phones = await Phones.open(db);
   const connect = new Connect(access);
   const installed = (id: string) => modules.list().find((m) => m.id === id)!;
 
@@ -109,6 +111,18 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     return letIn(c, token);
   });
   app.post("/api/sign-in", async (c) => letIn(c, await accounts.signIn(await body(c))));
+  // A phone with a link. Its key takes the place of a session in the same cookie, so a browser is only ever one of the two.
+  app.post("/api/join", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const { key, instead } = await body(c);
+    const phone = phones.enter(key), token = getCookie(c, cookieFor(c)), here = accounts.personFor(token);
+    if (!phone) throw new Problem("This link doesn't work any more. Ask for a new one.", 401);
+    const person = accounts.list().find((p) => p.id === phone.person)!;
+    if (here && !instead) return c.json({ here, person }, 409);
+    if (here) await accounts.signOut(token!);
+    letIn(c, key as string);
+    return c.json({ person });
+  });
 
   // Helpers aren't people: each has a secret that opens only its own line.
   app.get("/helpers/:module/:helper", async (c) => {
@@ -171,23 +185,35 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
   app.post("/in/*", receive);
   app.post("/:path", (c, next) => (modules.addressAt(c.req.path) ? receive(c) : next()));
 
-  // Everything else needs a signed-in person.
-  const signedIn = async (c: Context, next: () => Promise<void>) => {
-    if (!accounts.personFor(getCookie(c, cookieFor(c)))) throw new Problem("Sign in first.", 401);
+  // Everything else needs a signed-in person, or a phone with a link, which gets only what's named here for it.
+  const phoneIn = (c: Context) => phones.enter(getCookie(c, cookieFor(c)));
+  const visitors = (allowed: (c: Context, pages: string[]) => boolean) => async (c: Context, next: () => Promise<void>) => {
+    if (!accounts.personFor(getCookie(c, cookieFor(c)))) {
+      const phone = phoneIn(c);
+      if (!phone) throw new Problem("Sign in first.", 401);
+      if (!allowed(c, phone.pages)) throw new Problem("This phone can't open that.", 403);
+    }
     await next();
   };
-  app.use("/api/*", signedIn);
-  app.use("/modules/*", signedIn);
-  app.use("/module-files/*", signedIn);
-  app.use("/theme-files/*", signedIn);
-  app.use("/season-files/*", signedIn);
+  app.use("/api/*", visitors((c) => c.req.method === "GET" && ["/api/frame", "/api/live"].includes(c.req.path)));
+  for (const path of ["/modules/:id/*", "/module-files/:id/*"]) app.use(path, visitors((c, pages) => pages.includes(c.req.param("id") ?? "")));
+  for (const path of ["/theme-files/*", "/season-files/*"]) app.use(path, visitors(() => true));
 
   app.post("/api/sign-out", async (c) => {
     await accounts.signOut(getCookie(c, cookieFor(c))!);
     deleteCookie(c, cookieFor(c), { path: "/" });
     return c.json({ ok: true });
   });
-  app.get("/api/frame", (c) => c.json({ ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), ...dressed(), availableThemes: themes.available() } satisfies FrameState));
+  app.get("/api/frame", (c) => {
+    const all = { ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), ...dressed(), availableThemes: themes.available() } satisfies FrameState;
+    if (accounts.personFor(getCookie(c, cookieFor(c)))) return c.json(all);
+    const phone = phoneIn(c)!, home = homeFor(phone, all);
+    phones.seen(phone.id);
+    return c.json({
+      ...all, phone: home, tiles: all.tiles.filter((t) => phone.pages.includes(t.module)), bar: home.bar, modules: all.modules.filter((m) => phone.pages.includes(m.id)).map(forPhone), available: [], availableThemes: [],
+      screensaver: { chosen: null, after: 0, settings: {} },
+    } satisfies FrameState);
+  });
   /** Any module may show people or go by the day: screens draw all their views again once they have the change. */
   const familyChanged = (c: Context) => {
     tell({ what: "frame" });
@@ -195,7 +221,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
   };
   app.post("/api/people", async (c) => (await accounts.add(await body(c)), familyChanged(c)));
   app.put("/api/people/:id", async (c) => (await accounts.change(c.req.param("id"), await body(c)), familyChanged(c)));
-  app.delete("/api/people/:id", async (c) => (await accounts.remove(c.req.param("id")), familyChanged(c)));
+  app.delete("/api/people/:id", async (c) => (await accounts.remove(c.req.param("id")), phones.leave(c.req.param("id")), familyChanged(c)));
   app.put("/api/timezone", async (c) => {
     const { timezone, first } = await body(c);
     // A screen's guess, for a frame from before it had one. Never replaces what someone chose.
@@ -279,6 +305,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     const id = await modules.install(linkIn(await body(c), "Paste a module's link."));
     const before = had.has(id);
     await (before ? wall.refit(installed(id)) : wall.show(installed(id)));
+    await phones.refit((home) => fitPhone(installed(id), home));
     if (!before) await wall.offer(id, savers());
     tell({ what: "frame" });
     return c.json({ id });
@@ -287,6 +314,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
   app.get("/api/updates", async (c) => c.json(await modules.newer()));
   const changed = async (c: Context, id: string) => {
     await wall.refit(installed(id));
+    await phones.refit((home) => fitPhone(installed(id), home));
     tell({ what: "frame" });
     return c.json({ ok: true });
   };
@@ -335,6 +363,23 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
   app.put("/api/modules/:id/senders/:sender", async (c) => (await senders.change(c.req.param("id"), c.req.param("sender"), await body(c)), ok(c)));
   app.delete("/api/modules/:id/senders/:sender", async (c) => (await senders.remove(c.req.param("id"), c.req.param("sender")), ok(c)));
 
+  // Phones with a link. What's in one is only in the answer to making it.
+  const linkTo = (c: Context, { id, key }: { id: string; key: string }) => {
+    tell({ what: "frame" });
+    c.header("Cache-Control", "no-store");
+    return c.json({ id, link: `${origin(c)}/p/${key}` });
+  };
+  app.get("/api/phones", (c) => c.json(phones.list()));
+  app.post("/api/phones", async (c) => linkTo(c, await phones.make(await body(c), accounts.list())));
+  app.post("/api/phones/:id/link", async (c) => linkTo(c, { id: c.req.param("id"), ...(await phones.renew(c.req.param("id"))) }));
+  app.put("/api/phones/:id", async (c) => (await phones.change(c.req.param("id"), await body(c), accounts.list()), ok(c)));
+  app.put("/api/phones/:id/home", async (c) => {
+    const { pages } = phones.find(c.req.param("id"));
+    await phones.arrange(c.req.param("id"), wall.readPhone(await body(c), modules.list().filter((m) => pages.includes(m.id))));
+    return ok(c);
+  });
+  app.delete("/api/phones/:id", async (c) => (await phones.remove(c.req.param("id")), ok(c)));
+
   // Assistants: their keys, and the page where an app asks for one.
   app.get("/api/access", (c) => c.json(access.list()));
   app.post("/api/access", async (c) => {
@@ -363,7 +408,12 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
 
   app.get("/api/live", (c) =>
     streamSSE(c, async (s) => {
-      const send = (n: Notice) => void s.writeSSE({ data: JSON.stringify(n) });
+      const [person, token] = [accounts.personFor(getCookie(c, cookieFor(c))), getCookie(c, cookieFor(c))];
+      const send = (n: Notice) => {
+        // A phone hears about its own modules only. One whose link stopped working loads the frame, and is told so there.
+        if (!person && n.what === "refresh" && !phones.enter(token)?.pages.includes(n.module)) return;
+        void s.writeSSE({ data: JSON.stringify(n) });
+      };
       screens.on("notice", send);
       s.onAbort(() => void screens.off("notice", send));
       // Which build this server hands out: a screen left open on an older one reloads itself.
@@ -411,6 +461,9 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     const to = new URL(from.pathname.slice(`/modules/${id}`.length) + from.search, "http://module");
     const headers = new Headers(c.req.raw.headers);
     headers.delete("cookie"); // the person's session is not the module's business
+    headers.delete("x-frame-link");
+    // So a module can keep its setup to people who sign in. Nothing outside the rails can set it or take it off.
+    if (!accounts.personFor(getCookie(c, cookieFor(c)))) headers.set("x-frame-link", "phone");
     const hasBody = c.req.method !== "GET" && c.req.method !== "HEAD";
     const answer = await modules.fetch(id, new Request(to, { method: c.req.method, headers, body: hasBody ? await c.req.arrayBuffer() : undefined }));
     const out = new Response(answer.body, answer);

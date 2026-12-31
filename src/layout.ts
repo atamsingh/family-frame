@@ -1,4 +1,4 @@
-import type { Bar, Density, FrameState, InstalledModule, Layout, PhoneLayout, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
+import type { Bar, Density, FrameState, InstalledModule, Layout, LinkedPhone, PhoneLayout, SettingValues, Size, Tile, ViewDef } from "./contract.ts";
 
 export interface Grid {
   cols: number;
@@ -242,6 +242,12 @@ export function arrangePhone(tiles: Tile[], want: Placed): Tile[] | null {
   const next = tiles.map((t) => (t.id === want.id ? moved : t));
   const made = closeUp(next, [...others.filter(comesFirst), moved, ...others.filter((t) => !comesFirst(t))]);
   return made.some((t) => isPlaced(t) && t.y + boxOf(t).h > PHONE.rows) ? null : made;
+}
+
+/** The home page of a phone with a link: its own, or else the owner's, with only the modules it can open. All of those are on its bar. */
+export function homeFor({ home, pages }: Pick<LinkedPhone, "home" | "pages">, frame: Pick<FrameState, "phone" | "tiles" | "bar" | "modules">): PhoneLayout {
+  const { tiles, bar } = home ?? phoneOf(frame), mine = (id: string) => pages.includes(id);
+  return { tiles: closeUp(tiles.filter((t) => mine(t.module))), bar: { ...bar, order: bar.order.filter(mine), hidden: home ? bar.hidden.filter(mine) : [] } };
 }
 
 /** What's on a phone's home page: what someone arranged, or until then one tile of each module on the wall, in the same order. */

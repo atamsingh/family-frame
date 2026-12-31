@@ -60,8 +60,13 @@ Open your frame's address with `/m` at the end on your phone, and sign in. You g
 module's page behind an icon at the bottom. Arrange it in Settings under Arrange the phone, on a computer or on the phone. Until
 you do, it shows what's on the wall. The wall doesn't change.
 
-To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu. Everyone who signs in
-uses the same account and can open Settings, so for now it's for whoever looks after the frame.
+To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu.
+
+## On other people's phones
+
+In Settings, open Phones, press Add someone's phone, choose whose it is and what it can open, and send them the link. They don't need an
+account. They can use those pages fully, and nothing else. Whoever has the link can open them, so send it only to that person. You can change
+what it opens, make a new link, or remove it at any time, and the old one stops working right away.
 
 ## Your family
 

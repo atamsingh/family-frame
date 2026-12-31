@@ -483,6 +483,20 @@ export interface FrameState extends Layout {
   seasons: Seasons | null;
 }
 
+/** Someone's phone that comes in with a link instead of a login. The link is only shown when it's made. */
+export interface LinkedPhone {
+  id: string;
+  name: string;
+  /** Whose it is. */
+  person: string;
+  /** The modules it can open, by id. Ones that are added later aren't included. */
+  pages: string[];
+  /** Null until someone arranges it: it follows the owner's own phone then (`homeFor` in layout.ts). */
+  home: PhoneLayout | null;
+  /** About when it was last used. */
+  used: string | null;
+}
+
 export interface InstalledTheme {
   id: string;
   name: string;
