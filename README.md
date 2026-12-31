@@ -100,3 +100,7 @@ copy.
 `npm run dev` restarts the server when its code changes; for changes in `src/web`, run `npm run build` and reload.
 `npm test` and `npm run typecheck` check everything. Set `TEST_DATABASE_URL` to run the tests on a real Postgres; each
 test makes its own database there.
+
+## Licence
+
+[MIT](LICENSE). Modules and themes have their own.
