@@ -372,7 +372,13 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .phone > .offline { position: absolute; z-index: 2; bottom: calc(var(--bar-height) + 6px); left: 50%; translate: -50%; padding: 0.3em 0.9em; border-radius: 2em; background: var(--card); box-shadow: 0 2px 12px rgb(0 0 0 / 0.3); }
 /* An app of its own reaches down to the phone's home bar. */
 @media (display-mode: standalone) { [data-on="phone"] #app { padding-bottom: 14px; } }
-[data-on="phone"] :is(html, body) { overscroll-behavior: none; }
+[data-on="phone"], [data-on="phone"] body { overscroll-behavior: none; }
+/* Safari slides a whole page around, and hides its own bars, even when there's nothing to scroll. Only what's inside may scroll. */
+[data-on="phone"] body { position: fixed; inset: 0; height: auto; touch-action: manipulation; }
+[data-on="phone"] { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* What it says while arranging lies over the page, which would jump down otherwise. */
+[data-on="phone"] .builder > header { position: relative; }
+[data-on="phone"] .builder > header .gap:not(:empty) { position: absolute; z-index: 4; inset: calc(100% + 8px) 0.8em auto; padding: 0.6em 0.9em; border-radius: 0.6em; background: var(--field); box-shadow: 0 0 0 2px var(--line), 0 4px 16px rgb(0 0 0 / 0.35); pointer-events: none; }
 
 /* Arranging it: a phone's shape, with a page that scrolls behind the icon bar. */
 .canvas.on-phone { border-radius: calc(var(--cell) * 0.35); overflow: hidden; box-shadow: 0 0 0 3px var(--line); touch-action: auto; }

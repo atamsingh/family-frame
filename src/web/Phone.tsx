@@ -41,9 +41,10 @@ export function Phone({ person, onSignedOut }: { person: { id: string; name: str
   const screen = useScreen();
   const width = Math.min(screen.w, WIDEST);
   const cell = Math.max(1, Math.floor((width - 2 * EDGE) / PHONE.cols));
-  // A keyboard can make the page shorter for a moment. Drawing it again for that would lose what's being typed.
+  // A keyboard or the browser's own bars can make the page shorter or taller. A page that's open isn't drawn again for that: it
+  // would jump, and lose what's being typed.
   const tallest = useRef({ w: 0, h: 0 });
-  if (tallest.current.w !== screen.w || tallest.current.h < screen.h) tallest.current = screen;
+  if (tallest.current.w !== screen.w || (tallest.current.h < screen.h && !open)) tallest.current = screen;
   const rows = Math.max(4, Math.floor((tallest.current.h - BAR - EDGE) / cell));
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${cell}px`), [cell]);
 

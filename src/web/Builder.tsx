@@ -98,10 +98,12 @@ export function Builder({ frame, look, back, phone = false, onDone }: { frame: F
   const size = phone ? { w: PHONE.cols * cell, h: Math.min(roomSize.h, PHONE.cols * cell * PHONE_SHAPE) } : { w: whole.cols * cell, h: whole.rows * cell };
   const area = phone ? { w: size.w, h: size.h - deep * cell } : { w: shape.cols * cell, h: shape.rows * cell };
 
-  // One that was just added, or moved with the keys, may be further down a phone's page.
+  // One that was just added, or moved with the keys, may be further down a phone's page. One that's pressed stays under the finger.
   const chosen = picked && draft.tiles.find((t) => t.id === picked);
+  const follow = useRef(false);
   useEffect(() => {
-    if (phone && chosen) ground.current?.querySelector('.spot[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+    if (phone && chosen && follow.current) ground.current?.querySelector('.spot[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+    follow.current = false;
   }, [chosen && `${chosen.id} ${chosen.y}`]);
 
   /** Changes with the same `same` in a row, like typing a name, are undone together. */
@@ -136,6 +138,7 @@ export function Builder({ frame, look, back, phone = false, onDone }: { frame: F
     const tiles = addView(draft.tiles, m.id, v, id, shape);
     if (!tiles) return setMessage("There isn't room for that. Remove something or make it smaller first.");
     change({ tiles });
+    follow.current = true;
     setPicked(id);
   };
   const setSetting = (t: Tile, id: string, value: SettingValue) =>
@@ -195,6 +198,7 @@ export function Builder({ frame, look, back, phone = false, onDone }: { frame: F
   };
   const key = (e: KeyboardEvent, t: Placed) => {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    follow.current = !!step;
     if (step && e.shiftKey) {
       const size = `${boxOf(t).w + step[0]}x${boxOf(t).h + step[1]}`;
       if (hasSize(view(t)!, size)) place({ ...t, size });
