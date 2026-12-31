@@ -1,13 +1,13 @@
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
 import { dress, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
 import { AddLink, Icon, Page, useWork } from "./parts.tsx";
-import { StylePanel } from "./StylePanel.tsx";
 import { useHour } from "./theme.ts";
 
-/** Press a theme to wear it. Removing is a separate mode, so it can't happen by accident. */
-export function ThemesPage({ frame, onSeasons }: { frame: FrameState; onSeasons(): void }) {
+/** Press a theme to wear it. `children` go under them. Removing is a separate mode, so it can't happen by accident. */
+export function ThemesPage({ frame, onSeasons, children }: { frame: FrameState; onSeasons(): void; children: ComponentChildren }) {
   const [removing, setRemoving] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
   const { busy, error, run } = useWork();
@@ -25,7 +25,7 @@ export function ThemesPage({ frame, onSeasons }: { frame: FrameState; onSeasons(
   const themes = frame.themes.filter((t) => !t.id.startsWith("season:"));
 
   return (
-    <Page title="Themes">
+    <Page title="Look">
       {seasons?.look && seasons.today && <p class="hint">The wall is dressed up for {seasons.today.name} now. Pick a theme here and it stays with that. <button class="link" onClick={onSeasons}>Seasons</button></p>}
       <div class="themes">
         {themes.map((t) => {
@@ -57,7 +57,7 @@ export function ThemesPage({ frame, onSeasons }: { frame: FrameState; onSeasons(
           {themes.length > 1 && <button class="quiet" onClick={() => setRemoving(true)}>Remove themes</button>}
         </div>
       )}
-      {!removing && <StylePanel frame={frame} hour={hour} />}
+      {!removing && children}
     </Page>
   );
 }

@@ -39,7 +39,7 @@ export const forScreens = (id: string, { link, commit, tag, hash, theme }: Omit<
 /** Reads a theme and everything it needs. */
 export async function collect(read: (name: string) => Promise<Buffer | undefined>) {
   const json = await read("theme.json");
-  if (!json) throw new Problem((await read("module.json")) ? "That's a module. Add it under Modules." : (await read("seasons.json")) ? "Those are seasons. Add them under Seasons." : "There's no theme.json at that link.", 404);
+  if (!json) throw new Problem((await read("module.json")) ? "That's a module. Add it under Modules." : (await read("seasons.json")) ? "Those are seasons. Add them under Look, Seasons." : "There's no theme.json at that link.", 404);
   const theme = check(json.toString("utf8"));
   const names = filesOf(theme);
   if (names.length > MAX_FILES) throw new Problem(`theme.json: uses ${names.length} files, and the most is ${MAX_FILES}`);

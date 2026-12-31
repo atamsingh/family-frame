@@ -51,7 +51,7 @@ function family(doing: Doing, key: AccessKey) {
   return {
     people: people.map((p) => p.name), you_help: people.find((p) => p.id === key.person)?.name ?? null,
     now: now.toLocaleString("sv-SE", { timeZone: zone }).slice(0, 16).replace(" ", "T"), weekday: now.toLocaleDateString("en", { timeZone: zone, weekday: "long" }), timezone: zone,
-    ...(off.length && { switched_off: off, to_switch_on: "Someone in the family can tick these for you on the frame, in Settings under Assistants." }),
+    ...(off.length && { switched_off: off, to_switch_on: "Someone in the family can tick these for you on the frame, in Settings under AI and keys." }),
   };
 }
 
@@ -125,7 +125,7 @@ export async function answer(message: any, header: (name: string) => string | un
     if (!input || typeof input !== "object" || Array.isArray(input)) return wrong(400, -32602, "arguments has to be an object.");
     if (name !== FAMILY.name && !allowed(doing, key).some((t) => t.name === name)) {
       const off = switchedOff(doing, key).find((a) => a.name === name);
-      if (off) return right({ content: [{ type: "text", text: `"${off.says}" is private, and switched off for you. Someone in the family can tick it on the frame, in Settings under Assistants.` }], isError: true });
+      if (off) return right({ content: [{ type: "text", text: `"${off.says}" is private, and switched off for you. Someone in the family can tick it on the frame, in Settings under AI and keys.` }], isError: true });
       return wrong(isNew ? 400 : 200, -32602, `Unknown tool: ${String(name).slice(0, 80)}`);
     }
     return right(await use(doing, key, name, input));

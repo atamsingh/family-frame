@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
 import { type Allowed, EVERY, type InstalledModule, type ModuleAddress, type Sender } from "../contract.ts";
 import { api } from "./api.ts";
-import { AllowFields, sameAllowed, when } from "./AssistantsPage.tsx";
-import { Copyable, Icon, RemoveButton, useWork } from "./parts.tsx";
+import { AllowFields, sameAllowed } from "./Assistants.tsx";
+import { Copyable, Icon, RemoveButton, useWork, when } from "./parts.tsx";
 
 /** What a module may do with the others, chosen like it is for an assistant. */
 export function Uses({ module: m, modules }: { module: InstalledModule; modules: InstalledModule[] }) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { type FrameState, HOME_AFTER, SAVER_AFTER, type SettingValues } from "../contract.ts";
+import type { FrameState, SettingValues } from "../contract.ts";
 import { gridFor, screenGrid, screensaverOf, screensavers } from "../layout.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { api } from "./api.ts";
@@ -9,13 +9,14 @@ import { TileSettings } from "./TileSettings.tsx";
 
 interface Choice {
   chosen: string | null;
+  /** Chosen under Screens; it's saved together with the rest. */
   after: number;
   /** The chosen one's. */
   settings: SettingValues;
 }
 
 /** Picking a screensaver, like picking a theme: every module's and theme's, live, and what can be set on the chosen one. */
-export function ScreensaverPage({ frame }: { frame: FrameState }) {
+export function ScreensaverPage({ frame, back, onBack }: { frame: FrameState; back: string; onBack(): void }) {
   const saver = screensaverOf(frame);
   const saved: Choice = { chosen: saver?.id ?? null, after: frame.screensaver.after, settings: (saver && frame.screensaver.settings[saver.id]) || {} };
   const [draft, show] = useState(saved);
@@ -39,13 +40,6 @@ export function ScreensaverPage({ frame }: { frame: FrameState }) {
     waiting.current = { send, timer: setTimeout(send, wait) };
   };
 
-  const [home, setHome] = useState(frame.home);
-  useEffect(() => setHome(frame.home), [frame.home]);
-  const saveHome = (after: number) => {
-    setHome(after);
-    void run("home", async () => (await api("PUT", "/api/home", { after }), true)).then((ok) => !ok && setHome(frame.home));
-  };
-
   const all = screensavers(frame);
   const chosen = all.find((s) => s.id === draft.chosen);
   const defs = chosen ? settingsOf(chosen.source, chosen.view) : [];
@@ -57,7 +51,7 @@ export function ScreensaverPage({ frame }: { frame: FrameState }) {
   const pick = (id: string | null) => id !== draft.chosen && save({ chosen: id, settings: (id && frame.screensaver.settings[id]) || {} });
 
   return (
-    <Page title="Screensaver">
+    <Page title="Screensaver" back={back} onBack={onBack}>
       {all.length === 0 && <p class="hint">Screensavers come with modules and themes. Once you've added one, you can pick it here.</p>}
       {all.length > 0 && (
         <div class="savers" role="group" aria-label="Screensaver">
@@ -73,33 +67,13 @@ export function ScreensaverPage({ frame }: { frame: FrameState }) {
           <button aria-pressed={!chosen} onClick={() => pick(null)}><div class="saver none" style={small} />None</button>
         </div>
       )}
-      {chosen && (
+      {chosen && <p class="hint">Its button is on the icon bar, next to Settings. When it starts by itself is under Screens. To close it, touch the screen and hold the X at the top.</p>}
+      {chosen && defs.length > 0 && (
         <div class="fields card">
-          {defs.length > 0 && (
             <TileSettings key={chosen.id} module={chosen.id} tile="screensaver" defs={defs} values={fillSettings(defs, draft.settings)}
               onChange={(id, value) => save({ settings: { ...newest.current.settings, [id]: value } }, 600)} />
-          )}
-          <div>
-            <label for="after">Start by itself</label>
-            <select id="after" value={draft.after} onChange={(e) => save({ after: Number(e.currentTarget.value) })}>
-              {SAVER_AFTER.map((n) => <option key={n} value={n}>{n ? `After ${n} minutes without a touch` : "Never, only with its button"}</option>)}
-            </select>
-            <small>Its button is on the icon bar, next to Settings. To close it, touch the screen and hold the X at the top.</small>
-          </div>
         </div>
       )}
-      <div class="fields card">
-        <div>
-          <label for="home">Go back to the wall</label>
-          <select id="home" value={home} onChange={(e) => saveHome(Number(e.currentTarget.value))}>
-            {HOME_AFTER.map((n) => <option key={n} value={n}>{n ? `After ${n} minute${n > 1 ? "s" : ""} without a touch` : "Never"}</option>)}
-          </select>
-          <small>
-            {home ? "When someone leaves a page open, like the shopping list. Settings, and pages with something typed in them, stay for at least 10 minutes." : "A page stays open until someone closes it."}
-            {!home && !!chosen && draft.after > 0 && " The screensaver doesn't start while one is."}
-          </small>
-        </div>
-      </div>
       {error && <p class="error" role="alert">{error}</p>}
       <div class="last">
         <AddLink what="screensaver" hint="A screensaver is a module. Only add ones you trust. They can read and change this frame's data." onAdd={(link) => api("POST", "/api/modules", { link })} />

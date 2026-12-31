@@ -220,7 +220,7 @@ async function collect(link: string, have?: string | null): Promise<Copy | null>
   let files: Files;
   if (source) {
     files = Object.fromEntries(await Promise.all(FILES.map(async (n) => [n, (await download(source, n))?.toString("utf8")] as const)));
-    if (!files["module.json"]) throw new Problem((await download(source, "theme.json")) ? "That's a theme. Add it under Themes." : "There's no module.json at that link.", 404);
+    if (!files["module.json"]) throw new Problem((await download(source, "theme.json")) ? "That's a theme. Add it under Look." : "There's no module.json at that link.", 404);
     if (!files["views.js"]) throw new Problem("There's no views.js at that link.", 404);
   } else files = await readShipped(shipped![1]);
   const manifest = parseManifest(files["module.json"]!);

@@ -154,7 +154,7 @@ or on a canvas: it can't use the other files of your theme.
 
 ## What people can change
 
-In Settings, Themes, people can make any theme their own. Your theme gets all of this without doing anything, but it
+In Settings, under Look, people can make any theme their own. Your theme gets all of this without doing anything, but it
 helps to know:
 
 - **Tiles and full pages can be made see-through**, up to 90%. The frame then dims or lightens what's behind each tile, and moves
@@ -162,7 +162,7 @@ helps to know:
   the point of your theme, so people start from something clear.
 - **Your backdrop can be used with another theme's tiles**, and theirs with yours. So don't draw anything in it that
   only makes sense with your own card colours.
-- **The space around the wall and between tiles is theirs to choose**, from none to wide. So corners may touch, or a lot of your
+- **The space around the wall and between tiles is theirs to choose** while arranging it, from none to wide. So corners may touch, or a lot of your
   backdrop may show.
 - **A wall can be always light or always dark.** Then only your looks with that `dark` value are used, still by the hour.
   A theme with both kinds works for everyone. One with a single kind shows that one whatever people pick.
@@ -190,7 +190,7 @@ npm run examples -- ../my-theme
 ```
 
 Open `http://localhost:4800`. The first time, it asks you to create an account, which stays on your computer. Then go to
-Settings, Themes, Add a theme, and paste `http://localhost:4801/<your id>`. After a change, add the same link again.
+Settings, Look, Add a theme, and paste `http://localhost:4801/<your id>`. After a change, add the same link again.
 
 ## 5. Share it
 

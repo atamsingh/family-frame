@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { FrameState, Seasons } from "../contract.ts";
-import { SEASONS, seasonTheme, screensavers } from "../layout.ts";
+import { seasonTheme } from "../layout.ts";
 import { type OwnDay, type When, nextSpan } from "../seasons.ts";
 import { AS_IT_IS, dress } from "../themes.ts";
 import { api } from "./api.ts";
@@ -9,8 +9,6 @@ import { useHour } from "./theme.ts";
 
 const FIRST = "atamsingh/family-frame-seasons";
 const HINT = "Seasons are themes with dates, and a screensaver to go with them.";
-/** How long the screensaver waits when people switch it on here and never chose that. */
-const WAIT = 10;
 
 const at = (date: string) => new Date(`${date}T12:00:00Z`);
 /** "December 1 – 26", with the year when that isn't this one and the day moves. */
@@ -24,14 +22,17 @@ function inWords(when: When, today: string) {
   return format.formatRange(at(span.from), at(to));
 }
 
+/** The way back to the page it's in. */
+interface Way { back: string; onBack(): void }
+
 /** Which days the wall dresses up for. */
-export function SeasonsPage({ frame }: { frame: FrameState }) {
+export function SeasonsPage({ frame, back, onBack }: { frame: FrameState } & Way) {
   const { busy, error, run } = useWork();
   const { seasons } = frame;
   const add = (link: string) => api("POST", "/api/seasons", { link });
   if (!seasons) {
     return (
-      <Page title="Seasons">
+      <Page title="Seasons" back={back} onBack={onBack}>
         <p>The wall can dress up for the time of year: snow in winter, lanterns for a holiday, and back again by itself afterwards. You choose which days your family keeps, and new ones arrive over time.</p>
         {error && <p class="error" role="alert">{error}</p>}
         <div class="last">
@@ -41,19 +42,14 @@ export function SeasonsPage({ frame }: { frame: FrameState }) {
       </Page>
     );
   }
-  return <Kept frame={frame} seasons={seasons} />;
+  return <Kept frame={frame} seasons={seasons} back={back} onBack={onBack} />;
 }
 
-function Kept({ frame, seasons: s }: { frame: FrameState; seasons: Seasons }) {
+function Kept({ frame, seasons: s, back, onBack }: { frame: FrameState; seasons: Seasons } & Way) {
+  const [listing, setListing] = useState(false);
   const { busy, error, run } = useWork();
   const hour = useHour();
   const save = (what: string, change: object) => run(what, async () => (await api("PUT", "/api/seasons", change), true));
-  const { screensaver } = frame;
-  const saving = screensaver.chosen === SEASONS;
-  const setSaver = (on: boolean) => {
-    const other = screensavers(frame).find((x) => x.id !== SEASONS);
-    return run("saver", () => api("PUT", "/api/screensaver", { chosen: on ? SEASONS : other?.id ?? null, after: screensaver.after || (on && !screensaver.chosen ? WAIT : 0), settings: (!on && other && screensaver.settings[other.id]) || {} }));
-  };
   const swatch = (theme: string) => {
     if (!frame.themes.some((t) => t.id === theme)) return <span class="swatch" />;
     return <span class="swatch" aria-hidden="true" style={{ ...dress(frame.themes, theme, { ...AS_IT_IS, mode: frame.style.mode }, hour).vars, background: "var(--backdrop)", "--cell": "0.7em" }} />;
@@ -69,28 +65,38 @@ function Kept({ frame, seasons: s }: { frame: FrameState; seasons: Seasons }) {
   );
 
   return (
-    <Page title="Seasons">
+    <Page title="Seasons" back={back} onBack={onBack}>
       <p class="hint">{s.today ? <>Today is <b>{s.today.name}</b>.</> : "Today is nothing special, so the wall wears your own theme."}</p>
       <div class="fields card">
         {toggle("look", "Dress up the wall", s.look, s.look ? "On other days it wears the theme you picked." : null, (look) => save("look", { look }))}
-        {s.screensaver && toggle("saver", "Screensaver to go with it", saving, null, setSaver)}
-        {toggle("auto", "Get new ones by themselves", s.auto, "Looks once a day. Nothing in it can see your family's data.", (auto) => save("auto", { auto }))}
         {s.problem && <p class="error" role="alert">The last look for new ones didn't work: {s.problem}</p>}
         {error && <p class="error" role="alert">{error}</p>}
       </div>
 
-      <h2>Days your family keeps</h2>
-      <ul class="rows days">
-        {[...s.days].sort((a, b) => next(a.when).localeCompare(next(b.when))).map((d) => (
-          <li key={d.id}>
-            <label>
-              <input type="checkbox" checked={!s.off.includes(d.id)} disabled={!!busy} onChange={(e) => save(d.id, { off: e.currentTarget.checked ? s.off.filter((id) => id !== d.id) : [...s.off, d.id] })} />
-              {swatch(seasonTheme(d.id))}
-              <span class="what"><b>{d.name}</b><small>{inWords(d.when, s.date)}</small></span>
-              {now(d.id)}
-            </label>
-          </li>
-        ))}
+      <ul class="rows">
+        <li>
+          <button aria-expanded={listing} onClick={() => setListing(!listing)}>
+            <span class="what"><b>Days your family keeps</b><small>{s.days.filter((d) => !s.off.includes(d.id)).length} of {s.days.length}</small></span>
+            <Icon name={listing ? "down" : "next"} />
+          </button>
+          {listing && (
+            <>
+              <ul class="days">
+                {[...s.days].sort((a, b) => next(a.when).localeCompare(next(b.when))).map((d) => (
+                  <li key={d.id}>
+                    <label>
+                      <input type="checkbox" checked={!s.off.includes(d.id)} disabled={!!busy} onChange={(e) => save(d.id, { off: e.currentTarget.checked ? s.off.filter((id) => id !== d.id) : [...s.off, d.id] })} />
+                      {swatch(seasonTheme(d.id))}
+                      <span class="what"><b>{d.name}</b><small>{inWords(d.when, s.date)}</small></span>
+                      {now(d.id)}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div class="fields inside">{toggle("auto", "Get new ones by themselves", s.auto, "Looks once a day. Nothing in it can see your family's data.", (auto) => save("auto", { auto }))}</div>
+            </>
+          )}
+        </li>
       </ul>
 
       <h2>Your own days</h2>
@@ -126,7 +132,7 @@ function AddDay({ frame, busy, onAdd }: { frame: FrameState; busy: boolean; onAd
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [theme, setTheme] = useState(frame.themes[0].id);
-  if (!open) return <button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Add a day of your own</button>;
+  if (!open) return <div class="last"><button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Add a day of your own</button></div>;
   const close = () => {
     setOpen(false);
     for (const clear of [setName, setFrom, setTo]) clear("");

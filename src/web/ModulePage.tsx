@@ -5,7 +5,7 @@ import { dress } from "../themes.ts";
 import { api } from "./api.ts";
 import { Addresses, Uses } from "./Reach.tsx";
 import { HelperList } from "./HelperList.tsx";
-import type { KeyList } from "./KeysPage.tsx";
+import type { KeyList } from "./Keys.tsx";
 import { Needs } from "./Needs.tsx";
 import { Icon, LinkForm, ModuleIcon, Page, RemoveButton, origin, useWork } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";

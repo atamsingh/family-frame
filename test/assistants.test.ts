@@ -134,7 +134,7 @@ test("private things stay off until someone ticks them, and can be pictures", as
   assert.deepEqual((await f.call("GET", "/api/frame")).body.modules.find((m: any) => m.id === "eyes").actions, [{ id: "look", title: "See the door", kind: "look", private: true }, { id: "list", title: "List", kind: "look" }]);
   const off = await f.use(key, "eyes_look", { how: "one" });
   assert.equal(off.isError, true);
-  assert.match(off.text!, /: See the door" is private, and switched off for you\. .*Settings under Assistants/);
+  assert.match(off.text!, /: See the door" is private, and switched off for you\. .*Settings under AI and keys/);
   const about = async () => JSON.parse((await f.use(key, "family")).text!).switched_off;
   assert.match((await about())[0], /: See the door$/);
   assert.deepEqual((await f.ask(key, "tools/list")).result.tools.map((t: any) => t.name).filter((n: string) => n.startsWith("eyes")), ["eyes_list"]);

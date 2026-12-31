@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { type AiModel, SERVICES, type Service } from "../ai.ts";
 import type { AiSkill, InstalledModule, SavedKey } from "../contract.ts";
 import { api } from "./api.ts";
-import { Icon, Page, RemoveButton, useWork } from "./parts.tsx";
+import { Icon, RemoveButton, useWork } from "./parts.tsx";
 
 export interface KeyList {
   ready: boolean;
@@ -107,42 +107,41 @@ function KeyRow({ saved: k, open, modules, onOpen, onChanged }: { saved: SavedKe
 }
 
 /** Adding one. AI keys are tried first, so a wrong one is noticed here and not on the wall. */
-function AddKey({ ai, onAdded }: { ai: boolean; onAdded(id: string): Promise<void> }) {
+function AddKey({ onAdded }: { onAdded(id: string, ai: boolean): Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [service, setService] = useState<Service>("anthropic");
+  const [service, setService] = useState<SavedKey["service"]>("anthropic");
   const { busy, error, run } = useWork();
-  if (!open) return <button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Add {ai ? "an AI key" : "a key"}</button>;
-  const about = SERVICES[service];
+  if (!open) return <button class="quiet add" onClick={() => setOpen(true)}><Icon name="plus" /> Add a key</button>;
+  const ai = service === "other" ? null : SERVICES[service];
   return (
     <form
       class="fields card" autocomplete="off"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
-        const id = await run("add", async () => (await api("POST", "/api/keys", { ...Object.fromEntries(form), service: ai ? service : "other" })).id as string);
+        const id = await run("add", async () => (await api("POST", "/api/keys", { ...Object.fromEntries(form), service })).id as string);
         if (!id) return;
         setOpen(false);
-        await onAdded(id);
+        await onAdded(id, !!ai);
       }}
     >
-      {ai && (
-        <div>
-          <b id="service">Service</b>
-          <div class="tabs" role="group" aria-labelledby="service">
-            {(Object.keys(SERVICES) as Service[]).map((s) => <button key={s} type="button" aria-pressed={s === service} onClick={() => setService(s)}>{SERVICES[s].name}</button>)}
-          </div>
+      <div>
+        <b id="service">What it's for</b>
+        <div class="tabs" role="group" aria-labelledby="service">
+          {[...(Object.keys(SERVICES) as Service[]), "other" as const].map((s) => <button key={s} type="button" aria-pressed={s === service} onClick={() => setService(s)}>{s === "other" ? "Something else" : SERVICES[s].name}</button>)}
         </div>
-      )}
+        <small>{ai ? "AI, for modules that sort, read or write things for you. The service charges you for what they use." : "Anything else a module asks for, like a weather service's key."}</small>
+      </div>
       <div>
         <label for="key-name">Name</label>
-        <input id="key-name" name="name" key={service} required maxLength={60} defaultValue={ai ? about.name : ""} placeholder="What you'll know it by" />
+        <input id="key-name" name="name" key={service} required maxLength={60} defaultValue={ai?.name ?? ""} placeholder="What you'll know it by" />
       </div>
       <div>
         <label for="key-key">{ai ? "Key" : "Key or private link"}</label>
         <input id="key-key" name="key" type="password" required autocomplete="off" spellcheck={false} data-1p-ignore data-lpignore="true" />
-        <small>{ai && <><a href={about.keys} target="_blank" rel="noreferrer">Get a key from {about.name}</a>. </>}It's stored encrypted, and never shown again.</small>
+        <small>{ai && <><a href={ai.keys} target="_blank" rel="noreferrer">Get a key from {ai.name}</a>. </>}It's stored encrypted, and never shown again.</small>
       </div>
-      {ai && service === "anthropic" && (
+      {service === "anthropic" && (
         <div>
           <label for="key-workspace">Workspace (optional)</label>
           <input id="key-workspace" name="workspace" autocomplete="off" spellcheck={false} placeholder="wrkspc_…" />
@@ -158,24 +157,19 @@ function AddKey({ ai, onAdded }: { ai: boolean; onAdded(id: string): Promise<voi
   );
 }
 
-export function KeysPage({ list, modules, back, onBack, onChanged }: { list: KeyList | null; modules: InstalledModule[]; back?: string; onBack?(): void; onChanged(): Promise<void> }) {
+/** Every key, AI ones first. `onAdded` is for whoever came here from somewhere else to add one. */
+export function Keys({ list, modules, onAdded, onChanged }: { list: KeyList | null; modules: InstalledModule[]; onAdded?(): void; onChanged(): Promise<void> }) {
   const [open, setOpen] = useState<string | null>(null);
-  if (!list) return <Page title="Keys"><p class="hint">Loading…</p></Page>;
-  const section = (ai: boolean) => {
-    const keys = list.keys.filter((k) => (k.service !== "other") === ai);
-    return (
-      <>
-        {keys.length > 0 && <ul class="rows">{keys.map((k) => <KeyRow key={k.id} saved={k} open={open === k.id} modules={modules} onOpen={() => setOpen(open === k.id ? null : k.id)} onChanged={onChanged} />)}</ul>}
-        {list.ready && <div class="last"><AddKey ai={ai} onAdded={async (id) => { await onChanged(); if (onBack) onBack(); else setOpen(ai ? id : null); }} /></div>}
-      </>
-    );
-  };
+  const keys = [...(list?.keys ?? [])].sort((a, b) => Number(a.service === "other") - Number(b.service === "other"));
   return (
-    <Page title="Keys" back={back} onBack={onBack}>
-      <p class="hint">A module can only use a key you choose for it, on its own page.</p>
-      {!list.ready && <p class="error" role="alert">This frame can't keep keys yet: set KEYS_SECRET where it's hosted, then restart it.</p>}
-      <section class="group"><h2>AI</h2><p class="hint">For modules that sort, read or write things for you. The service charges you for what they use.</p>{section(true)}</section>
-      <section class="group"><h2>Other keys</h2><p class="hint">Anything else a module asks for, like a private calendar link.</p>{section(false)}</section>
-    </Page>
+    <section class="group">
+      <h2>Keys</h2>
+      {!list && <p class="hint">Loading…</p>}
+      {list && !list.ready && <p class="error" role="alert">This frame can't keep keys yet: set KEYS_SECRET where it's hosted, then restart it.</p>}
+      {keys.length ? (
+        <ul class="rows">{keys.map((k) => <KeyRow key={k.id} saved={k} open={open === k.id} modules={modules} onOpen={() => setOpen(open === k.id ? null : k.id)} onChanged={onChanged} />)}</ul>
+      ) : list?.ready && <p class="hint">Some modules use AI or another service, and need a key for it. A module can only use a key you choose for it, on its own page.</p>}
+      {list?.ready && <div class="last"><AddKey onAdded={async (id, ai) => { await onChanged(); if (onAdded) onAdded(); else setOpen(ai ? id : null); }} /></div>}
+    </section>
   );
 }

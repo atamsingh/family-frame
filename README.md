@@ -43,7 +43,7 @@ The same container runs anywhere Docker does: `docker build -t family-frame .`, 
 
 ## Add modules and themes
 
-In Settings, open Modules or Themes, press Add, and paste a link or a GitHub repo, like
+In Settings, open Modules, or Look for themes, press Add, and paste a link or a GitHub repo, like
 `atamsingh/family-frame-module-weather` or `atamsingh/family-frame-theme-christmas`. Add a tag to stay on one version:
 `atamsingh/family-frame-module-clock@v1.2.0`. To get newer ones after all, press Switch to the newest on the module's
 page. You can also change where a module comes from there, and keep its tiles and what it saved.
@@ -51,44 +51,46 @@ page. You can also change where a module comes from there, and keep its tiles an
 Nothing updates by itself. When a module has a newer version, Modules says so. Press Update all there, or
 Update on one module's page. What it saved stays, and each page has a way back to the version before.
 
-Under Themes you can also make tiles and full pages see-through, put another theme's background behind them, and keep the wall
+Under Look, press Adjust to make tiles and full pages see-through, put another theme's background behind them, and keep the wall
 always light or always dark. Text stays readable whatever you pick.
 
 ## On your phone
 
 Open your frame's address with `/m` at the end on your phone, and sign in. You get a home page that's yours to arrange, and every
-module's page behind an icon at the bottom. Arrange it in Settings under Arrange the phone, on a computer or on the phone. Until
+module's page behind an icon at the bottom. Arrange it in Settings under Screens, on a computer or on the phone. Until
 you do, it shows what's on the wall. The wall doesn't change.
 
 To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu.
 
 ## On other people's phones
 
-In Settings, open Phones, press Add someone's phone, choose whose it is and what it can open, and send them the link. They don't need an
+In Settings, open People, press someone's name, choose what their phone can open, and send them the link. They don't need an
 account. They can use those pages fully, and nothing else. Whoever has the link can open them, so send it only to that person. You can change
 what it opens, make a new link, or remove it at any time, and the old one stops working right away.
 
 ## Your family
 
-Under Family, add everyone that modules should know about, with a colour each. They don't need to sign in. The time zone
+Under People, add everyone that modules should know about, with a colour each. They don't need to sign in. The time zone
 there decides when a new day starts.
 
 ## Keys and AI
 
-Some modules use AI, or another service that needs a key. Save your keys in Settings, under Keys: Claude, OpenAI, Gemini
+Some modules use AI, or another service that needs a key. Save your keys in Settings, under AI and keys: Claude, OpenAI, Gemini
 and OpenRouter for AI, or anything else a module asks for. Then choose, on each module's page, which key it may use and
 with which model. A module that isn't given a key can't use one, and you can see how much AI each one used this month.
 
 Keys are encrypted in the database. What opens them is `KEYS_SECRET`, which Render makes for you. At home it's in the
 file `.data/db-keys-secret`; keep it with your backups. If it's lost, paste your keys and private links in again.
 
-If Keys says a frame on Render can't keep keys yet, it was set up before keys existed: open its Blueprint in Render and
+If it says there that a frame on Render can't keep keys yet, it was set up before keys existed: open its Blueprint in Render and
 sync it once.
 
 ## Arrange the wall
 
-In Settings, press Arrange the wall. Press a view to add it, drag tiles to move them, and drag a tile's corner to resize
+In Settings, under Screens, press Arrange the wall. Press a view to add it, drag tiles to move them, and drag a tile's corner to resize
 it. Nothing changes on the wall until you save.
+
+Screen and spacing is for the screen's shape, the size of the grid, and the space around the edge and between tiles.
 
 Press the icon bar to move it to another side, hide icons, or change their order.
 

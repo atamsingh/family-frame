@@ -234,7 +234,7 @@ await saved?.add(url); // the other site has to allow it, with access-control-al
 
 ### People and days
 
-People add their family in Settings, under Family. Not everyone there can sign in, and anyone can be renamed or removed.
+People add their family in Settings, under People. Not everyone there can sign in, and anyone can be renamed or removed.
 
 - **Save a person's `id`, never their name.** Skip ids that aren't in `rails.people()` any more.
 - `color` is dark enough for white text on top. Use it behind an initial or as a dot, not as the colour of text.
@@ -288,7 +288,7 @@ if (face) line.append(face);
 
 ## AI and keys
 
-People save their keys once, in Settings under Keys. Your module says what it needs, and on its page they choose which
+People save their keys once, in Settings under AI and keys. Your module says what it needs, and on its page they choose which
 key it may use. Until then it has none, so say in your view what to do, and keep working without it where you can.
 
 ### AI
@@ -544,7 +544,7 @@ addresses: {
 
 ## Assistants
 
-People connect Claude or another assistant to their frame in Settings, under Assistants, and choose what it may do. What it *can* do
+People connect Claude or another assistant to their frame in Settings, under AI and keys, and choose what it may do. What it *can* do
 comes from the modules. List yours in `actions` in `module.json`, at most 20:
 
 | Field | |

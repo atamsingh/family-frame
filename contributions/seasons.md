@@ -93,11 +93,11 @@ To see it on a real wall, run `npm run dev` in one terminal and this in another:
 npm run examples -- ../my-seasons
 ```
 
-Then go to Settings, Seasons, and add `http://localhost:4801/seasons`. To see a day that isn't today, change its `when` for a moment and press
-"Look for new ones now", which is there when "Get new ones by themselves" is off.
+Then go to Settings, Look, Seasons, and add `http://localhost:4801/seasons`. To see a day that isn't today, change its `when` for a moment and press
+"Look for new ones now", which is there when "Get new ones by themselves", at the end of the list of days, is off.
 
 ## 5. Share it
 
 1. Put the folder in a **public** GitHub repo with `seasons.json` at the top, and add a README with your pictures.
 2. Tag the commit with the version, like `v1.0.0`. **Frames take the newest tag**, so nothing goes out until you tag it. Look at every picture first.
-3. People add it by pasting `you/your-repo` under Seasons. With a version, like `you/your-repo@v1.0.0`, theirs stays as it is.
+3. People add it by pasting `you/your-repo` in Settings under Look, Seasons. With a version, like `you/your-repo@v1.0.0`, theirs stays as it is.

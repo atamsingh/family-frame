@@ -75,7 +75,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...comeBack.current } : undefined;
-  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} first={theirs && "phones"} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? "builder" : PHONE, "settings"); }} onClose={() => { setTheirs(undefined); setOpen(null); }} onSignedOut={onSignedOut} />;
+  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} whose={theirs?.person} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? "builder" : PHONE, "settings"); }} onClose={() => { setTheirs(undefined); setOpen(null); }} onSignedOut={onSignedOut} />;
   if (open === "builder" || open === PHONE) return <Builder key={open} phone={open === PHONE} theirs={open === PHONE ? theirs : undefined} frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;

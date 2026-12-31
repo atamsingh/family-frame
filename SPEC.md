@@ -62,6 +62,16 @@ full pages, are for touch.
 - A newly installed module goes on the wall by itself if there's room. One that's removed and installed again goes back
   where it was.
 
+### Settings
+
+Five pages, in this order: **Screens** (the wall and the owner's phone to arrange, and what a screen does when nobody touches it), **Modules**,
+**Look** (themes, and behind a row each: adjusting them, seasons, the screensaver), **People** (the family, their phones, the time zone, signing out)
+and **AI and keys** (saved keys, and assistants).
+
+- A page shows how things are now. What's needed to change something opens from its row, and explanations are only there until there's something to show.
+- A choice is saved when it's made. Only what's typed has a Save button. Removing something asks once.
+- New settings go where people would look for the thing, not on a page of their own.
+
 ### The phone
 
 `/m` is the frame on someone's own phone: the same app and the same data, with a home page and an icon bar at the bottom.
@@ -72,7 +82,7 @@ full pages, are for touch.
 - **Everything else is a page**, the module's `away` or else its `full`. The phone's own way back goes to the home page.
 - **It's always one person's.** Modules that ask who's there get whoever signed in. Nothing closes by itself and there's no screensaver.
 
-**Someone else's phone comes in with a link**, made in Settings under Phones. There's no account and no password.
+**Someone else's phone comes in with a link**, made in Settings under People, on that person's row. There's no account and no password.
 
 - A link belongs to someone in the family, and opens the modules that were ticked for it. One with a private action, like a camera, isn't
   ticked until someone does it, and modules added later aren't included.
@@ -88,14 +98,14 @@ full pages, are for touch.
 ### Back to the wall
 
 - A page that's left open goes back to the wall, so the wall is what people see when they walk by. After two minutes without a touch,
-  or what the family chooses in Settings under Screensaver: 1 to 30 minutes, or never.
+  or what the family chooses in Settings under Screens: 1 to 30 minutes, or never.
 - Settings, and pages with something typed in them, stay for at least ten minutes. The builder stays, because what's in it isn't
   saved yet. So does a page that asked to, like a film, and any page on a screen that's always one person's.
 
 ### The screensaver
 
 - It covers the whole screen, icon bar and all. It comes from a module's `screensaver` view or from a theme, and people choose
-  one in Settings, or none. The choice doesn't depend on the theme that's on.
+  one in Settings under Look, or none. The choice doesn't depend on the theme that's on.
 - With one chosen, its button is on the icon bar next to Settings. It can also start by itself, 2 to 60 minutes after the last
   touch. That's off at first, only happens from the wall, and never on a screen that's always one person's.
 - The rails close it, the same way for all of them: touch the screen, then hold the X at the top for three seconds. A child's
@@ -118,9 +128,9 @@ A theme is data: colours, fonts, corners and a backdrop. The frame wears one, ch
 - Five themes come with the rails, in the same format. Any theme can be removed except the one that's on, so there's
   always one. The ones that came with the frame can be added back.
 - A theme has nothing saved to lose, so updating one is adding its link again.
-- **People's own changes go on top of any theme**, in Settings, Themes: how see-through the tiles, full pages and Settings are (0 to 90%), which
+- **People's own changes go on top of any theme**, in Settings, Look, Adjust: how see-through the tiles, full pages and Settings are (0 to 90%), which
   backdrop is behind them (any theme's, or plain), whether it's always light, always dark or follows the time, and how much space
-  there is around the wall and between tiles. Spacing is people's choice, not the theme's, because it depends on their screen. It
+  there is around the wall and between tiles, which is set while arranging the wall. Spacing is people's choice, not the theme's, because it depends on their screen. It
   never changes how many cells there are, so nothing on the wall moves.
   Picking another theme brings back that theme's own backdrop and keeps the rest.
 - **Text stays readable on glass, whatever is behind it.** The rails work out how bright (or, on a light look, how dark)
@@ -167,7 +177,7 @@ often this frame can ask", seen on 2026-12-29 when adding a screensaver. So the 
 doesn't count towards that limit. Files come from `raw.githubusercontent.com`, which can ask to wait too, but rarely.
 
 - What it costs: a short commit (`@2ff3794`) no longer works, only all 40 characters. Tags and branches work as before.
-- An optional GitHub key in Settings, Keys was considered: 5,000 questions an hour, and no permissions needed for public repos. It's
+- An optional GitHub key in Settings was considered: 5,000 questions an hour, and no permissions needed for public repos. It's
   not built, because this way nobody needs one. It would be the next step if GitHub limits this too, or for private repos.
 
 ```
@@ -290,7 +300,7 @@ A module without one shows none of this.
 
 ### Keys
 
-- People save keys in Settings, under **Keys**. AI keys are for Claude, OpenAI, Gemini or OpenRouter and can have a usual
+- People save keys in Settings, under **AI and keys**. AI keys are for Claude, OpenAI, Gemini or OpenRouter and can have a usual
   model. Other keys are for anything else.
 - A module says what it needs and what for, such as "Reads your screenshots". It never names a saved key.
 - On the module's page people choose a key for each need. **Choosing is the approval.** One key can be used by several
@@ -434,7 +444,7 @@ a phone, and a later module that reads plans from a photo can use the same actio
 - **A module lists its actions** in `module.json`, and its server half does them. The rails know nothing about what they mean.
 - **The rails offer all of them at one address, `/mcp`**, in the protocol assistants share. Modules never see the protocol, so a new
   version of it changes no module. It's written out in `src/server/mcp.ts`, without a library: it's four questions and answers.
-- **Every assistant has its own key**, made in Settings, like `ff_7Kq2…`. It's shown once and only a hash is kept. It opens `/mcp` and
+- **Every assistant has its own key**, made in Settings under AI and keys, like `ff_7Kq2…`. It's shown once and only a hash is kept. It opens `/mcp` and
   nothing else: not Settings, and not a module's own server.
 - **People choose per key** whether it may only look or also change things, and which modules it may use. Modules added later are
   included. Removing a key stops it at once.
@@ -479,8 +489,8 @@ phone's Shortcut with a photo. The rails don't know what a photo is for: they gi
 - Someone can be in the family without a login, like a baby or a grandparent. An account is a person who also has a
   password.
 - The first visit creates the first account, then open sign-up closes. That account adds everyone else, in Settings under
-  Family. They're people without a login for now. Someone with a login can't be removed.
-- The family has one time zone. It starts as the first screen's, and is changed under Family. When people or the time zone
+  People. They're people without a login for now. Someone with a login can't be removed.
+- The family has one time zone. It starts as the first screen's, and is changed there too. When people or the time zone
   change, every module's open views redraw.
 - **Who's there.** A wall is signed in once but used by everyone, so its login doesn't say who added something. When a
   module needs to know, the rails ask, and every module gets the same answer until nobody has touched the screen for two

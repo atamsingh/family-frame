@@ -304,10 +304,10 @@ can't tell whether it's nice. What still scrolls or has a lot of room on purpose
 - [Every size](#every-size), from the smallest to the largest, and in every theme: open your module in Settings.
 - Nothing in it, one thing, far too many, and very long words. Two windows changing it at once. The frame stopped and
   started again.
-- With the tiles see-through, in Settings under Themes.
+- With the tiles see-through, in Settings under Look, Adjust.
 - A new tile that isn't set up yet, a key that hasn't been chosen, and the server half failing. Each should say what to do.
 - The full page: on a wall, in a small window next to its tiles, and [on a phone](#on-a-phone), at `/m`.
-- Its actions, with a real assistant. In Settings under Assistants, make a key and copy the line for Claude Code. Or paste this in the
+- Its actions, with a real assistant. In Settings under AI and keys, press Connect an assistant, Something else, make a key and copy the line for Claude Code. Or paste this in the
   console, with the key: `await fetch("/mcp", { method: "POST", headers: { authorization: "Bearer ff_…", "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "my-module_add", arguments: { items: ["Milk"] } } }) }).then((r) => r.json())`
 - Text you got from people or other services goes in with `textContent`, never `innerHTML`.
 

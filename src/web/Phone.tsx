@@ -82,7 +82,7 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const close = () => setOpen(null);
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...(comeBack.current ?? { back: "Home", onBack: close }) } : undefined;
-  if (open === SETTINGS || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" first={theirs && "phones"} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? WALL : HOME, SETTINGS); }} onClose={() => { setTheirs(undefined); close(); }} onSignedOut={onSignedOut} />;
+  if (open === SETTINGS || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" whose={theirs?.person} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? WALL : HOME, SETTINGS); }} onClose={() => { setTheirs(undefined); close(); }} onSignedOut={onSignedOut} />;
   if (open === WALL || open === HOME) return <Builder key={open} phone={open === HOME} theirs={open === HOME ? theirs : undefined} frame={frame} look={look} back={opener === SETTINGS ? "settings" : "home"} onDone={() => setOpen(opener === SETTINGS ? SETTINGS : null)} />;
 
   const mine = phoneOf(frame);

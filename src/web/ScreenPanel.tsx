@@ -1,12 +1,24 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { DENSITIES, type Layout } from "../contract.ts";
+import { type Style, WIDEST } from "../themes.ts";
 
 const SHAPES = [{ name: "Portrait", w: 1080, h: 1920 }, { name: "Landscape", w: 1920, h: 1080 }];
 const GRID_NOTE = { 6: "Bigger tiles", 12: "Most screens", 24: "Smaller tiles" } as const;
 const [LEAST, MOST, LONGEST] = [200, 10_000, 4];
 
+/** Around the wall and between its tiles. */
+export type Space = Pick<Style, "edge" | "gap">;
+
 /** The builder's settings for the screen the wall hangs on, and how many cells it's divided into. */
-export function ScreenPanel({ screen, grid, onChange, onDone }: { screen: Layout["screen"]; grid: Layout["grid"]; onChange(next: Partial<Layout>): void; onDone(): void }) {
+export function ScreenPanel({ screen, grid, space, small, onChange, onSpace, onDone }: { screen: Layout["screen"]; grid: Layout["grid"]; space: Space; /** The wall as it would be. */ small: ComponentChildren; onChange(next: Partial<Layout>): void; onSpace(next: Partial<Space>): void; onDone(): void }) {
+  const slider = (id: keyof Space, label: string, step: number) => (
+    <div>
+      <label for={id}>{label}</label>
+      <input id={id} type="range" min={0} max={WIDEST[id]} step={step} value={space[id]} aria-valuetext={space[id] ? `${space[id]} percent` : "None"} onInput={(e) => onSpace({ [id]: Number(e.currentTarget.value) })} />
+      <small class="ends"><span>None</span><span>Wide</span></small>
+    </div>
+  );
   const [typed, setTyped] = useState({ w: String(screen.w), h: String(screen.h) });
   const [problem, setProblem] = useState<string | null>(null);
   // Also when it changes some other way, like Undo.
@@ -28,7 +40,7 @@ export function ScreenPanel({ screen, grid, onChange, onDone }: { screen: Layout
   return (
     <>
       <div class="picked">
-        <h2>Screen and grid</h2>
+        <h2>Screen and spacing</h2>
         <button class="quiet" onClick={onDone}>Done</button>
       </div>
       <section>
@@ -54,6 +66,12 @@ export function ScreenPanel({ screen, grid, onChange, onDone }: { screen: Layout
         <div class="choices" role="group" aria-labelledby="grid">
           {DENSITIES.map((d) => <button key={d} aria-pressed={grid === d} onClick={() => grid !== d && onChange({ grid: d })}><b>{d}</b><span>{GRID_NOTE[d]}</span></button>)}
         </div>
+      </section>
+      <section class="letters fields">
+        <h3>Space</h3>
+        {small}
+        {slider("edge", "Around the edge", 0.5)}
+        {slider("gap", "Between tiles, also on phones", 2)}
       </section>
     </>
   );

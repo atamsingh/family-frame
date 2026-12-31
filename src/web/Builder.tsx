@@ -7,7 +7,8 @@ import { api } from "./api.ts";
 import { BarPanel } from "./BarPanel.tsx";
 import { Icon, ModuleIcon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
-import { ScreenPanel } from "./ScreenPanel.tsx";
+import { ScreenPanel, type Space } from "./ScreenPanel.tsx";
+import { SmallWall } from "./Small.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 import { SizePicker } from "./SizePicker.tsx";
 import { TileSettings } from "./TileSettings.tsx";
@@ -67,6 +68,9 @@ const PHONE_CELL = 66, PHONE_SHAPE = 2;
 /** How close to the edge of a phone's home page a tile is dragged to scroll it. */
 const NEAR = 36;
 
+/** What's being arranged. The space around and between tiles belongs to the style, but it's set here. */
+type Draft = Layout & { space: Space };
+
 interface Arranging {
   frame: FrameState;
   look: Worn;
@@ -84,11 +88,11 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
   // A phone with a link has only its own modules to choose from.
   const frame = useMemo(() => (theirs ? { ...all, modules: all.modules.filter((m) => theirs.pages.includes(m.id)), phone: homeFor(theirs, all) } : all), [all, theirs]);
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
-  const [draft, setDraft] = useState<Layout>(() => {
+  const [draft, setDraft] = useState<Draft>(() => {
     const { bar, tiles } = phone ? phoneOf(frame) : frame;
-    return { grid: frame.grid, screen: frame.screen, bar, tiles: tiles.filter(view) };
+    return { grid: frame.grid, screen: frame.screen, bar, tiles: tiles.filter(view), space: { edge: frame.style.edge, gap: frame.style.gap } };
   });
-  const [past, setPast] = useState<Layout[]>([]);
+  const [past, setPast] = useState<Draft[]>([]);
   /** The tile being changed, "bar" or "screen". */
   const [picked, setPicked] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -121,7 +125,7 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
   }, [chosen && `${chosen.id} ${chosen.y}`]);
 
   /** Changes with the same `same` in a row, like typing a name, are undone together. */
-  const change = (next: Partial<Layout>, same: string | null = null) => {
+  const change = (next: Partial<Draft>, same: string | null = null) => {
     if (!same || lastChange.current !== same) setPast([...past, draft]);
     lastChange.current = same;
     setDraft({ ...draft, ...next });
@@ -230,8 +234,10 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
 
   const save = async () => {
     setSaving(true);
+    const { space, ...layout } = draft;
     try {
-      await (phone ? api("PUT", theirs ? `/api/phones/${theirs.id}/home` : "/api/phone", { tiles: draft.tiles, bar: draft.bar }) : api("PUT", "/api/layout", draft));
+      await (phone ? api("PUT", theirs ? `/api/phones/${theirs.id}/home` : "/api/phone", { tiles: draft.tiles, bar: draft.bar }) : api("PUT", "/api/layout", layout));
+      if (!phone && (space.edge !== frame.style.edge || space.gap !== frame.style.gap)) await api("PUT", "/api/style", space);
       onDone();
     } catch (e) {
       setMessage((e as Error).message);
@@ -239,6 +245,7 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
     }
   };
 
+  const spaced: Worn = { ...look, gap: draft.space.gap, vars: { ...look.vars, ...{ "--gap": String(draft.space.gap / 100) } } };
   const shown = (drag?.result ?? draft.tiles).filter(view);
   const tray = shown.filter((t) => !isPlaced(t));
   /** How many rows a phone's page has now, with some free ones to drag to. */
@@ -267,7 +274,7 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
           <>
             <button class="up" onClick={() => (past.length ? setLeaving(true) : onDone())}><Icon name="back" /> Back to {back}</button>
             <button class="quiet" disabled={!past.length} onClick={undo}>Undo</button>
-            {!phone && <button class="quiet" aria-pressed={picked === "screen"} onClick={() => setPicked(picked === "screen" ? null : "screen")}>Screen: {draft.screen.w} × {draft.screen.h}</button>}
+            {!phone && <button class="quiet" aria-pressed={picked === "screen"} onClick={() => setPicked(picked === "screen" ? null : "screen")}>Screen and spacing</button>}
           </>
         )}
         <span class="gap" role="status">{message}</span>
@@ -275,7 +282,7 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
       </header>
 
       <div class="room" ref={room} onPointerDown={(e) => e.target === e.currentTarget && setPicked(null)}>
-        <div class={phone ? "canvas on-phone" : "canvas"} style={{ ...look.vars, "--cell": `${cell}px`, width: `${size.w}px`, height: `${size.h}px`, colorScheme: look.dark ? "dark" : "light" }}>
+        <div class={phone ? "canvas on-phone" : "canvas"} style={{ ...spaced.vars, "--cell": `${cell}px`, width: `${size.w}px`, height: `${size.h}px`, colorScheme: look.dark ? "dark" : "light" }}>
           <div class="ground" ref={ground} style={{ left: `${side === "left" ? deep * cell : 0}px`, top: `${side === "top" ? deep * cell : 0}px`, width: `${area.w}px`, height: `${area.h}px` }}>
           <div class="cells" style={phone ? { height: `${Math.max(area.h, long * cell)}px` } : {}} onPointerDown={() => setPicked(null)} />
           {shown.map((t, i) => {
@@ -320,7 +327,9 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
         {picked === "bar" ? (
           <BarPanel phone={phone} bar={draft.bar} modules={frame.modules} onChange={(bar) => change({ bar })} onMove={(to) => reshape({ bar: { ...draft.bar, side: to } })} onDone={() => setPicked(null)} />
         ) : picked === "screen" ? (
-          <ScreenPanel screen={draft.screen} grid={draft.grid} onChange={reshape} onDone={() => setPicked(null)} />
+          <ScreenPanel screen={draft.screen} grid={draft.grid} space={draft.space} onChange={reshape} onDone={() => setPicked(null)}
+            onSpace={(next) => change({ space: { ...draft.space, ...next } }, `space ${Object.keys(next)}`)}
+            small={<SmallWall frame={{ ...frame, ...draft }} look={spaced} spacing={draft.space} most={{ w: 240, h: 240 }} />} />
         ) : pickedTile && pickedModule ? (
           <>
             <div class="picked">

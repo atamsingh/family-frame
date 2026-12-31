@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { InstalledModule } from "../contract.ts";
 
 const PATHS = {
@@ -7,9 +7,11 @@ const PATHS = {
   next: "M9.5 5.5L16 12l-6.5 6.5",
   wall: "M4 4h7v9H4zM14 4h6v5h-6zM14 12h6v8h-6zM4 16h7v4H4z",
   phone: "M8 3.500h8a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM11 17.500h2",
-  phones: "M10 7.500h7a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM6 16.500v-12a1 1 0 0 1 1-1h7.500M12.500 17.500h2",
   themes: "M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2-.6-1.500 0-2.700 1.700-2.700h2.200c1.900 0 3-1.300 3-3.300 0-5-3.800-9-8.500-9zM7.700 11.500v.01M10.500 7.700v.01M15 8v.01",
   modules: "M4 4h7v7H4zM13.500 13.500h6.500V20h-6.500zM4 14h6.500v6H4zM16.800 3.500v7M13.300 7h7",
+  screens: "M3.500 4.500h11v9h-11zM17 8.500h3.500v11H15v-3M7 17.500h4M9 13.500v4",
+  people: "M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 19.500c.6-3.300 3.200-5 6.500-5s5.900 1.700 6.500 5M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.900c1.900.700 3.100 2.200 3.500 4.600",
+  plug: "M9 3.500v4M15 3.500v4M6.500 7.500h11v3.500a5.500 5.500 0 0 1-11 0zM12 16.500v4",
   season: "M5 19C5 10 10 5 19.500 4.500 20 14 14.500 19 8 18.500M5 20.500c1-4.500 4-8 8.500-10.500",
   moon: "M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z",
   assistant: "M5 5h14v11h-7l-4.500 3.500V16H5zM9 10.500v.01M12 10.500v.01M15 10.500v.01",
@@ -107,7 +109,42 @@ export function Copyable({ text }: { text: string }) {
   );
 }
 
-/** Asks once more before it removes. */
+/** One setting with a few answers, as a row. It's saved when it's changed. */
+export function ChoiceRow({ id, label, note, children }: { id: string; label: string; note?: string; children: ComponentChildren }) {
+  return (
+    <li class="choice">
+      <label for={id}><b>{label}</b>{note && <small>{note}</small>}</label>
+      {children}
+    </li>
+  );
+}
+
+/** What was picked out of a longer list, by name. The list itself opens when someone wants to change it. */
+export function Picked({ label, names, none, open: start = false, children }: { label: string; names: string[]; none: string; open?: boolean; children: ComponentChildren }) {
+  const [open, setOpen] = useState(start);
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <b id={id}>{label}</b>
+      {open ? children : (
+        <div class="picks">
+          {names.length ? names.map((n) => <span key={n}>{n}</span>) : <small>{none}</small>}
+          <button type="button" class="quiet small" onClick={() => setOpen(true)}>Change</button>
+        </div>
+      )}
+      {open && !start && <button type="button" class="quiet small" onClick={() => setOpen(false)}>Done</button>}
+    </div>
+  );
+}
+
+/** About when something was last used, for the end of a line. */
+export const when = (used: string | null) => {
+  if (!used) return "not used yet";
+  const days = Math.floor((Date.now() - Date.parse(used)) / 86_400_000);
+  return days < 1 ? "used in the last day" : `last used ${days === 1 ? "yesterday" : `${days} days ago`}`;
+};
+
+/** Asks once more before it removes. `name` is what goes. */
 export function RemoveButton({ name, note, busy, onRemove }: { name: string; note?: string; busy: boolean; onRemove(): void }) {
   const [sure, setSure] = useState(false);
   if (!sure) return <button class="quiet" onClick={() => setSure(true)}>Remove {name}</button>;

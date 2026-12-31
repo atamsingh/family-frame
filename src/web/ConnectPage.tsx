@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Allowed, FrameState } from "../contract.ts";
-import { AllowFields } from "./AssistantsPage.tsx";
+import { AllowFields } from "./Assistants.tsx";
 import { api } from "./api.ts";
 import { useWork } from "./parts.tsx";
 
@@ -33,7 +33,7 @@ export function ConnectPage({ person }: { person: { name: string } }) {
             <button class="primary" disabled={!!busy}>Allow</button>
             <button type="button" class="quiet" disabled={!!busy} onClick={() => decide(false)}>Don't allow</button>
           </div>
-          <small>You're signed in as {person.name}. You can change or stop this in Settings, under Assistants.</small>
+          <small>You're signed in as {person.name}. You can change or stop this in Settings, under AI and keys.</small>
         </form>
       )}
       {done && <p role="status">Done. Going back to {where}…</p>}

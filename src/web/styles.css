@@ -81,6 +81,8 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .settings nav button:hover { background: var(--field); }
 .settings nav [aria-current] { background: var(--field); font-weight: 600; }
 .settings nav .up { margin-bottom: 1em; }
+.settings nav span:not(.badge) { display: grid; }
+.settings nav small { color: var(--dim); font-weight: 400; font-size: 0.85em; }
 .settings nav .badge { margin-left: auto; }
 .settings main { overflow: auto; padding: 1.8em 2.4em 3em; display: grid; gap: 1.3em; align-content: start; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
 .settings main > * { width: 100%; max-width: 68em; }
@@ -99,6 +101,27 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .rows .what { flex: 1; min-width: 0; display: grid; }
 .rows small { color: var(--dim); font-size: 0.9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows > li > button > .glyph { color: var(--dim); width: 1.1em; height: 1.1em; }
+.choice { min-height: 3.8em; padding: 0.6em 1.1em; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5em 1.5em; }
+.choice > :first-child { flex: 1 1 14em; display: grid; }
+.choice b { font-weight: 600; }
+.choice small { white-space: normal; }
+.choice select { font: inherit; color: var(--ink); max-width: 100%; min-height: 44px; padding: 0.4em 0.7em; background: var(--field); border: 0; border-radius: 0.6em; }
+.rows .choice button { flex: none; width: auto; margin: 0; padding: 0.4em 0.9em; border-radius: 0.6em; }
+.screens { display: flex; flex-wrap: wrap; gap: 1.4em; }
+.screens button { padding: 1.1em; display: grid; justify-items: center; align-content: space-between; gap: 0.9em; border-radius: 0.9em; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.screens button:hover { box-shadow: 0 0 0 3px var(--accent); }
+.screens .small-wall { font-weight: 400; text-align: left; pointer-events: none; }
+.cut { position: relative; overflow: hidden; }
+.icons-row :is(.icon, .glyph, .letter) { width: 1.5em; height: 1.5em; }
+.small-wall .icons-row { font-size: calc(var(--cell) * 0.32); }
+.icons-row { display: flex; align-items: center; justify-content: space-around; }
+.picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; }
+.picks span { padding: 0.25em 0.8em; border-radius: 0.6em; background: var(--field); }
+.settings .picks .small { margin: 0; }
+.picks ~ .small, .ticks ~ .small { justify-self: start; }
+.rows .inside small { white-space: normal; }
+.fields > .last > .hint { flex: 1 1 100%; }
+.settings .fields > .apart { width: 100%; padding-top: 1.1em; border-top: 1px solid var(--line); }
 .add { display: flex; align-items: center; justify-content: center; gap: 0.5em; }
 .add-link { display: grid; gap: 0.5em; flex: 1 1 100%; max-width: 40em; }
 .add-link label { font-weight: 600; }
@@ -194,6 +217,7 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
   .settings { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .settings nav { display: flex; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 0.6em; }
   .settings nav .up { margin: 0; flex-basis: 100%; }
+  .settings nav small { display: none; }
   .settings main { padding: 1.3em 1.1em 2em; }
   .about { grid-template-columns: minmax(0, 1fr); }
 }

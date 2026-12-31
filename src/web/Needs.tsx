@@ -1,7 +1,7 @@
 import { SERVICES } from "../ai.ts";
 import type { InstalledModule, ModuleNeed } from "../contract.ts";
 import { api } from "./api.ts";
-import { type KeyList, ModelField } from "./KeysPage.tsx";
+import { type KeyList, ModelField } from "./Keys.tsx";
 import { useWork } from "./parts.tsx";
 
 /** Whether something a module can't do without is still missing. */

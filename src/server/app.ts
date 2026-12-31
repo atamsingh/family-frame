@@ -140,7 +140,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     if (!key) {
       const why = c.req.header("authorization") ? ', error="invalid_token"' : "";
       c.header("WWW-Authenticate", `Bearer resource_metadata="${origin(c)}/.well-known/oauth-protected-resource/mcp"${why}`);
-      return c.json({ error: "This needs a key from the frame's Settings, under Assistants." }, 401);
+      return c.json({ error: "This needs a key from the frame's Settings, under AI and keys." }, 401);
     }
     if (c.req.method !== "POST") return c.body(null, 405, { Allow: "POST" });
     const said = await answer(await c.req.json().catch(() => null), (name) => c.req.header(name), key, {
