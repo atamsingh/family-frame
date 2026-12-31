@@ -76,7 +76,7 @@ there decides when a new day starts.
 ## Keys and AI
 
 Some modules use AI, or another service that needs a key. Save your keys in Settings, under AI and keys: Claude, OpenAI, Gemini
-and OpenRouter for AI, or anything else a module asks for. Then choose, on each module's page, which key it may use and
+and OpenRouter for AI, or anything else a module asks for. Or add one right on the page of the module that asks for it. There you choose which key it may use and
 with which model. A module that isn't given a key can't use one, and you can see how much AI each one used this month.
 
 Keys are encrypted in the database. What opens them is `KEYS_SECRET`, which Render makes for you. At home it's in the

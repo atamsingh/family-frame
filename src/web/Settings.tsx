@@ -71,8 +71,6 @@ export function Settings({ frame, look, person, start, home = "the wall", whose,
     setPart(inside);
     show(null);
   };
-  /** Where adding a key started, to go back to. */
-  const asking = tab === "services" ? frame.modules.find((m) => m.id === about) : undefined;
   const module = tab === "modules" ? frame.modules.find((m) => m.id === about) : undefined;
   // On a phone the menu and what's under it scroll together, and another page starts at its top.
   const page = `${tab} ${part} ${module?.id} ${setUp}`;
@@ -122,7 +120,7 @@ export function Settings({ frame, look, person, start, home = "the wall", whose,
         {module && setUp && setupView(module) ? (
           <SetupPage module={module} {...(setUp === "start" && start ? { back: start.back, onBack: start.onBack } : { back: module.name, onBack: () => show(module.id) })} />
         ) : module ? (
-          <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onAddKey={() => setTab("services")} onScreensaver={() => go("look", "screensaver")} onSetup={() => show(module.id, true)} onBack={() => show(null)} />
+          <ModulePage module={module} frame={frame} newer={updates[module.id]} keys={keys} onKeys={loadKeys} onScreensaver={() => go("look", "screensaver")} onSetup={() => show(module.id, true)} onBack={() => show(null)} />
         ) : tab === "modules" ? (
           <Page title="Modules">
             {(round || waiting > 0) && (
@@ -165,9 +163,9 @@ export function Settings({ frame, look, person, start, home = "the wall", whose,
         ) : tab === "people" ? (
           <PeoplePage frame={frame} me={person.id} start={whose} onArrange={onArrange} onSignedOut={onSignedOut} />
         ) : (
-          <Page title="AI and keys" back={asking?.name} onBack={asking && (() => setTab("modules"))}>
-            <Keys list={keys} modules={frame.modules} onAdded={asking && (() => setTab("modules"))} onChanged={loadKeys} />
-            {!asking && <Assistants modules={frame.modules} />}
+          <Page title="AI and keys">
+            <Keys list={keys} modules={frame.modules} onChanged={loadKeys} />
+            <Assistants modules={frame.modules} />
           </Page>
         )}
       </main>

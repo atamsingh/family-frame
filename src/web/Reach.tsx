@@ -1,24 +1,29 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { type Allowed, EVERY, type InstalledModule, type ModuleAddress, type Sender } from "../contract.ts";
 import { api } from "./api.ts";
-import { AllowFields, sameAllowed } from "./Assistants.tsx";
+import { AllowFields } from "./Assistants.tsx";
 import { Copyable, Icon, RemoveButton, useWork, when } from "./parts.tsx";
 
 /** What a module may do with the others, chosen like it is for an assistant. */
 export function Uses({ module: m, modules }: { module: InstalledModule; modules: InstalledModule[] }) {
   const [allow, setAllow] = useState<Allowed>(m.may ?? { can: "change", without: [], also: [] });
   const { busy, error, run } = useWork();
+  /** One at a time, so quick ticks end up as the last one. */
+  const line = useRef(Promise.resolve<unknown>(null));
   if (!m.uses) return null;
-  const changed = !m.may || !sameAllowed(allow, m.may);
+  const save = (next: Allowed) => run("save", async () => (await api("PUT", `/api/modules/${m.id}/may`, next), true));
   return (
     <section class="group">
       <h2>Which modules it may use</h2>
-      <p class="hint">{m.name} does things with your other modules, like an assistant.{!m.may && " It can't until you save this."}</p>
-      <form class="fields" onSubmit={(e) => { e.preventDefault(); void run("save", () => api("PUT", `/api/modules/${m.id}/may`, allow)); }}>
-        <AllowFields modules={modules.filter((o) => o.id !== m.id)} value={allow} onChange={setAllow} by={m.name} />
+      <p class="hint">{m.name} does things with your other modules, like an assistant.{!m.may && " It can't until you allow it."}</p>
+      <div class="fields">
+        <AllowFields modules={modules.filter((o) => o.id !== m.id)} value={allow} by={m.name} onChange={(next) => {
+          setAllow(next);
+          if (m.may) line.current = line.current.then(() => save(next)).then((ok) => ok || setAllow(m.may!));
+        }} />
         {error && <p class="error" role="alert">{error}</p>}
-        {changed && <div class="last"><button class="primary" disabled={!!busy}>Save</button></div>}
-      </form>
+        {!m.may && <div class="last"><button class="primary" disabled={!!busy} onClick={() => void save(allow)}>Allow this</button></div>}
+      </div>
     </section>
   );
 }

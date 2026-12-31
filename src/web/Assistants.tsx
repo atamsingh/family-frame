@@ -3,12 +3,6 @@ import type { AccessKey, Allowed, InstalledModule } from "../contract.ts";
 import { api } from "./api.ts";
 import { Copyable, Icon, Picked, RemoveButton, useWork, when } from "./parts.tsx";
 
-/** Whether what's chosen is still the same, whatever order it's in. */
-export const sameAllowed = (a: Allowed, b: Allowed) => {
-  const list = (ids: string[]) => [...ids].sort().join();
-  return a.can === b.can && list(a.without) === list(b.without) && list(a.also) === list(b.also);
-};
-
 /** Choosing how much an assistant may do, and with what. Or a module that uses the others, by its name. */
 export function AllowFields({ modules, value, onChange, by }: { modules: InstalledModule[]; value: Allowed; onChange(next: Allowed): void; by?: string }) {
   const able = modules.filter((m) => m.actions.length && !(by && (m.looks || m.uses)));

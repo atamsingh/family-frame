@@ -288,7 +288,7 @@ if (face) line.append(face);
 
 ## AI and keys
 
-People save their keys once, in Settings under AI and keys. Your module says what it needs, and on its page they choose which
+People save their keys once, in Settings under AI and keys or right on your module's page. Your module says what it needs, and on its page they choose which
 key it may use. Until then it has none, so say in your view what to do, and keep working without it where you can.
 
 ### AI

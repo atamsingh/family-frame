@@ -345,7 +345,7 @@ For a new version, change `version`, commit, and add a new tag. People see that 
 and nothing changes until they press Update. Someone who added an exact version, like `@v1.0.0`, isn't offered new ones
 until they press Switch to the newest.
 
-If your module moves, such as from `localhost` to GitHub, people can press Change next to From on its page and paste the
+If your module moves, such as from `localhost` to GitHub, people can press More on its page, then Change under From, and paste the
 new link. It has to have the same `id`.
 
 Either way, their tiles and saved data stay, and they can go back to the version before. So:

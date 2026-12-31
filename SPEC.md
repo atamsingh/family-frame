@@ -235,8 +235,8 @@ Settings.
 
 - A view is an id and the sizes it can draw. Several views can share a size, and one view can have several sizes.
 - The id is never shown. It keeps a saved wall pointing at the same view after the module updates.
-- Each module has a page in Settings with its description and every view at every size, live, in any theme. The builder
-  uses the same previews.
+- Each module has a page in Settings. What it needs from people comes first: its setup, keys, a helper, which modules it may use. Then every
+  view at every size, live, in any theme, with the same previews as the builder. Its version, where it's from and removing it are behind More.
 - Four sizes are special:
   - **`full`** is a full page on the Frame. Having one puts the module's icon on the bar.
   - **`away`** is a full page made for a phone. Without one, the phone shows `full`, which already has to work 6 cells wide.
@@ -304,7 +304,7 @@ A module without one shows none of this.
   model. Other keys are for anything else.
 - A module says what it needs and what for, such as "Reads your screenshots". It never names a saved key.
 - On the module's page people choose a key for each need. **Choosing is the approval.** One key can be used by several
-  modules, and a module can't use one that wasn't chosen for it.
+  modules, and a module can't use one that wasn't chosen for it. A key can also be added right there, and then it's chosen for that need.
 - Keys are encrypted in the database, and the secret that opens them is kept outside it. Browsers only ever get a key's
   name and last four characters.
 - An AI key is tried when it's saved, so a wrong one is noticed right away.
