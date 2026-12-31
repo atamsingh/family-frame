@@ -1,12 +1,9 @@
 # Family Frame: rails and module contract
 
-Draft 10, 2026-12-29. This is the design, including parts that aren't built yet. To build a module, start with
+This is the design, including parts that aren't built yet. To build a module, start with
 [contributions/](contributions/README.md), which covers what works today.
 
-**Goal for v1:** a friend sets it up in the cloud without messaging us.
-
-**Hands off:** this is a side project. It never touches the current frame, its kiosk app, homebase, the running board
-or its database. It gets its own database and its own address, and we check it in a browser at 1080x1920.
+**The goal:** any family can set up a wall of its own in the cloud, with free accounts and nobody's help.
 
 ## 1. What the rails do
 
@@ -165,7 +162,7 @@ doesn't count towards that limit. Files come from `raw.githubusercontent.com`, w
 module.json    the manifest
 icon.svg       used on the bar
 views.js       draws the views (runs in the browser)
-server.js      optional (runs in our container, JavaScript only)
+server.js      optional (runs in the frame's container, JavaScript only)
 ```
 
 ```json
@@ -490,18 +487,9 @@ phone's Shortcut with a photo. The rails don't know what a photo is for: they gi
   something changes.
 - Home install uses the same container and comes later.
 
-## 9. Build order
+## 9. What's next
 
-1. **This spec.**
-2. **Cloud proof.** The container on Render with Neon, one account, a fixed grid at 6, 12 and 24, and two tiny modules
-   installed from links: one writes shared state, the other hears the change and redraws.
-3. **Builder.** Add, move, resize and remove tiles. And the bar: its side, its icons and their order. Built.
-4. **Onboarding.** Then the friend tries it.
-5. **Real modules**, one at a time, and [the phone](#the-phone). Built.
-6. **Home install.**
+- **More phones.** Links that let someone else's phone in, with only some of the pages.
+- **A simple install at home**, with the same container.
 
-Each step is checked in a browser before the next one starts.
-
-## Not in v1
-
-Access switches, sandboxing, a module directory, Google sign-in, password resets, billing.
+Not planned yet: access switches, sandboxing, a module directory, signing in with Google, password resets.

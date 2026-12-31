@@ -29,10 +29,10 @@ To try the example modules, run `npm run examples` as well, then add these in Se
 
 You need two free accounts: [Neon](https://neon.com) for the database and [Render](https://render.com) for the app.
 
-1. In Neon, create a project in US East (Ohio) and copy its connection string. For another region, change `region` in
-   `render.yaml` to the nearest one before the next step.
-2. In Render, choose New, then Blueprint, and pick this repo. Paste the connection string where it asks for
-   `DATABASE_URL`.
+1. In Neon, create a project in US East (Ohio) and copy its connection string. For another region, make your own copy of this repo
+   first, change `region` in its `render.yaml` to the nearest one, and in Render choose New, then Blueprint, and pick your copy.
+2. Press [Deploy to Render](https://render.com/deploy?repo=https://github.com/atamsingh/family-frame), and paste the connection
+   string where it asks for `DATABASE_URL`.
 3. Open the address Render gives you **straight away** and create your account. Until you do, anyone who finds the
    address could.
 
@@ -51,6 +51,9 @@ page. You can also change where a module comes from there, and keep its tiles an
 Nothing updates by itself. When a module has a newer version, Modules says so. Press Update all there, or
 Update on one module's page. What it saved stays, and each page has a way back to the version before.
 
+Under Themes you can also make tiles and full pages see-through, put another theme's background behind them, and keep the wall
+always light or always dark. Text stays readable whatever you pick.
+
 ## On your phone
 
 Open your frame's address with `/m` at the end on your phone, and sign in. You get a home page that's yours to arrange, and every
@@ -59,9 +62,6 @@ you do, it shows what's on the wall. The wall doesn't change.
 
 To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu. Everyone who signs in
 uses the same account and can open Settings, so for now it's for whoever looks after the frame.
-
-Under Themes you can also make tiles and full pages see-through, put another theme's background behind them, and keep the wall
-always light or always dark. Text stays readable whatever you pick.
 
 ## Your family
 
