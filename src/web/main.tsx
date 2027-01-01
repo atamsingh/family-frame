@@ -4,6 +4,7 @@ import "./styles.css";
 import { api } from "./api.ts";
 import { ConnectPage } from "./ConnectPage.tsx";
 import { Frame } from "./Frame.tsx";
+import { onHub } from "./hub.ts";
 import { Phone } from "./Phone.tsx";
 import { PickScreen } from "./PickScreen.tsx";
 import { wearLast } from "./theme.ts";
@@ -108,4 +109,5 @@ function App() {
 }
 
 wearLast();
+onHub();
 render(LINK ? <Visit link={LINK} /> : <App />, document.getElementById("app")!);

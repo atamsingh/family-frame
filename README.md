@@ -68,6 +68,8 @@ Have a tablet or an old monitor left over? In Settings, open Screens and press A
 arrange it like the wall. Then open its address on that device, like `/pages/kitchen`, and sign in. If nobody can sign in there, make a link for it:
 that opens only this screen and its modules. `/pages` lists all your screens.
 
+A Google Nest Hub works too, with touch. It takes some more steps: [On a Nest Hub](google/README.md).
+
 ## On other people's phones
 
 In Settings, open People, press someone's name, choose what their phone can open, and send them the link. They don't need an

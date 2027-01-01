@@ -106,6 +106,8 @@ A frame can have up to 30 more screens, like a tablet in the hall, each with its
   added later aren't included. It starts with a tile of each, as far as they fit.
 - **Someone who signs in can open any of them.** Where nobody can sign in, a screen can have a link: `/s/` and a secret, which opens that screen and
   nothing else. It's kept to the same rules as [a phone's](#the-phone), by the same gate, and has no Settings. It works until it's replaced or removed.
+- **A Nest Hub shows one through its link**, as a Cast app. A program at home, `google/cast.mjs`, opens it there, holds the line, because the screen may close an app
+  when whoever opened it hangs up, and opens it again after music or a question. The page does what such a screen needs to pass touches on (`src/web/hub.ts`). In any other browser that does nothing.
 - On the server they're in `src/server/screens.ts`. `frameOn` in `src/screens.ts` turns the whole frame into what one of them shows, so the wall, the
   builder and the small pictures draw all of them the same way.
 

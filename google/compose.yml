@@ -1,0 +1,17 @@
+# Keeps the frame on a screen from Google. README.md says how to set it up.
+name: family-frame-google
+services:
+  cast:
+    image: node:22-alpine
+    command: ["node", "/app/cast.mjs"]
+    init: true
+    restart: unless-stopped
+    read_only: true
+    user: node
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SCREEN: ${SCREEN:?Put it in .env, like README.md says}
+      APP: ${APP:?Put it in .env, like README.md says}
+    volumes: ["./cast.mjs:/app/cast.mjs:ro"]
+    logging: { options: { max-size: 1m, max-file: "2" } }
