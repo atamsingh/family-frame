@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FrameState, InstalledModule, LinkedPhone, Member } from "../contract.ts";
-import { phoneView, tileSizes } from "../layout.ts";
 import { MAX_NAME, MAX_PEOPLE, PERSON_COLORS } from "../people.ts";
 import { api } from "./api.ts";
+import { ModuleTicks, isPrivate, showable } from "./ModuleTicks.tsx";
 import { ChoiceRow, Copyable, Icon, Page, Picked, RemoveButton, useWork, when } from "./parts.tsx";
 import { TimeZones } from "./TileSettings.tsx";
 
@@ -38,23 +38,7 @@ function PersonForm({ person, color, taken, work, onSave, onCancel }: { person?:
   );
 }
 
-/** What a phone can show: modules with a page or a tile, not ones that are only a screensaver. */
-const showable = (modules: InstalledModule[]) => modules.filter((m) => phoneView(m) || m.views.some((v) => tileSizes(v).length));
-const isPrivate = (m: InstalledModule) => m.actions.some((a) => a.private);
-
-function Pages({ modules, pages, onChange }: { modules: InstalledModule[]; pages: string[]; onChange(next: string[]): void }) {
-  return (
-    <div class="ticks">
-      {showable(modules).map((m) => (
-        <label key={m.id} class="tick">
-          <input type="checkbox" checked={pages.includes(m.id)} onChange={(e) => onChange(e.currentTarget.checked ? [...pages, m.id] : pages.filter((p) => p !== m.id))} />
-          <span><b>{m.name}</b>{isPrivate(m) && <small>Has something private in it, so it's off until you tick it.</small>}</span>
-        </label>
-      ))}
-      <small>They can use these fully, so also add, change and remove things. Settings and everything else stay closed. Modules you add later aren't included.</small>
-    </div>
-  );
-}
+const NOTE = "They can use these fully, so also add, change and remove things. Settings and everything else stay closed. Modules you add later aren't included.";
 
 /** The link, the one time it's there. */
 function TheLink({ link, name, onDone }: { link: string; name: string; onDone(): void }) {
@@ -90,7 +74,7 @@ function SendLink({ person: p, modules, onMade }: { person: Member; modules: Ins
   );
   return (
     <div class="fields">
-      <Picked open label={`What ${p.name}'s phone can open`} names={[]} none=""><Pages modules={modules} pages={pages} onChange={setPages} /></Picked>
+      <Picked open label={`What ${p.name}'s phone can open`} names={[]} none=""><ModuleTicks modules={modules} pages={pages} onChange={setPages} note={NOTE} /></Picked>
       {error && <p class="error" role="alert">{error}</p>}
       <div class="last">
         <button class="primary" disabled={!!busy} onClick={() => void run("make", async () => onMade((await api("POST", "/api/phones", { name: `${p.name}'s phone`.slice(0, 60), person: p.id, pages })).link))}>{busy ? "Making…" : "Make the link"}</button>
@@ -112,7 +96,7 @@ function PhoneOf({ person, called, phone: p, modules, onArrange, onLink, onChang
   };
   return (
     <>
-      <Picked label={`What ${called} can open`} names={modules.filter((m) => pages.includes(m.id)).map((m) => m.name)} none="Nothing yet."><Pages modules={modules} pages={pages} onChange={save} /></Picked>
+      <Picked label={`What ${called} can open`} names={modules.filter((m) => pages.includes(m.id)).map((m) => m.name)} none="Nothing yet."><ModuleTicks modules={modules} pages={pages} onChange={save} note={NOTE} /></Picked>
       {error && <p class="error" role="alert">{error}</p>}
       {sure ? (
         <div class="sure">

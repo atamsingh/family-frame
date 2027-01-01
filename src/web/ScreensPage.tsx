@@ -3,17 +3,18 @@ import { type FrameState, HOME_AFTER, SAVER_AFTER } from "../contract.ts";
 import { screensaverOf } from "../layout.ts";
 import { dress } from "../themes.ts";
 import { api } from "./api.ts";
-import { ChoiceRow, Page, useWork } from "./parts.tsx";
+import { ChoiceRow, Icon, Page, useWork } from "./parts.tsx";
+import { NewScreen, ScreenPage } from "./ScreenPage.tsx";
 import type { Arranged } from "./Settings.tsx";
-import { SmallPhone, SmallWall } from "./Small.tsx";
+import { ScreenPreview, SmallPhone, SmallWall } from "./Small.tsx";
 import { useHour } from "./theme.ts";
 import { alwaysHere, setAlwaysHere } from "./who.ts";
 
-const HEIGHT = 340;
+const HEIGHT = 300;
 const minutes = (n: number) => `After ${n} minute${n > 1 ? "s" : ""}`;
 
-/** The wall and the owner's phone, to press and arrange, and what a screen does when nobody touches it. */
-export function ScreensPage({ frame, onArrange, onScreensaver }: { frame: FrameState; onArrange(what: Arranged): void; onScreensaver(): void }) {
+/** Every screen, to press and arrange, and what they do when nobody touches them. */
+export function ScreensPage({ frame, open, onOpen, onArrange, onScreensaver }: { frame: FrameState; /** The screen whose page is open, or "" for a new one. */ open: string | null; onOpen(id: string | null): void; onArrange(what: Arranged): void; onScreensaver(): void }) {
   const look = dress(frame.themes, frame.theme, frame.style, useHour());
   const saver = screensaverOf(frame);
   const [here, setHere] = useState(alwaysHere);
@@ -26,13 +27,18 @@ export function ScreensPage({ frame, onArrange, onScreensaver }: { frame: FrameS
     if (!(await run("save", async () => (await api("PUT", path, body), true)))) setNow({});
   };
   const home = now.home ?? frame.home, after = now.after ?? frame.screensaver.after;
+  const opened = frame.screens.find((s) => s.id === open);
+  if (open === "") return <NewScreen frame={frame} onMade={onOpen} onBack={() => onOpen(null)} />;
+  if (opened) return <ScreenPage key={opened.id} screen={opened} frame={frame} onArrange={() => onArrange(opened)} onBack={() => onOpen(null)} />;
   return (
     <Page title="Screens">
       <div class="screens">
-        <button onClick={() => onArrange("wall")}><SmallWall frame={frame} look={look} most={{ w: 480, h: HEIGHT }} /><b>Arrange the wall</b></button>
-        <button onClick={() => onArrange("phone")}><SmallPhone frame={frame} look={look} height={HEIGHT} /><b>Arrange your phone</b></button>
+        <button onClick={() => onArrange("wall")}><SmallWall frame={frame} look={look} most={{ w: 480, h: HEIGHT }} /><span><b>The wall</b><small>{location.host}</small></span></button>
+        <button onClick={() => onArrange("phone")}><SmallPhone frame={frame} look={look} height={HEIGHT} /><span><b>Your phone</b><small>/m</small></span></button>
+        {frame.screens.map((s) => <button key={s.id} onClick={() => onOpen(s.id)}><ScreenPreview frame={frame} on={s} most={{ w: 380, h: HEIGHT }} /><span><b>{s.name}</b><small>/pages/{s.id}</small></span></button>)}
       </div>
-      <p class="hint">On your phone, open <b>{location.host}/m</b> and sign in. For other people's phones, see People.</p>
+      <div class="last"><button class="quiet add" onClick={() => onOpen("")}><Icon name="plus" /> Add a screen</button></div>
+      <p class="hint">On each device, open its address and sign in. For other people's phones, see People.</p>
       <ul class="rows">
         <ChoiceRow id="home" label="Pages go back to the wall" note={home ? "When nobody touches the screen. What's being typed stays at least 10 minutes." : "A page stays open until someone closes it."}>
           <select id="home" value={home} onChange={(e) => { const n = Number(e.currentTarget.value); void save("/api/home", { after: n }, { home: n }); }}>

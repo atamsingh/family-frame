@@ -49,6 +49,13 @@ test("the guide and the reference name nothing that's gone", () => {
   for (const [, to] of (read("README.md") + guide + reference + themes + seasons).matchAll(/\]\((?!http|#)([^)#]+)/g)) assert.ok(existsSync(new URL(to, folder)), `${to} doesn't exist`);
 });
 
+test("what the frame sets around a module is in the reference, or has a name no module would use", () => {
+  const set = ["Frame", "Phone", "ModuleView"].flatMap((f) => [...readFileSync(new URL(`../src/web/${f}.tsx`, import.meta.url), "utf8").matchAll(/"(--[a-z-]+)"/g)].map((m) => m[1]));
+  assert.ok(set.includes("--cell") && set.includes("--ff-w"));
+  // --icon is only on an icon, next to the modules.
+  assert.deepEqual(set.filter((name) => name !== "--icon" && !name.startsWith("--ff-") && !reference.includes(`\`${name}\``)), []);
+});
+
 test("the starter installs, counts, and says what's wrong", async () => {
   for (const f of ["module.json", "icon.svg", "views.js", "server.js"]) files.set(`/tally/${f}`, read(`starter/${f}`));
   const f = await open(await testDb());

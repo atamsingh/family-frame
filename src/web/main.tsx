@@ -5,12 +5,15 @@ import { api } from "./api.ts";
 import { ConnectPage } from "./ConnectPage.tsx";
 import { Frame } from "./Frame.tsx";
 import { Phone } from "./Phone.tsx";
+import { PickScreen } from "./PickScreen.tsx";
 import { wearLast } from "./theme.ts";
 
 /** phone.html, at /m. */
 const PHONE = document.documentElement.dataset.on === "phone";
-/** What's in the address of a phone that comes in with a link. It stays there, so the page can come in again from a home screen. */
-const LINK = /^\/p\/([^/]+)/.exec(location.pathname)?.[1];
+/** What's in the address of a phone or screen that comes in with a link. It stays there, so the page can come in again from a home screen. */
+const LINK = /^\/[ps]\/([^/]+)/.exec(location.pathname)?.[1];
+/** Which screen this is, from /pages/ and its name; "" is the list of them. */
+const AT = /^\/pages(?:\/([^/]*))?\/?$/.exec(location.pathname)?.slice(1).map((id) => id ?? "")[0];
 
 interface Me {
   isNew: boolean;
@@ -48,15 +51,21 @@ function Door({ isNew, onIn }: { isNew: boolean; onIn(): void }) {
   );
 }
 
+/** Someone's phone, or a screen that's everyone's. */
+interface Guest {
+  person?: { id: string; name: string };
+  screen?: { id: string; name: string };
+}
+
 /** Comes in with a link, every time the page opens. */
-function Guest({ link }: { link: string }) {
-  const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
-  const [asking, setAsking] = useState<{ here: { name: string }; person: { name: string } } | null>(null);
+function Visit({ link }: { link: string }) {
+  const [guest, setGuest] = useState<Guest | null>(null);
+  const [asking, setAsking] = useState<(Guest & { here: { name: string } }) | null>(null);
   const [error, setError] = useState<{ message: string; gone: boolean } | null>(null);
   const enter = useCallback((instead = false) => {
     fetch("/api/join", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: link, instead }) }).then(async (r) => {
       const said = await r.json();
-      setPerson(r.ok ? said.person : null);
+      setGuest(r.ok ? said : null);
       setAsking(r.status === 409 ? said : null);
       setError(r.ok || r.status === 409 ? null : { message: said.error, gone: r.status === 401 });
       if (r.status >= 500) throw new Error();
@@ -66,13 +75,15 @@ function Guest({ link }: { link: string }) {
     });
   }, [link]);
   useEffect(() => enter(), [enter]);
-  if (person) return <Phone key={person.id} linked person={person} onSignedOut={() => (setPerson(null), enter())} />;
+  const again = () => (setGuest(null), enter());
+  if (guest?.person) return <Phone key={guest.person.id} linked person={guest.person} onSignedOut={again} />;
+  if (guest?.screen) return <Frame linked name={guest.screen.name} onSignedOut={again} />;
   if (asking) return (
     <div class="door">
-      <h1>This is {asking.person.name}'s link</h1>
-      <p>You're signed in here as {asking.here.name}. It's meant for their phone. Opening it here signs you out in this browser.</p>
-      <button class="primary" onClick={() => location.replace("/m")}>Stay signed in</button>
-      <button class="quiet" onClick={() => enter(true)}>Open {asking.person.name}'s pages</button>
+      <h1>{asking.person ? `This is ${asking.person.name}'s link` : `This link is for ${asking.screen!.name}`}</h1>
+      <p>You're signed in here as {asking.here.name}. It's meant for {asking.person ? "their phone" : "a screen where nobody signs in"}. Opening it here signs you out in this browser.</p>
+      <button class="primary" onClick={() => location.replace(asking.person ? "/m" : `/pages/${asking.screen!.id}`)}>Stay signed in</button>
+      <button class="quiet" onClick={() => enter(true)}>{asking.person ? `Open ${asking.person.name}'s pages` : "Open it with the link"}</button>
     </div>
   );
   if (error?.gone) return <div class="door"><h1>This link doesn't work any more</h1><p>Ask whoever sent it for a new one.</p></div>;
@@ -91,9 +102,10 @@ function App() {
   useEffect(load, [load]);
   if (!me) return <p class="waiting">{error ?? "Loading…"}</p>;
   if (me.person && location.pathname === "/connect") return <ConnectPage person={me.person} />;
-  const Signed = PHONE ? Phone : Frame;
-  return me.person ? <Signed person={me.person} onSignedOut={load} /> : <Door key={String(me.isNew)} isNew={me.isNew} onIn={load} />;
+  if (me.person && AT === "") return <PickScreen />;
+  if (me.person) return PHONE ? <Phone person={me.person} onSignedOut={load} /> : <Frame person={me.person} at={AT === "wall" ? null : AT} onSignedOut={load} />;
+  return <Door key={String(me.isNew)} isNew={me.isNew} onIn={load} />;
 }
 
 wearLast();
-render(LINK ? <Guest link={LINK} /> : <App />, document.getElementById("app")!);
+render(LINK ? <Visit link={LINK} /> : <App />, document.getElementById("app")!);

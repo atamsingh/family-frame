@@ -11,7 +11,7 @@ const [LEAST, MOST, LONGEST] = [200, 10_000, 4];
 export type Space = Pick<Style, "edge" | "gap">;
 
 /** The builder's settings for the screen the wall hangs on, and how many cells it's divided into. */
-export function ScreenPanel({ screen, grid, space, small, onChange, onSpace, onDone }: { screen: Layout["screen"]; grid: Layout["grid"]; space: Space; /** The wall as it would be. */ small: ComponentChildren; onChange(next: Partial<Layout>): void; onSpace(next: Partial<Space>): void; onDone(): void }) {
+export function ScreenPanel({ name, screen, grid, space, small, onChange, onSpace, onDone }: { /** What it's called, when it isn't the wall. */ name?: string; screen: Layout["screen"]; grid: Layout["grid"]; space: Space; /** The wall as it would be. */ small: ComponentChildren; onChange(next: Partial<Layout>): void; onSpace(next: Partial<Space>): void; onDone(): void }) {
   const slider = (id: keyof Space, label: string, step: number) => (
     <div>
       <label for={id}>{label}</label>
@@ -44,8 +44,8 @@ export function ScreenPanel({ screen, grid, space, small, onChange, onSpace, onD
         <button class="quiet" onClick={onDone}>Done</button>
       </div>
       <section>
-        <h3 id="screen">The wall's screen</h3>
-        <p class="hint">The wall takes this shape. Other screens show the same wall, scaled to fit.</p>
+        <h3 id="screen">{name ? "Its size" : "The wall's screen"}</h3>
+        <p class="hint">{name ? "Tiles are arranged for this shape. On any other, they're scaled to fit." : "The wall takes this shape. On a screen of another shape, it's scaled to fit."}</p>
         <div class="tabs" role="group" aria-labelledby="screen">
           {screens.map((s) => <button key={s.name} aria-pressed={s === current} onClick={() => pick(s.w, s.h)}>{s.name}</button>)}
         </div>
@@ -59,7 +59,7 @@ export function ScreenPanel({ screen, grid, space, small, onChange, onSpace, onD
           <button class="quiet" disabled={typed.w === String(screen.w) && typed.h === String(screen.h)}>Use</button>
         </form>
         {problem && <p class="error" role="alert">{problem}</p>}
-        <p class="hint">Not sure? Open this page on the wall itself and press This screen.</p>
+        <p class="hint">Not sure? Open this page on {name ?? "the wall"} itself and press This screen.</p>
       </section>
       <section>
         <h3 id="grid">Grid</h3>
@@ -71,7 +71,7 @@ export function ScreenPanel({ screen, grid, space, small, onChange, onSpace, onD
         <h3>Space</h3>
         {small}
         {slider("edge", "Around the edge", 0.5)}
-        {slider("gap", "Between tiles, also on phones", 2)}
+        {slider("gap", name ? "Between tiles" : "Between tiles, also on phones", 2)}
       </section>
     </>
   );

@@ -36,10 +36,10 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 
 /* The wall. Frame.tsx says how big its cells are. */
 .frame { height: 100%; background: var(--backdrop); overflow: clip; display: grid; place-content: center; }
-.frame[data-bar="bottom"] { grid-template: "wall" var(--h) "bar" var(--b) / var(--w); }
-.frame[data-bar="top"] { grid-template: "bar" var(--b) "wall" var(--h) / var(--w); }
-.frame[data-bar="left"] { grid-template: "bar wall" var(--h) / var(--b) var(--w); }
-.frame[data-bar="right"] { grid-template: "wall bar" var(--h) / var(--w) var(--b); }
+.frame[data-bar="bottom"] { grid-template: "wall" var(--ff-h) "bar" var(--ff-b) / var(--ff-w); }
+.frame[data-bar="top"] { grid-template: "bar" var(--ff-b) "wall" var(--ff-h) / var(--ff-w); }
+.frame[data-bar="left"] { grid-template: "bar wall" var(--ff-h) / var(--ff-b) var(--ff-w); }
+.frame[data-bar="right"] { grid-template: "wall bar" var(--ff-h) / var(--ff-w) var(--ff-b); }
 .wall { grid-area: wall; display: grid; position: relative; }
 /* A see-through page shows the backdrop, not the tiles it lies over. They keep running. */
 .wall[data-covered="true"] { visibility: hidden; }
@@ -52,7 +52,7 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 
 .page { grid-area: wall; z-index: 1; margin: var(--half-gap); border-radius: var(--radius); background: var(--page, var(--bg)); backdrop-filter: var(--glass, none); color: var(--ink); overflow: auto; font-size: calc(var(--cell) * 0.3); }
 .page[data-filling="true"] { position: fixed; inset: 0; z-index: 2; margin: 0; border-radius: 0; }
-.bar { grid-area: bar; margin: var(--half-gap); background: var(--card); backdrop-filter: var(--glass, none); border: var(--card-border); border-radius: var(--radius); display: flex; align-items: center; gap: calc(var(--cell) * 0.1); padding: 0 calc(var(--cell) * 0.07); --bar-size: min(calc(var(--bar) * var(--cell) * 0.72), 104px); }
+.bar { grid-area: bar; margin: var(--half-gap); background: var(--card); backdrop-filter: var(--glass, none); border: var(--card-border); border-radius: var(--radius); display: flex; align-items: center; gap: calc(var(--cell) * 0.1); padding: 0 calc(var(--cell) * 0.07); --bar-size: min(calc(var(--ff-bar) * var(--cell) * 0.72), 104px); }
 .bar button { width: var(--bar-size); height: var(--bar-size); min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 24%; }
 .bar button[aria-current] { background: var(--accent); color: var(--on-accent); }
 .bar svg, .bar .icon { width: 56%; height: 56%; fill: currentColor; }
@@ -110,6 +110,14 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .screens { display: flex; flex-wrap: wrap; gap: 1.4em; }
 .screens button { padding: 1.1em; display: grid; justify-items: center; align-content: space-between; gap: 0.9em; border-radius: 0.9em; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
 .screens button:hover { box-shadow: 0 0 0 3px var(--accent); }
+.screens button > span { display: grid; gap: 0.1em; text-align: center; }
+.screens small { font-weight: 400; color: var(--dim); overflow-wrap: anywhere; }
+.screens + .last { margin-top: 1.2em; }
+.fields .sides { display: flex; gap: 0.6em; }
+.door a { color: inherit; }
+.door a.primary { color: var(--on-accent); text-decoration: none; text-align: center; }
+.door.pick a { display: grid; gap: 0.1em; padding: 0.9em 1.1em; border-radius: 0.7em; background: var(--card); box-shadow: 0 0 0 1px var(--line); text-decoration: none; }
+.door.pick small { color: var(--dim); }
 .screens .small-wall { font-weight: 400; text-align: left; pointer-events: none; }
 .cut { position: relative; overflow: hidden; }
 .icons-row :is(.icon, .glyph, .letter) { width: 1.5em; height: 1.5em; }
@@ -375,15 +383,15 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .fields textarea { display: block; resize: vertical; line-height: 1.4; }
 
 /* On a phone (Phone.tsx): a home page that scrolls, a page over it, and the icon bar. */
-.phone { --half-gap: calc(var(--cell) * var(--gap, 0.14) / 2); position: relative; height: 100%; background: var(--backdrop); display: grid; grid-template: minmax(0, 1fr) var(--bar-height) / minmax(0, 1fr); }
-.phone > .home { grid-area: 1 / 1; overflow: hidden auto; overscroll-behavior: contain; padding: var(--edge) 0; }
+.phone { --half-gap: calc(var(--cell) * var(--gap, 0.14) / 2); position: relative; height: 100%; background: var(--backdrop); display: grid; grid-template: minmax(0, 1fr) var(--ff-bar-height) / minmax(0, 1fr); }
+.phone > .home { grid-area: 1 / 1; overflow: hidden auto; overscroll-behavior: contain; padding: var(--ff-edge) 0; }
 /* A page may be see-through. The tiles behind it keep running, and the home page stays where it was scrolled to. */
 .phone > .home[data-covered="true"] { visibility: hidden; }
-.phone > .home > div:first-child { display: grid; grid-template-columns: repeat(6, var(--cell)); width: var(--column); margin: 0 auto; }
-.phone .empty { margin: 20vh auto 0; width: min(var(--column), 100% - 2em); }
-.phone > .page { grid-area: 1 / 1; width: calc(var(--column) - 2 * var(--half-gap)); margin: calc(var(--edge) + var(--half-gap)) auto 0; }
+.phone > .home > div:first-child { display: grid; grid-template-columns: repeat(6, var(--cell)); width: var(--ff-column); margin: 0 auto; }
+.phone .empty { margin: 20vh auto 0; width: min(var(--ff-column), 100% - 2em); }
+.phone > .page { grid-area: 1 / 1; width: calc(var(--ff-column) - 2 * var(--half-gap)); margin: calc(var(--ff-edge) + var(--half-gap)) auto 0; }
 .phone > .page[data-filling="true"] { width: auto; margin: 0; }
-.phone > .bar { grid-area: 2 / 1; --bar-size: 46px; width: calc(var(--column) - 2 * var(--half-gap)); margin: 5px auto; padding: 0 3px; gap: 4px; min-width: 0; }
+.phone > .bar { grid-area: 2 / 1; --bar-size: 46px; width: calc(var(--ff-column) - 2 * var(--half-gap)); margin: 5px auto; padding: 0 3px; gap: 4px; min-width: 0; }
 .phone > .bar button { flex: none; }
 .phone > .bar .pages { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 4px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .phone > .bar .pages::-webkit-scrollbar { display: none; }
@@ -394,7 +402,7 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 [data-on="phone"] .behind:not(.over) > .settings { display: block; overflow: hidden auto; }
 [data-on="phone"] .behind:not(.over) > .settings > main { overflow: visible; min-height: 100%; }
 .phone > .bar .letter { font-weight: 700; }
-.phone > .offline { position: absolute; z-index: 2; bottom: calc(var(--bar-height) + 6px); left: 50%; translate: -50%; padding: 0.3em 0.9em; border-radius: 2em; background: var(--card); box-shadow: 0 2px 12px rgb(0 0 0 / 0.3); }
+.phone > .offline { position: absolute; z-index: 2; bottom: calc(var(--ff-bar-height) + 6px); left: 50%; translate: -50%; padding: 0.3em 0.9em; border-radius: 2em; background: var(--card); box-shadow: 0 2px 12px rgb(0 0 0 / 0.3); }
 /* An app of its own reaches down to the phone's home bar. */
 @media (display-mode: standalone) { [data-on="phone"] #app { padding-bottom: 14px; } }
 [data-on="phone"], [data-on="phone"] body { overscroll-behavior: none; }

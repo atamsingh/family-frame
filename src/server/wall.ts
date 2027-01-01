@@ -16,18 +16,56 @@ export interface Settings extends Layout {
   phone: PhoneLayout | null;
 }
 
-const isScreen = (s: any): s is Layout["screen"] => [s?.w, s?.h].every((n) => Number.isInteger(n) && n >= 200 && n <= 20_000);
+export const isScreen = (s: any): s is Layout["screen"] => [s?.w, s?.h].every((n) => Number.isInteger(n) && n >= 200 && n <= 20_000);
 
 /** Ids of modules, also ones that aren't installed now, so an icon comes back where it was. */
 const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_TILES && v.every((id) => typeof id === "string" && id.length <= 100);
 const isBar = (b: any): b is Bar => SIDES.includes(b?.side) && isIds(b.order) && isIds(b.hidden);
 const cleanBar = (b: Bar): Bar => ({ side: b.side, order: [...new Set(b.order)], hidden: [...new Set(b.hidden)] });
 
-const fit = (m: InstalledModule, tiles: Tile[], shape: { cols: number; rows: number }) => settle(tiles.map((t) => {
+/** A module's tiles at sizes it has now. */
+export const fit = (m: InstalledModule, tiles: Tile[], shape: { cols: number; rows: number }) => settle(tiles.map((t) => {
   const view = t.module === m.id && m.views.find((v) => v.id === t.view);
   return view && !hasSize(view, t.size) ? { ...t, size: nearestSize(view, parseSize(t.size)!) ?? t.size } : t;
 }), shape);
 export const fitPhone = (m: InstalledModule, phone: PhoneLayout): PhoneLayout => ({ ...phone, tiles: fit(m, phone.tiles, PHONE) });
+
+/** From 0 to `most`, in whole steps. */
+export const isStep = (v: unknown, most: number, step: number): v is number => typeof v === "number" && v >= 0 && v <= most && Number.isInteger(v / step);
+
+/** What the builder sends for a screen, if it's all right. */
+export function readLayout(want: Record<string, unknown>, now: Bar, modules: InstalledModule[]): Layout {
+  const { grid, screen } = want;
+  if (!DENSITIES.includes(grid as Density)) throw new Problem("The grid can be 6, 12 or 24.");
+  if (!isScreen(screen)) throw new Problem("That's not a screen size.");
+  // A page from before the bar could be changed doesn't send it.
+  const { bar = now } = want;
+  if (!isBar(bar)) throw new Problem("That icon bar doesn't add up. Reload and try again.");
+  const next = { grid: grid as Density, screen: { w: screen.w, h: screen.h }, bar: cleanBar(bar) };
+  return { ...next, tiles: readTiles(want.tiles, wallFor(next), modules) };
+}
+
+/** The tiles someone arranged, if they're all right for that much room. */
+function readTiles(tiles: unknown, shape: { cols: number; rows: number }, modules: InstalledModule[]): Tile[] {
+  if (!Array.isArray(tiles) || tiles.length > MAX_TILES) throw new Problem(`A wall holds up to ${MAX_TILES} tiles.`);
+  const clean: Tile[] = [];
+  for (const t of tiles) {
+    const module = modules.find((m) => m.id === t?.module);
+    const view = module?.views.find((v) => v.id === t.view);
+    // Its module was removed while the wall was being arranged.
+    if (!module || !view) continue;
+    if (typeof t.id !== "string" || !t.id || clean.some((c) => c.id === t.id) || !hasSize(view, t.size)) throw new Problem("That wall doesn't add up. Reload and try again.");
+    const placed = [t.x, t.y].every(Number.isInteger);
+    if (!placed && (t.x !== null || t.y !== null)) throw new Problem("That wall doesn't add up. Reload and try again.");
+    const { text = 100 } = t;
+    if (typeof text !== "number" || !Number.isInteger(text / TEXT.step) || text < TEXT.least || text > TEXT.most) throw new Problem(`Letters can be ${TEXT.least} to ${TEXT.most} percent.`);
+    clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y, settings: keepSettings(settingsOf(module, view.id), t.settings), ...(text !== 100 && { text }) });
+  }
+  const settled = settle(clean, shape);
+  if (clean.some((t, i) => isPlaced(t) && (settled[i].x !== t.x || settled[i].y !== t.y)))
+    throw new Problem("Some tiles overlap or are off the wall.");
+  return clean;
+}
 
 /** Everything about how the wall looks: which tiles are where, on what grid, in which theme. */
 export class Wall {
@@ -76,9 +114,8 @@ export class Wall {
     if (!Number.isInteger(clear) || (clear as number) < 0 || (clear as number) > CLEAREST) throw new Problem(`Tiles can be 0 to ${CLEAREST} percent see-through.`);
     if (backdrop !== null && (typeof backdrop !== "string" || !isBackdrop(backdrop))) throw new Problem("That background is gone.");
     if (!MODES.includes(mode as Style["mode"])) throw new Problem("Choose light, dark, or by the time.");
-    const upTo = (v: unknown, most: number, step: number): v is number => typeof v === "number" && v >= 0 && v <= most && Number.isInteger(v / step);
-    if (!upTo(edge, WIDEST.edge, 0.5)) throw new Problem(`The space around the edge can be 0 to ${WIDEST.edge} percent, in halves.`);
-    if (!upTo(gap, WIDEST.gap, 1)) throw new Problem(`The space between tiles can be 0 to ${WIDEST.gap} percent of a cell.`);
+    if (!isStep(edge, WIDEST.edge, 0.5)) throw new Problem(`The space around the edge can be 0 to ${WIDEST.edge} percent, in halves.`);
+    if (!isStep(gap, WIDEST.gap, 1)) throw new Problem(`The space between tiles can be 0 to ${WIDEST.gap} percent of a cell.`);
     await this.save({ style: { clear: clear as number, backdrop, mode: mode as Style["mode"], edge, gap } });
   }
 
@@ -133,14 +170,7 @@ export class Wall {
   }
 
   async setLayout(want: Record<string, unknown>, modules: InstalledModule[]) {
-    const { grid, screen } = want;
-    if (!DENSITIES.includes(grid as Density)) throw new Problem("The grid can be 6, 12 or 24.");
-    if (!isScreen(screen)) throw new Problem("That's not a screen size.");
-    // A page from before the bar could be changed doesn't send it.
-    const { bar = this.now.bar } = want;
-    if (!isBar(bar)) throw new Problem("That icon bar doesn't add up. Reload and try again.");
-    const next = { grid: grid as Density, screen: { w: screen.w, h: screen.h }, bar: cleanBar(bar) };
-    await this.save({ ...next, tiles: this.check(want.tiles, wallFor(next), modules) });
+    await this.save(readLayout(want, this.now.bar, modules));
   }
 
   /** What's on a phone's home page. */
@@ -149,28 +179,6 @@ export class Wall {
   }
   readPhone({ tiles, bar }: Record<string, unknown>, modules: InstalledModule[]): PhoneLayout {
     if (!isBar(bar)) throw new Problem("That icon bar doesn't add up. Reload and try again.");
-    return { tiles: this.check(tiles, PHONE, modules), bar: { ...cleanBar(bar), side: "bottom" } };
-  }
-
-  /** The tiles someone arranged, if they're all right for that much room. */
-  private check(tiles: unknown, shape: { cols: number; rows: number }, modules: InstalledModule[]): Tile[] {
-    if (!Array.isArray(tiles) || tiles.length > MAX_TILES) throw new Problem(`A wall holds up to ${MAX_TILES} tiles.`);
-    const clean: Tile[] = [];
-    for (const t of tiles) {
-      const module = modules.find((m) => m.id === t?.module);
-      const view = module?.views.find((v) => v.id === t.view);
-      // Its module was removed while the wall was being arranged.
-      if (!module || !view) continue;
-      if (typeof t.id !== "string" || !t.id || clean.some((c) => c.id === t.id) || !hasSize(view, t.size)) throw new Problem("That wall doesn't add up. Reload and try again.");
-      const placed = [t.x, t.y].every(Number.isInteger);
-      if (!placed && (t.x !== null || t.y !== null)) throw new Problem("That wall doesn't add up. Reload and try again.");
-      const { text = 100 } = t;
-      if (typeof text !== "number" || !Number.isInteger(text / TEXT.step) || text < TEXT.least || text > TEXT.most) throw new Problem(`Letters can be ${TEXT.least} to ${TEXT.most} percent.`);
-      clean.push({ id: t.id, module: t.module, view: t.view, size: t.size, x: t.x, y: t.y, settings: keepSettings(settingsOf(module, view.id), t.settings), ...(text !== 100 && { text }) });
-    }
-    const settled = settle(clean, shape);
-    if (clean.some((t, i) => isPlaced(t) && (settled[i].x !== t.x || settled[i].y !== t.y)))
-      throw new Problem("Some tiles overlap or are off the wall.");
-    return clean;
+    return { tiles: readTiles(tiles, PHONE, modules), bar: { ...cleanBar(bar), side: "bottom" } };
   }
 }

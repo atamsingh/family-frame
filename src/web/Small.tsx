@@ -1,8 +1,10 @@
-import type { FrameState } from "../contract.ts";
+import type { FrameState, Screen } from "../contract.ts";
 import { PHONE, boxOf, closeUp, fitGrid, isPlaced, onBar, phoneOf, phoneView, wallFor } from "../layout.ts";
-import { type Style, type Worn, tileVars } from "../themes.ts";
+import { frameOn } from "../screens.ts";
+import { type Style, type Worn, dress, tileVars } from "../themes.ts";
 import { ModuleIcon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
+import { useHour } from "./theme.ts";
 
 /** The real wall on its own screen, small. */
 export function SmallWall({ frame, look, spacing = frame.style, most = { w: 340, h: 480 } }: { frame: FrameState; look: Worn; spacing?: Pick<Style, "edge" | "gap">; most?: { w: number; h: number } }) {
@@ -38,6 +40,12 @@ export function SmallWall({ frame, look, spacing = frame.style, most = { w: 340,
       </div>
     </div>
   );
+}
+
+/** One of the other screens, small, with its own spacing. */
+export function ScreenPreview({ frame, on, most }: { frame: FrameState; on: Screen; most: { w: number; h: number } }) {
+  const its = frameOn(frame, on);
+  return <SmallWall frame={its} look={dress(its.themes, its.theme, its.style, useHour())} most={most} />;
 }
 
 /** The top of someone's home page on their phone, small. */

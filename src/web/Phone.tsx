@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { InstalledModule, LinkedPhone } from "../contract.ts";
+import type { InstalledModule } from "../contract.ts";
 import { PHONE, boxOf, closeUp, isPlaced, onBar, phoneOf, phoneView, setupView } from "../layout.ts";
 import { pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView, lettersOf } from "./ModuleView.tsx";
 import { ModuleIcon } from "./parts.tsx";
 import { usePages } from "./pages.ts";
-import { Settings } from "./Settings.tsx";
+import { type Arranged, Settings, isScreen } from "./Settings.tsx";
 import { useFrame, useScreen } from "./useFrame.ts";
 import { setOwner } from "./who.ts";
 import { WhoDialog } from "./WhoDialog.tsx";
@@ -28,8 +28,8 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
   const [at, setOpenOnly] = usePages((page) => !linked && (page === WALL || page === HOME));
   // The address could say anything.
   const open = linked && at?.startsWith(":") ? null : at;
-  /** Someone else's phone that's being arranged, and then where Settings goes back to. */
-  const [theirs, setTheirs] = useState<LinkedPhone>();
+  /** What's being arranged, and then where Settings goes back to. */
+  const [arranging, setArranging] = useState<Arranged>();
   /** Shown for a moment, over the page. */
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
@@ -82,8 +82,8 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const close = () => setOpen(null);
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...(comeBack.current ?? { back: "Home", onBack: close }) } : undefined;
-  if (open === SETTINGS || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" whose={theirs?.person} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? WALL : HOME, SETTINGS); }} onClose={() => { setTheirs(undefined); close(); }} onSignedOut={onSignedOut} />;
-  if (open === WALL || open === HOME) return <Builder key={open} phone={open === HOME} theirs={open === HOME ? theirs : undefined} frame={frame} look={look} back={opener === SETTINGS ? "settings" : "home"} onDone={() => setOpen(opener === SETTINGS ? SETTINGS : null)} />;
+  if (open === SETTINGS || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" last={arranging} onArrange={(what) => { setArranging(what); setOpen(what === "wall" || isScreen(what) ? WALL : HOME, SETTINGS); }} onClose={() => { setArranging(undefined); close(); }} onSignedOut={onSignedOut} />;
+  if (open === WALL || open === HOME) return <Builder key={open} what={arranging ?? (open === WALL ? "wall" : "phone")} frame={frame} look={look} back={opener === SETTINGS ? "settings" : "home"} onDone={() => setOpen(opener === SETTINGS ? SETTINGS : null)} />;
 
   const mine = phoneOf(frame);
   const byId = new Map(frame.modules.map((m) => [m.id, m]));
@@ -103,7 +103,7 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
   };
 
   return (
-    <div class="phone" style={{ "--cell": `${cell}px`, "--column": `${cell * PHONE.cols}px`, "--edge": `${EDGE}px`, "--bar-height": `${BAR}px` }}>
+    <div class="phone" style={{ "--cell": `${cell}px`, "--ff-column": `${cell * PHONE.cols}px`, "--ff-edge": `${EDGE}px`, "--ff-bar-height": `${BAR}px` }}>
       <main class="home" data-covered={!!page} inert={!!page}>
         <div style={{ gridTemplateRows: `repeat(${Math.max(1, ...tiles.map((t) => boxOf(t).y + boxOf(t).h))}, ${cell}px)` }}>
           {tiles.map((t, i) => {

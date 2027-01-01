@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { type FrameState, type InstalledModule, type Layout, type LinkedPhone, type SettingValue, type SettingValues, type Size, TEXT, type Tile, type ViewDef } from "../contract.ts";
+import { type FrameState, type InstalledModule, type Layout, type SettingValue, type SettingValues, type Size, TEXT, type Tile, type ViewDef } from "../contract.ts";
 import { PHONE, addView, arrange as arrangeWall, arrangePhone, boxOf, closeUp, hasSize, homeFor, isPlaced, nearestSize, onBar, parseSize, phoneOf, phoneView, rangeOf, settle, setupView, tileSizes, wallFor, type Placed } from "../layout.ts";
+import { frameOn } from "../screens.ts";
 import { fillSettings, settingsOf } from "../settings.ts";
 import { type Worn, pageVars, tileVars } from "../themes.ts";
 import { api } from "./api.ts";
@@ -8,6 +9,7 @@ import { BarPanel } from "./BarPanel.tsx";
 import { Icon, ModuleIcon } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { ScreenPanel, type Space } from "./ScreenPanel.tsx";
+import { type Arranged, isScreen } from "./Settings.tsx";
 import { SmallWall } from "./Small.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 import { SizePicker } from "./SizePicker.tsx";
@@ -76,17 +78,17 @@ interface Arranging {
   look: Worn;
   /** Where it goes when it's done, for its button. */
   back: string;
-  /** A phone's home page instead of the wall. */
-  phone?: boolean;
-  /** Whose, when it's a phone with a link. */
-  theirs?: LinkedPhone;
+  what: Arranged;
   onDone(): void;
 }
 
-/** Arranges the wall or a phone's home page. */
-export function Builder({ frame: all, look, back, phone = false, theirs, onDone }: Arranging) {
-  // A phone with a link has only its own modules to choose from.
-  const frame = useMemo(() => (theirs ? { ...all, modules: all.modules.filter((m) => theirs.pages.includes(m.id)), phone: homeFor(theirs, all) } : all), [all, theirs]);
+/** Arranges the wall, another screen, or a phone's home page. */
+export function Builder({ frame: all, look, back, what, onDone }: Arranging) {
+  /** Another screen, or someone's phone with a link. Both have only their own modules to choose from. */
+  const on = isScreen(what) ? what : undefined, theirs = typeof what === "object" && !isScreen(what) ? what : undefined;
+  const phone = !!theirs || what === "phone";
+  const frame = useMemo(() => (on ? frameOn(all, on) : theirs ? { ...all, modules: all.modules.filter((m) => theirs.pages.includes(m.id)), phone: homeFor(theirs, all) } : all), [all, what]);
+  const called = on?.name ?? (phone ? "the phone" : "the wall");
   const view = (t: Tile) => frame.modules.find((m) => m.id === t.module)?.views.find((v) => v.id === t.view);
   const [draft, setDraft] = useState<Draft>(() => {
     const { bar, tiles } = phone ? phoneOf(frame) : frame;
@@ -236,8 +238,9 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
     setSaving(true);
     const { space, ...layout } = draft;
     try {
-      await (phone ? api("PUT", theirs ? `/api/phones/${theirs.id}/home` : "/api/phone", { tiles: draft.tiles, bar: draft.bar }) : api("PUT", "/api/layout", layout));
-      if (!phone && (space.edge !== frame.style.edge || space.gap !== frame.style.gap)) await api("PUT", "/api/style", space);
+      if (on) await api("PUT", `/api/screens/${on.id}/layout`, { ...layout, space });
+      else await (phone ? api("PUT", theirs ? `/api/phones/${theirs.id}/home` : "/api/phone", { tiles: draft.tiles, bar: draft.bar }) : api("PUT", "/api/layout", layout));
+      if (!phone && !on && (space.edge !== frame.style.edge || space.gap !== frame.style.gap)) await api("PUT", "/api/style", space);
       onDone();
     } catch (e) {
       setMessage((e as Error).message);
@@ -260,7 +263,7 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
     <>
     {beingSetUp && (
       <div class="behind over">
-        <div class="settings" style={pageVars(look)}><main><SetupPage module={beingSetUp} back={phone ? "Arrange the phone" : "Arrange the wall"} onBack={() => setSettingUp(null)} /></main></div>
+        <div class="settings" style={pageVars(look)}><main><SetupPage module={beingSetUp} back={`Arrange ${called}`} onBack={() => setSettingUp(null)} /></main></div>
       </div>
     )}
     <div class="builder" inert={!!beingSetUp}>
@@ -327,7 +330,7 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
         {picked === "bar" ? (
           <BarPanel phone={phone} bar={draft.bar} modules={frame.modules} onChange={(bar) => change({ bar })} onMove={(to) => reshape({ bar: { ...draft.bar, side: to } })} onDone={() => setPicked(null)} />
         ) : picked === "screen" ? (
-          <ScreenPanel screen={draft.screen} grid={draft.grid} space={draft.space} onChange={reshape} onDone={() => setPicked(null)}
+          <ScreenPanel name={on?.name} screen={draft.screen} grid={draft.grid} space={draft.space} onChange={reshape} onDone={() => setPicked(null)}
             onSpace={(next) => change({ space: { ...draft.space, ...next } }, `space ${Object.keys(next)}`)}
             small={<SmallWall frame={{ ...frame, ...draft }} look={spaced} spacing={draft.space} most={{ w: 240, h: 240 }} />} />
         ) : pickedTile && pickedModule ? (
@@ -369,19 +372,19 @@ export function Builder({ frame: all, look, back, phone = false, theirs, onDone 
                 />
               </section>
             )}
-            <button class="danger" onClick={() => remove(pickedTile.id)}>{phone ? "Take off this page" : "Take off the wall"}</button>
+            <button class="danger" onClick={() => remove(pickedTile.id)}>{phone ? "Take off this page" : `Take off ${called}`}</button>
           </>
         ) : (
           <>
             <section>
-              <h2>{theirs ? `Add to ${theirs.name}` : phone ? "Add to the home page" : "Add to the wall"}</h2>
+              <h2>{theirs ? `Add to ${theirs.name}` : phone ? "Add to the home page" : `Add to ${called}`}</h2>
               <p class="hint">Press a view to add it. {phone ? "Press a tile to change it, then drag it to move it. The page scrolls, so there's always room below." : "Drag tiles to move them, and press one to change it."}</p>
               <Library modules={frame.modules} look={look} shape={shape} verb="Add" onPick={add} />
             </section>
             {tray.length > 0 && (
               <section>
                 <h2>Doesn't fit</h2>
-                <p class="hint">Kept here until there's room. Not shown {phone ? "on the phone" : "on the wall"}.</p>
+                <p class="hint">Kept here until there's room. Not shown on {called}.</p>
                 <ul class="tray">
                   {tray.map((t) => {
                     const m = frame.modules.find((x) => x.id === t.module)!;

@@ -463,7 +463,24 @@ export interface Seasons extends SeasonsChoice, Omit<Collection, "screensaver"> 
   problem: string | null;
 }
 
+/** A screen besides the wall, like a tablet in the hall. It's at /pages/ and its id. */
+export interface Screen extends Layout {
+  /** What's in its address. */
+  id: string;
+  name: string;
+  /** Around the wall and between its tiles, as in `Style`. */
+  space: Pick<Style, "edge" | "gap">;
+  /** The modules it shows, by id. Ones that are added later aren't included. */
+  pages: string[];
+  /** Whether there's a link that opens it without signing in. The link is only shown when it's made. */
+  linked: boolean;
+  /** About when its link was last used. */
+  used: string | null;
+}
+
 export interface FrameState extends Layout {
+  /** All but the wall and one's own phone. */
+  screens: Screen[];
   /** Null until someone arranges it: it follows the wall then (`phoneOf` in layout.ts). */
   phone: PhoneLayout | null;
   home: number;

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { FrameState } from "../contract.ts";
+import { frameOn } from "../screens.ts";
 import { ApiError, api, goLive, refreshAll } from "./api.ts";
 import { forgetRemoved } from "./saved.ts";
 import { sameThemes, useFonts, useTheme } from "./theme.ts";
@@ -20,9 +21,14 @@ export function useScreen() {
   return screen;
 }
 
-/** Everything about the frame, kept up to date, and its theme on the page. A phone with a link can't change any of it. */
-export function useFrame(onSignedOut: () => void, linked = false) {
-  const [frame, setFrame] = useState<FrameState | null>(null);
+/**
+ * Everything about the frame, kept up to date, and its theme on the page. With `at`, `frame` is as that screen shows it, and `all` is
+ * the whole of it. Something that came in with a link can't change any of it.
+ */
+export function useFrame(onSignedOut: () => void, linked = false, at: string | null = null) {
+  const [all, setFrame] = useState<FrameState | null>(null);
+  const on = at ? all?.screens.find((s) => s.id === at) : undefined;
+  const frame = useMemo(() => (all && on ? frameOn(all, on) : all), [all, on]);
   const [online, setOnline] = useState(true);
   useFonts(frame?.themes);
   const look = useTheme(frame);
@@ -47,7 +53,7 @@ export function useFrame(onSignedOut: () => void, linked = false) {
     return goLive(load, setOnline);
   }, [load]);
 
-  const installed = frame?.modules.map((m) => m.id).join();
+  const installed = all?.modules.map((m) => m.id).join();
   useEffect(() => {
     if (installed !== undefined) void forgetRemoved(installed.split(",")).catch(() => {});
   }, [installed]);
@@ -57,5 +63,5 @@ export function useFrame(onSignedOut: () => void, linked = false) {
     if (frame?.timezone === null && !linked) void api("PUT", "/api/timezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, first: true }).catch(() => {});
   }, [frame?.timezone]);
 
-  return { frame, online, look };
+  return { frame, all, on, online, look };
 }

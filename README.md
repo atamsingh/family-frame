@@ -62,6 +62,12 @@ you do, it shows what's on the wall. The wall doesn't change.
 
 To keep it like an app on an iPhone, press Share, then Add to Home Screen. On Android, it's in the browser's menu.
 
+## On more screens
+
+Have a tablet or an old monitor left over? In Settings, open Screens and press Add a screen. Give it a name and its size, choose the modules it shows, and
+arrange it like the wall. Then open its address on that device, like `/pages/kitchen`, and sign in. If nobody can sign in there, make a link for it:
+that opens only this screen and its modules. `/pages` lists all your screens.
+
 ## On other people's phones
 
 In Settings, open People, press someone's name, choose what their phone can open, and send them the link. They don't need an

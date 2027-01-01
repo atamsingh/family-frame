@@ -20,7 +20,7 @@ The test for anything new: would a family with no chores still need it? If not, 
 | The event stream | What a module does with an event |
 | Themes | Whether a module follows the theme |
 | Letting assistants in, and what each may do | What a module's actions do |
-| Two surfaces: Frame (`/`) and Away (`/m`), and who may come in | |
+| The surfaces: the wall (`/`), one's own phone (`/m`) and other screens (`/pages/…`), and who may come in | |
 
 ## 2. The grid
 
@@ -48,8 +48,8 @@ Opened from Settings. Setting up is a job for a computer: typing and dragging on
 Settings and the builder are laid out for one, and still work on the wall and on a phone. The wall itself, and modules'
 full pages, are for touch.
 
-- There is one wall. It has the shape of the screen it was set up on, which can be changed. Any other screen shows the
-  same wall, scaled to fit.
+- The wall has the shape of the screen it was set up on, which can be changed. Opened on a screen of another shape, it's scaled to fit.
+  [Other screens](#other-screens) have a size and tiles of their own, in the same builder.
 - Press a view to add it. Drag a tile to move it, or its corner to resize it. A tile can also switch to another of its
   module's views.
 - Tiles never overlap. One that's in the way swaps places if it can, or moves to the nearest free spot. If there's no
@@ -64,7 +64,7 @@ full pages, are for touch.
 
 ### Settings
 
-Five pages, in this order: **Screens** (the wall and the owner's phone to arrange, and what a screen does when nobody touches it), **Modules**,
+Five pages, in this order: **Screens** (the wall, the owner's phone and other screens to arrange, and what a screen does when nobody touches it), **Modules**,
 **Look** (themes, and behind a row each: adjusting them, seasons, the screensaver), **People** (the family, their phones, the time zone, signing out)
 and **AI and keys** (saved keys, and assistants).
 
@@ -94,6 +94,20 @@ and **AI and keys** (saved keys, and assistants).
   iPhone starts an app from its home screen without the browser's cookies, so it comes in again each time. Only a hash is kept, so the link is shown once.
 - Its home page follows the owner's, with only its own modules, until it gets one of its own in the same builder.
 - The secret takes the session's place in the cookie, so a browser is either signed in or someone's phone. One that's signed in is asked first.
+
+### Other screens
+
+A frame can have up to 30 more screens, like a tablet in the hall, each with its own size, grid, tiles, icon bar, spacing and modules.
+
+- **Each has an address**, `/pages/` and a name people choose. A device picks what it is by what it opens: `/pages` lists them all. `/` is always the wall and
+  `/m` one's own phone, also as `/pages/wall` and `/pages/m`, so those two names are taken. An address can't be changed, because a device somewhere has it open.
+- **It behaves like the wall**: pages go back to its tiles, the screensaver starts, and modules ask who's there. The theme and those times are the whole frame's.
+- **It shows the modules that were ticked for it**, on its tiles and its bar. One with a private action isn't ticked until someone does it, and modules
+  added later aren't included. It starts with a tile of each, as far as they fit.
+- **Someone who signs in can open any of them.** Where nobody can sign in, a screen can have a link: `/s/` and a secret, which opens that screen and
+  nothing else. It's kept to the same rules as [a phone's](#the-phone), by the same gate, and has no Settings. It works until it's replaced or removed.
+- On the server they're in `src/server/screens.ts`. `frameOn` in `src/screens.ts` turns the whole frame into what one of them shows, so the wall, the
+  builder and the small pictures draw all of them the same way.
 
 ### Back to the wall
 

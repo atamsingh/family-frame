@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { InstalledModule, LinkedPhone } from "../contract.ts";
+import type { InstalledModule } from "../contract.ts";
 import { boxOf, fitGrid, fullView, gridFor, isPlaced, onBar, screensaverOf, setupView, wallFor } from "../layout.ts";
 import { AS_IT_IS, pageVars, tileVars } from "../themes.ts";
 import { Builder } from "./Builder.tsx";
 import { ModuleView, lettersOf } from "./ModuleView.tsx";
 import { Screensaver } from "./Screensaver.tsx";
-import { Settings } from "./Settings.tsx";
+import { type Arranged, Settings, isScreen } from "./Settings.tsx";
 import { idleFor, isLeft, isWriting, stir } from "./idle.ts";
 import { useFrame, useScreen } from "./useFrame.ts";
 import { alwaysHere } from "./who.ts";
@@ -17,8 +17,21 @@ const SAVER = "#screensaver";
 const SETUP = "#setup ";
 const PHONE = "#phone";
 
-export function Frame({ person, onSignedOut }: { person: { id: string; name: string }; onSignedOut(): void }) {
-  const { frame, online, look } = useFrame(onSignedOut);
+interface Props {
+  /** Who's signed in. Nobody is on a screen that came in with a link: the server gives it only its modules, and there's no Settings. */
+  person?: { id: string; name: string };
+  linked?: boolean;
+  /** One of the other screens, by its id. Without one, it's the wall. */
+  at?: string | null;
+  name?: string;
+  onSignedOut(): void;
+}
+
+/** The wall, or another screen that's always on. */
+export function Frame({ person, linked = false, at = null, name, onSignedOut }: Props) {
+  const { frame, all, on, online, look } = useFrame(onSignedOut, linked, at);
+  /** What people call it, and with a capital. */
+  const [called, Called] = on ? [on.name, on.name] : linked ? [name!, name!] : ["the wall", "The wall"];
   /** "settings", "builder", PHONE for a phone's builder, SAVER, SETUP and a module's id, or the id of the module whose full page is open. */
   const [open, setOpenOnly] = useState<string | null>(null);
   /** The tile that opened it, if one did, or "settings" for a builder opened from there. */
@@ -26,8 +39,14 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   /** What that tile gave to the page, and whether the page asked to stay. */
   const handed = useRef<unknown>(null);
   const staying = useRef(false);
-  /** Someone else's phone that's being arranged, and then where Settings goes back to. */
-  const [theirs, setTheirs] = useState<LinkedPhone>();
+  /** What's being arranged, and then where Settings goes back to. */
+  const [arranging, setArranging] = useState<Arranged>();
+  /** Shown for a moment, on the bar. */
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = note && setTimeout(() => setNote(null), 5000);
+    return () => clearTimeout(timer || undefined);
+  }, [note]);
   /** A full page that has the whole screen, bar and all. */
   const [filling, setFilling] = useState(false);
   const setOpen = (page: string | null, tile: string | null = null, given: unknown = null) => {
@@ -75,8 +94,19 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   useLayoutEffect(() => document.documentElement.style.setProperty("--cell", `${grid.cell}px`), [grid.cell]);
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...comeBack.current } : undefined;
-  if (open === "settings" || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} whose={theirs?.person} onArrange={(what) => { setTheirs(typeof what === "object" ? what : undefined); setOpen(what === "wall" ? "builder" : PHONE, "settings"); }} onClose={() => { setTheirs(undefined); setOpen(null); }} onSignedOut={onSignedOut} />;
-  if (open === "builder" || open === PHONE) return <Builder key={open} phone={open === PHONE} theirs={open === PHONE ? theirs : undefined} frame={frame} look={look} back={opener === "settings" ? "settings" : "the wall"} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
+  if (at && !on) return <div class="door"><h1>There's no screen here</h1><p>It may have been removed, or its address is different.</p><a class="primary" href="/pages">See all screens</a></div>;
+  /** From another screen, it opens on that one's page. */
+  const toSettings = () => {
+    setArranging(on);
+    setOpen("settings");
+  };
+  /** Without one from Settings, it's this screen. */
+  const arrange = (what: Arranged = on ?? "wall", from: string | null = null) => {
+    setArranging(from ? what : undefined);
+    setOpen(what === "wall" || isScreen(what) ? "builder" : PHONE, from);
+  };
+  if (person && (open === "settings" || settingUp)) return <Settings frame={all!} look={look} person={person} start={settingUp} last={arranging} home={called} onArrange={(what) => arrange(what, "settings")} onClose={() => { setArranging(undefined); setOpen(null); }} onSignedOut={onSignedOut} />;
+  if (person && (open === "builder" || open === PHONE)) return <Builder key={open} what={arranging ?? on ?? "wall"} frame={all!} look={look} back={opener === "settings" ? "settings" : called} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
   const { cell } = grid;
   const { cols, rows, bar } = wallFor(frame);
@@ -93,8 +123,9 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   /** A page is there again afterwards, as it was. */
   const openSetup = (m: InstalledModule, page = false) => {
     if (!setupView(m)) return;
+    if (linked) return setNote(`Ask ${frame.people.find((p) => p.signsIn)?.name ?? "whoever looks after the frame"} to set that up.`);
     const [tile, given] = [opener, handed.current];
-    comeBack.current = page ? { back: m.name, onBack: () => setOpen(m.id, tile, given) } : { back: "The wall", onBack: () => setOpen(null) };
+    comeBack.current = page ? { back: m.name, onBack: () => setOpen(m.id, tile, given) } : { back: Called, onBack: () => setOpen(null) };
     setOpen(SETUP + m.id);
   };
   const saving = open === SAVER && saver;
@@ -103,7 +134,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
   const from = opened && (tiles.find((t) => t.id === opener) ?? tiles.filter((t) => t.module === opened.id).sort((a, b) => a.y - b.y || a.x - b.x)[0]);
 
   return (
-    <div class="frame" data-bar={side} style={{ "--cell": `${cell}px`, "--bar": bar, "--w": px(across), "--h": px(down), "--b": px(skip ? deep.slice(0, bar) : deep.slice(-bar)) }}>
+    <div class="frame" data-bar={side} style={{ "--cell": `${cell}px`, "--ff-bar": bar, "--ff-w": px(across), "--ff-h": px(down), "--ff-b": px(skip ? deep.slice(0, bar) : deep.slice(-bar)) }}>
       <main class="wall" data-covered={!!openedView || !!saving} data-grid={grid.size} style={{ gridTemplate: `${down.map((l) => `${l}px`).join(" ")} / ${across.map((l) => `${l}px`).join(" ")}` }}>
         {tiles.map((t, i) => {
           const m = byId.get(t.module)!;
@@ -122,10 +153,10 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
         })}
         {tiles.length === 0 && (
           <div class="empty">
-            <h1>Your wall is empty</h1>
-            {frame.modules.length ? (
-              <button class="primary" onClick={() => setOpen("builder")}>Arrange the wall</button>
-            ) : (
+            <h1>{at || linked ? `Nothing on ${called} yet` : "Your wall is empty"}</h1>
+            {linked ? null : frame.modules.length ? (
+              <button class="primary" onClick={() => arrange()}>Arrange {called}</button>
+            ) : at ? <button class="primary" onClick={toSettings}>Choose what it shows</button> : (
               <>
                 <p>Install a module to put something on it.</p>
                 <button class="primary" onClick={() => setOpen("settings")}>Open settings</button>
@@ -145,7 +176,7 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
       )}
 
       <nav class="bar" aria-label="Pages" inert={!!saving || filling} style={tileVars({ ...look, cards: undefined })}>
-        <button aria-current={open === null ? "page" : undefined} aria-label="Wall" onClick={close}>
+        <button aria-current={open === null ? "page" : undefined} aria-label={on || linked ? "Home" : "Wall"} onClick={close}>
           <svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></svg>
         </button>
         {onBar(frame.modules, frame.bar).map((m) => (
@@ -153,16 +184,18 @@ export function Frame({ person, onSignedOut }: { person: { id: string; name: str
             {m.hasIcon ? <i class="icon" style={{ "--icon": `url(/module-files/${m.id}/${m.hash}/icon.svg)` }} /> : <span>{m.name[0]}</span>}
           </button>
         ))}
-        <span class="gap">{!online && <span class="offline" role="status">Reconnecting…</span>}</span>
+        <span class="gap">{(!online || note) && <span class="offline" role="status">{online ? note : "Reconnecting…"}</span>}</span>
         <WhoButton people={frame.people} />
         {saver && (
           <button aria-label="Screensaver" onClick={() => setOpen(SAVER)}>
             <svg viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
           </button>
         )}
-        <button aria-label="Settings" onClick={() => setOpen("settings")}>
-          <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-        </button>
+        {!linked && (
+          <button aria-label="Settings" onClick={toSettings}>
+            <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </button>
+        )}
       </nav>
       {saving && <Screensaver key={saving.id} saver={saving} settings={frame.screensaver.settings[saving.id]} screen={screen} cell={cell} onClose={close} />}
       <WhoDialog people={frame.people} />

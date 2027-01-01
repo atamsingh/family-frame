@@ -181,6 +181,16 @@ const MIGRATIONS = [
      used_at timestamptz,
      created_at timestamptz NOT NULL DEFAULT now()
    );`,
+  // Screens besides the wall: how they look, the modules they show, and a hash of their link if they have one.
+  `CREATE TABLE screens (
+     id text PRIMARY KEY,
+     name text NOT NULL,
+     pages jsonb NOT NULL,
+     looks jsonb NOT NULL,
+     hash text UNIQUE,
+     used_at timestamptz,
+     created_at timestamptz NOT NULL DEFAULT now()
+   );`,
 ];
 
 /**

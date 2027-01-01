@@ -151,6 +151,16 @@ If a phone needs a different page, give a view the size `away`. The phone uses t
 
 To try it, open `/m` in a phone-sized window. `npm run pictures` also draws the page as on a phone, in `phone.png`.
 
+### On other screens
+
+A family can have more screens than the wall, like a tablet or a small display in the kitchen, each with its own size and tiles. Your module works there as it does on
+the wall, with nothing to add:
+
+- **The same module may be on several at once**, at other sizes. What's saved is the same everywhere, so call `rails.refresh()` after a change.
+- **Most are wide and low**, like 1280 by 800 or 1024 by 600. At 12 cells high, a cell is 50 to 67px there, and your full page is about 19 cells by 11.
+- **Some come in with a link**, without anyone signed in. That's the same as [for a phone](#on-a-phone): `frame.openSetup()` says who to ask, and your server half refuses setup.
+  It's still everyone's screen, so `frame.who()` asks.
+
 ### A screensaver
 
 Add a view with the size `screensaver`. It covers the whole screen while nobody's using it. [What to know](reference.md#screensavers)

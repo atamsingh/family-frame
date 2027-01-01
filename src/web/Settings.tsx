@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { FrameState, LinkedPhone, Newer } from "../contract.ts";
+import type { FrameState, LinkedPhone, Newer, Screen } from "../contract.ts";
 import { setupView } from "../layout.ts";
 import { type Worn, pageVars } from "../themes.ts";
 import { type ApiError, api } from "./api.ts";
@@ -15,8 +15,9 @@ import { PeoplePage } from "./PeoplePage.tsx";
 import { ScreensPage } from "./ScreensPage.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 
-/** The wall, one's own phone, or someone else's. */
-export type Arranged = "wall" | "phone" | LinkedPhone;
+/** The wall, one's own phone, someone else's, or another screen. */
+export type Arranged = "wall" | "phone" | LinkedPhone | Screen;
+export const isScreen = (what: Arranged | undefined): what is Screen => typeof what === "object" && "space" in what;
 
 interface Props {
   frame: FrameState;
@@ -25,8 +26,8 @@ interface Props {
   /** Opened by a module, to set itself up, and the way back to where that was. */
   start?: { module: string; back: string; onBack(): void };
   onArrange(what: Arranged): void;
-  /** The person whose phone was just arranged: it opens on them. */
-  whose?: string;
+  /** What was just arranged: it opens there. */
+  last?: Arranged;
   /** Where closing goes. */
   home?: string;
   onClose(): void;
@@ -35,7 +36,7 @@ interface Props {
 
 type Tab = "screens" | "modules" | "look" | "people" | "services";
 const MENU: [Tab, Parameters<typeof Icon>[0]["name"], string, string][] = [
-  ["screens", "screens", "Screens", "The wall and your phone"],
+  ["screens", "screens", "Screens", "The wall, your phone and others"],
   ["modules", "modules", "Modules", "Add, update and set up"],
   ["look", "themes", "Look", "Themes and seasons"],
   ["people", "people", "People", "Family and their phones"],
@@ -43,8 +44,11 @@ const MENU: [Tab, Parameters<typeof Icon>[0]["name"], string, string][] = [
 ];
 
 /** Setting the frame up, laid out for a computer: a menu, and one thing next to it. */
-export function Settings({ frame, look, person, start, home = "the wall", whose, onArrange, onClose, onSignedOut }: Props) {
+export function Settings({ frame, look, person, start, home = "the wall", last, onArrange, onClose, onSignedOut }: Props) {
+  const whose = typeof last === "object" && !isScreen(last) ? last.person : undefined;
   const [tab, setTab] = useState<Tab>(start ? "modules" : whose ? "people" : "screens");
+  /** The screen whose page is open, or "" for a new one. */
+  const [screen, setScreen] = useState<string | null>(isScreen(last) ? last.id : null);
   /** The module whose page is open. */
   const [about, setAbout] = useState<string | null>(start?.module ?? null);
   /** Whether that's its setup screen, and if so, whether going back leaves Settings. */
@@ -73,6 +77,7 @@ export function Settings({ frame, look, person, start, home = "the wall", whose,
     setTab(to);
     setPart(inside);
     setAdding(false);
+    setScreen(null);
     show(null);
   };
   const toAdd = () => {
@@ -86,7 +91,7 @@ export function Settings({ frame, look, person, start, home = "the wall", whose,
   };
   const module = tab === "modules" ? frame.modules.find((m) => m.id === about) : undefined;
   // On a phone the menu and what's under it scroll together, and another page starts at its top.
-  const page = `${tab} ${part} ${adding} ${module?.id} ${setUp}`;
+  const page = `${tab} ${part} ${adding} ${screen} ${module?.id} ${setUp}`;
   const shown = useRef<string | null>(start ? null : page);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -167,7 +172,7 @@ export function Settings({ frame, look, person, start, home = "the wall", whose,
             <LookRows frame={frame} updates={updates} onLook={(part) => go("look", part)} />
           </Page>
         ) : tab === "screens" ? (
-          <ScreensPage frame={frame} onArrange={onArrange} onScreensaver={() => go("look", "screensaver")} />
+          <ScreensPage frame={frame} open={screen} onOpen={setScreen} onArrange={onArrange} onScreensaver={() => go("look", "screensaver")} />
         ) : tab === "look" ? (
           <LookPage frame={frame} part={part} onOpen={setPart} onAdd={toAdd} />
         ) : tab === "people" ? (
