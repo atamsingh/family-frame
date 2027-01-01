@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import type { InstalledModule } from "../contract.ts";
 import { setupView } from "../layout.ts";
+import { type Worn, pageVars } from "../themes.ts";
 import { ModuleView } from "./ModuleView.tsx";
 import { Page } from "./parts.tsx";
 
@@ -16,3 +17,8 @@ export function SetupPage({ module: m, back, onBack }: { module: InstalledModule
     </Page>
   );
 }
+
+/** The same without the rest of Settings, for a phone or screen with a link that may set its modules up. */
+export const OnlySetup = ({ look, ...page }: Parameters<typeof SetupPage>[0] & { look: Worn }) => (
+  <div class="behind"><div class="settings alone" style={pageVars(look)}><main><SetupPage {...page} /></main></div></div>
+);

@@ -335,6 +335,8 @@ export interface ViewFrame {
   opened: unknown;
   /** Opens this module's setup screen, in Settings. Does nothing without one. */
   openSetup(): void;
+  /** False on a phone or screen with a link that doesn't let people set modules up. Leave out what belongs to your setup then. */
+  maySetUp: boolean;
   /**
    * A full page goes back to the wall when nobody has touched the screen for two minutes, or ten with something half
    * written. `true` keeps it open, like while a film plays, until `false` or until it's closed.
@@ -472,6 +474,8 @@ export interface Screen extends Layout {
   space: Pick<Style, "edge" | "gap">;
   /** The modules it shows, by id. Ones that are added later aren't included. */
   pages: string[];
+  /** Whether its modules can also be set up there when it's opened with a link. */
+  setup: boolean;
   /** Whether there's a link that opens it without signing in. The link is only shown when it's made. */
   linked: boolean;
   /** About when its link was last used. */
@@ -479,6 +483,8 @@ export interface Screen extends Layout {
 }
 
 export interface FrameState extends Layout {
+  /** Whether modules can be set up here: always when someone's signed in, and with a link only if it was switched on. */
+  maySetUp: boolean;
   /** All but the wall and one's own phone. */
   screens: Screen[];
   /** Null until someone arranges it: it follows the wall then (`phoneOf` in layout.ts). */
@@ -511,6 +517,8 @@ export interface LinkedPhone {
   person: string;
   /** The modules it can open, by id. Ones that are added later aren't included. */
   pages: string[];
+  /** Whether those can also be set up there. */
+  setup: boolean;
   /** Null until someone arranges it: it follows the owner's own phone then (`homeFor` in layout.ts). */
   home: PhoneLayout | null;
   /** About when it was last used. */

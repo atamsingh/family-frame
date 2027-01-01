@@ -191,6 +191,8 @@ const MIGRATIONS = [
      used_at timestamptz,
      created_at timestamptz NOT NULL DEFAULT now()
    );`,
+  // Whether modules can be set up on something that came in with a link.
+  "ALTER TABLE screens ADD COLUMN setup boolean NOT NULL DEFAULT false; ALTER TABLE phones ADD COLUMN setup boolean NOT NULL DEFAULT false;",
 ];
 
 /**

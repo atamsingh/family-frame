@@ -113,6 +113,7 @@ input { width: 100%; min-width: 0; min-height: 44px; padding: 0.5em 0.7em; backg
 .screens button > span { display: grid; gap: 0.1em; text-align: center; }
 .screens small { font-weight: 400; color: var(--dim); overflow-wrap: anywhere; }
 .screens + .last { margin-top: 1.2em; }
+.settings.alone { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .fields .sides { display: flex; gap: 0.6em; }
 .door a { color: inherit; }
 .door a.primary { color: var(--on-accent); text-decoration: none; text-align: center; }

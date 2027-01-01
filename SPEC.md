@@ -89,7 +89,8 @@ and **AI and keys** (saved keys, and assistants).
 - **The server decides, not the page.** A phone gets the frame with only its own modules in it, their files and their requests, and changes in them
   as they happen. Everything else is refused, so what's added to the rails later is closed until it's opened on purpose (`visitors` in `src/server/app.ts`).
 - With a module, it can do what anyone can on that module's page. The frame doesn't open a setup screen for it, and tells the module's server half
-  that a request came from a phone with a link, so the module can refuse what belongs to its setup.
+  that a request came from a phone with a link, so the module can refuse what belongs to its setup. People can switch on, for each phone or screen with a link, that
+  modules can be set up there. Then it's like a signed-in one for its own modules. The frame's own Settings never open with a link.
 - **The link is `/p/` and a secret, and works until it's replaced or removed**, which takes effect right away. It can be opened again on purpose: an
   iPhone starts an app from its home screen without the browser's cookies, so it comes in again each time. Only a hash is kept, so the link is shown once.
 - Its home page follows the owner's, with only its own modules, until it gets one of its own in the same builder.

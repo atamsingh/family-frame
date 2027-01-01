@@ -7,6 +7,7 @@ import { ModuleView, lettersOf } from "./ModuleView.tsx";
 import { ModuleIcon } from "./parts.tsx";
 import { usePages } from "./pages.ts";
 import { type Arranged, Settings, isScreen } from "./Settings.tsx";
+import { OnlySetup } from "./SetupPage.tsx";
 import { useFrame, useScreen } from "./useFrame.ts";
 import { setOwner } from "./who.ts";
 import { WhoDialog } from "./WhoDialog.tsx";
@@ -27,7 +28,7 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
   const { frame, online, look } = useFrame(onSignedOut, linked);
   const [at, setOpenOnly] = usePages((page) => !linked && (page === WALL || page === HOME));
   // The address could say anything.
-  const open = linked && at?.startsWith(":") ? null : at;
+  const open = linked && at?.startsWith(":") && !(at.startsWith(SETUP) && frame?.maySetUp) ? null : at;
   /** What's being arranged, and then where Settings goes back to. */
   const [arranging, setArranging] = useState<Arranged>();
   /** Shown for a moment, over the page. */
@@ -82,8 +83,10 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
   if (!frame || !look) return <p class="waiting">{online ? "Loading…" : "Can't reach the server."}</p>;
   const close = () => setOpen(null);
   const settingUp = open?.startsWith(SETUP) ? { module: open.slice(SETUP.length), ...(comeBack.current ?? { back: "Home", onBack: close }) } : undefined;
-  if (open === SETTINGS || settingUp) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" last={arranging} onArrange={(what) => { setArranging(what); setOpen(what === "wall" || isScreen(what) ? WALL : HOME, SETTINGS); }} onClose={() => { setArranging(undefined); close(); }} onSignedOut={onSignedOut} />;
-  if (open === WALL || open === HOME) return <Builder key={open} what={arranging ?? (open === WALL ? "wall" : "phone")} frame={frame} look={look} back={opener === SETTINGS ? "settings" : "home"} onDone={() => setOpen(opener === SETTINGS ? SETTINGS : null)} />;
+  const only = linked && settingUp && frame.modules.find((m) => m.id === settingUp.module);
+  if (only && setupView(only)) return <OnlySetup module={only} look={look} back={settingUp.back} onBack={settingUp.onBack} />;
+  if (!linked && (open === SETTINGS || settingUp)) return <Settings frame={frame} look={look} person={person} start={settingUp} home="home" last={arranging} onArrange={(what) => { setArranging(what); setOpen(what === "wall" || isScreen(what) ? WALL : HOME, SETTINGS); }} onClose={() => { setArranging(undefined); close(); }} onSignedOut={onSignedOut} />;
+  if (!linked && (open === WALL || open === HOME)) return <Builder key={open} what={arranging ?? (open === WALL ? "wall" : "phone")} frame={frame} look={look} back={opener === SETTINGS ? "settings" : "home"} onDone={() => setOpen(opener === SETTINGS ? SETTINGS : null)} />;
 
   const mine = phoneOf(frame);
   const byId = new Map(frame.modules.map((m) => [m.id, m]));
@@ -96,7 +99,7 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
   /** A page is there again afterwards, as it was. */
   const openSetup = (m: InstalledModule, page = false) => {
     if (!setupView(m)) return;
-    if (linked) return setNote(`Ask ${frame.people.find((p) => p.signsIn)?.name ?? "whoever looks after the frame"} to set that up.`);
+    if (!frame.maySetUp) return setNote(`Ask ${frame.people.find((p) => p.signsIn)?.name ?? "whoever looks after the frame"} to set that up.`);
     const [tile, given] = [opener, handed.current];
     comeBack.current = page ? { back: m.name, onBack: () => setOpen(m.id, tile, given) } : { back: "Home", onBack: close };
     setOpen(SETUP + m.id);
@@ -113,7 +116,7 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
               <div key={t.id} class="tile" role="region" aria-label={m.name} data-size={t.size} style={{ gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`, ...lettersOf(t.text), ...tileVars(look, i) }}>
                 <ModuleView
                   module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings} text={t.text}
-                  openFull={(given) => phoneView(m) && setOpen(m.id, t.id, given)} openSetup={() => openSetup(m)} close={close}
+                  openFull={(given) => phoneView(m) && setOpen(m.id, t.id, given)} openSetup={() => openSetup(m)} maySetUp={frame.maySetUp} close={close}
                 />
               </div>
             );
@@ -131,7 +134,7 @@ export function Phone({ person, linked = false, onSignedOut }: { person: { id: s
         <div class="page" data-filling={filling} style={pageVars(look)}>
           <ModuleView
             key={`${opened.id} ${from?.id}`} module={opened} view={page.id} size={page.sizes.includes("away") ? "away" : "full"} cols={PHONE.cols} rows={rows} cell={cell} settings={from?.settings}
-            openFull={() => {}} openSetup={() => openSetup(opened, true)} close={close} opened={handed.current} fillScreen={setFilling}
+            openFull={() => {}} openSetup={() => openSetup(opened, true)} maySetUp={frame.maySetUp} close={close} opened={handed.current} fillScreen={setFilling}
           />
         </div>
       )}

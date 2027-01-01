@@ -8,6 +8,7 @@ import { NewScreen, ScreenPage } from "./ScreenPage.tsx";
 import type { Arranged } from "./Settings.tsx";
 import { ScreenPreview, SmallPhone, SmallWall } from "./Small.tsx";
 import { useHour } from "./theme.ts";
+import { useScreen } from "./useFrame.ts";
 import { alwaysHere, setAlwaysHere } from "./who.ts";
 
 const HEIGHT = 300;
@@ -17,6 +18,7 @@ const minutes = (n: number) => `After ${n} minute${n > 1 ? "s" : ""}`;
 export function ScreensPage({ frame, open, onOpen, onArrange, onScreensaver }: { frame: FrameState; /** The screen whose page is open, or "" for a new one. */ open: string | null; onOpen(id: string | null): void; onArrange(what: Arranged): void; onScreensaver(): void }) {
   const look = dress(frame.themes, frame.theme, frame.style, useHour());
   const saver = screensaverOf(frame);
+  const { w: width } = useScreen();
   const [here, setHere] = useState(alwaysHere);
   const { error, run } = useWork();
   /** What was just chosen, until the frame says the same. */
@@ -33,9 +35,9 @@ export function ScreensPage({ frame, open, onOpen, onArrange, onScreensaver }: {
   return (
     <Page title="Screens">
       <div class="screens">
-        <button onClick={() => onArrange("wall")}><SmallWall frame={frame} look={look} most={{ w: 480, h: HEIGHT }} /><span><b>The wall</b><small>{location.host}</small></span></button>
+        <button onClick={() => onArrange("wall")}><SmallWall frame={frame} look={look} most={{ w: Math.min(480, width - 80), h: HEIGHT }} /><span><b>The wall</b><small>{location.host}</small></span></button>
         <button onClick={() => onArrange("phone")}><SmallPhone frame={frame} look={look} height={HEIGHT} /><span><b>Your phone</b><small>/m</small></span></button>
-        {frame.screens.map((s) => <button key={s.id} onClick={() => onOpen(s.id)}><ScreenPreview frame={frame} on={s} most={{ w: 380, h: HEIGHT }} /><span><b>{s.name}</b><small>/pages/{s.id}</small></span></button>)}
+        {frame.screens.map((s) => <button key={s.id} onClick={() => onOpen(s.id)}><ScreenPreview frame={frame} on={s} most={{ w: Math.min(380, width - 80), h: HEIGHT }} /><span><b>{s.name}</b><small>/pages/{s.id}</small></span></button>)}
       </div>
       <div class="last"><button class="quiet add" onClick={() => onOpen("")}><Icon name="plus" /> Add a screen</button></div>
       <p class="hint">On each device, open its address and sign in. For other people's phones, see People.</p>

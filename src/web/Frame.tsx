@@ -6,6 +6,7 @@ import { Builder } from "./Builder.tsx";
 import { ModuleView, lettersOf } from "./ModuleView.tsx";
 import { Screensaver } from "./Screensaver.tsx";
 import { type Arranged, Settings, isScreen } from "./Settings.tsx";
+import { OnlySetup } from "./SetupPage.tsx";
 import { idleFor, isLeft, isWriting, stir } from "./idle.ts";
 import { useFrame, useScreen } from "./useFrame.ts";
 import { alwaysHere } from "./who.ts";
@@ -108,6 +109,9 @@ export function Frame({ person, linked = false, at = null, name, onSignedOut }: 
   if (person && (open === "settings" || settingUp)) return <Settings frame={all!} look={look} person={person} start={settingUp} last={arranging} home={called} onArrange={(what) => arrange(what, "settings")} onClose={() => { setArranging(undefined); setOpen(null); }} onSignedOut={onSignedOut} />;
   if (person && (open === "builder" || open === PHONE)) return <Builder key={open} what={arranging ?? on ?? "wall"} frame={all!} look={look} back={opener === "settings" ? "settings" : called} onDone={() => setOpen(opener === "settings" ? "settings" : null)} />;
 
+  const only = linked && settingUp && frame.modules.find((m) => m.id === settingUp.module);
+  if (only) return <OnlySetup module={only} look={look} back={settingUp.back} onBack={settingUp.onBack} />;
+
   const { cell } = grid;
   const { cols, rows, bar } = wallFor(frame);
   const { side } = frame.bar;
@@ -123,7 +127,7 @@ export function Frame({ person, linked = false, at = null, name, onSignedOut }: 
   /** A page is there again afterwards, as it was. */
   const openSetup = (m: InstalledModule, page = false) => {
     if (!setupView(m)) return;
-    if (linked) return setNote(`Ask ${frame.people.find((p) => p.signsIn)?.name ?? "whoever looks after the frame"} to set that up.`);
+    if (!frame.maySetUp) return setNote(`Ask ${frame.people.find((p) => p.signsIn)?.name ?? "whoever looks after the frame"} to set that up.`);
     const [tile, given] = [opener, handed.current];
     comeBack.current = page ? { back: m.name, onBack: () => setOpen(m.id, tile, given) } : { back: Called, onBack: () => setOpen(null) };
     setOpen(SETUP + m.id);
@@ -146,7 +150,7 @@ export function Frame({ person, linked = false, at = null, name, onSignedOut }: 
             >
               <ModuleView
                 module={m} view={t.view} size={t.size} cols={w} rows={h} cell={cell} settings={t.settings} text={t.text}
-                openFull={(given) => fullView(m) && setOpen(m.id, t.id, given)} openSetup={() => openSetup(m)} close={close}
+                openFull={(given) => fullView(m) && setOpen(m.id, t.id, given)} openSetup={() => openSetup(m)} maySetUp={frame.maySetUp} close={close}
               />
             </div>
           );
@@ -170,7 +174,7 @@ export function Frame({ person, linked = false, at = null, name, onSignedOut }: 
         <div class="page" data-filling={filling} style={pageVars(look)}>
           <ModuleView
             key={`${opened.id} ${from?.id}`} module={opened} view={openedView.id} size="full" cols={cols} rows={rows} cell={cell} settings={from?.settings}
-            openFull={() => {}} openSetup={() => openSetup(opened, true)} close={close} opened={handed.current} stayOpen={(stay) => (staying.current = stay)} fillScreen={setFilling}
+            openFull={() => {}} openSetup={() => openSetup(opened, true)} maySetUp={frame.maySetUp} close={close} opened={handed.current} stayOpen={(stay) => (staying.current = stay)} fillScreen={setFilling}
           />
         </div>
       )}

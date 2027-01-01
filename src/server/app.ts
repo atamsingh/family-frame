@@ -209,7 +209,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     return c.json({ ok: true });
   });
   app.get("/api/frame", (c) => {
-    const all = { ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), ...dressed(), availableThemes: themes.available(), screens: extra.list() } satisfies FrameState;
+    const all = { ...wall.state, people: accounts.members(), timezone: accounts.timezone, modules: modules.list(), available: modules.available(), ...dressed(), availableThemes: themes.available(), screens: extra.list(), maySetUp: true } satisfies FrameState;
     const key = getCookie(c, cookieFor(c));
     if (accounts.personFor(key)) return c.json(all);
     const screen = extra.enter(key);
@@ -217,7 +217,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
       extra.seen(screen.id);
       const on = frameOn(all, screen), saver = screensaverOf(on);
       return c.json({
-        ...on, phone: null, screens: [], modules: on.modules.map(forPhone), available: [], availableThemes: [],
+        ...on, phone: null, screens: [], maySetUp: screen.setup, modules: on.modules.map(forPhone), available: [], availableThemes: [],
         // Only the one that's on, and only if it's from something this screen can open.
         screensaver: { chosen: saver?.id ?? null, after: saver ? all.screensaver.after : 0, settings: saver && all.screensaver.settings[saver.id] ? { [saver.id]: all.screensaver.settings[saver.id] } : {} },
       } satisfies FrameState);
@@ -226,7 +226,7 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     phones.seen(phone.id);
     return c.json({
       ...all, phone: home, tiles: all.tiles.filter((t) => phone.pages.includes(t.module)), bar: home.bar, modules: all.modules.filter((m) => phone.pages.includes(m.id)).map(forPhone), available: [], availableThemes: [],
-      screensaver: { chosen: null, after: 0, settings: {} }, screens: [],
+      screensaver: { chosen: null, after: 0, settings: {} }, screens: [], maySetUp: phone.setup,
     } satisfies FrameState);
   });
   /** Any module may show people or go by the day: screens draw all their views again once they have the change. */
@@ -509,9 +509,9 @@ export async function createApp(db: Db, { off, build = "dev", secret, times, pat
     const headers = new Headers(c.req.raw.headers);
     headers.delete("cookie"); // the person's session is not the module's business
     headers.delete("x-frame-link");
-    // So a module can keep its setup to people who sign in. Nothing outside the rails can set it or take it off.
+    // So a module can keep its setup to people who sign in, and links that may do it too. Nothing outside the rails can set it or take it off.
     const key = getCookie(c, cookieFor(c));
-    if (!accounts.personFor(key)) headers.set("x-frame-link", extra.enter(key) ? "screen" : "phone");
+    if (!accounts.personFor(key) && !guestBy(key)?.setup) headers.set("x-frame-link", extra.enter(key) ? "screen" : "phone");
     const hasBody = c.req.method !== "GET" && c.req.method !== "HEAD";
     const answer = await modules.fetch(id, new Request(to, { method: c.req.method, headers, body: hasBody ? await c.req.arrayBuffer() : undefined }));
     const out = new Response(answer.body, answer);

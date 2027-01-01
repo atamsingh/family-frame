@@ -3,7 +3,7 @@ import type { FrameState, InstalledModule, LinkedPhone, Member } from "../contra
 import { MAX_NAME, MAX_PEOPLE, PERSON_COLORS } from "../people.ts";
 import { api } from "./api.ts";
 import { ModuleTicks, isPrivate, showable } from "./ModuleTicks.tsx";
-import { ChoiceRow, Copyable, Icon, Page, Picked, RemoveButton, useWork, when } from "./parts.tsx";
+import { ChoiceRow, Copyable, Icon, MaySetUp, Page, Picked, RemoveButton, useWork, when } from "./parts.tsx";
 import { TimeZones } from "./TileSettings.tsx";
 
 type Work = ReturnType<typeof useWork>;
@@ -97,6 +97,7 @@ function PhoneOf({ person, called, phone: p, modules, onArrange, onLink, onChang
   return (
     <>
       <Picked label={`What ${called} can open`} names={modules.filter((m) => pages.includes(m.id)).map((m) => m.name)} none="Nothing yet."><ModuleTicks modules={modules} pages={pages} onChange={save} note={NOTE} /></Picked>
+      <MaySetUp id={`may-${p.id}`} on={p.setup} busy={!!busy} onChange={(setup) => void run("setup", async () => { await api("PUT", `/api/phones/${p.id}`, { name: p.name, person: p.person, pages, setup }); await onChanged(); })} />
       {error && <p class="error" role="alert">{error}</p>}
       {sure ? (
         <div class="sure">

@@ -109,7 +109,8 @@ by then it's someone else at the wall.
 | `frame.face(id)` | Someone's initial on their colour, as an element to put in your view |
 | `frame.openFull(opened)` | Opens your full page, which gets the settings of this tile. What you give it, like `{ add: true }`, is `frame.opened` there |
 | `frame.opened` | In a full page: what the tile gave to `openFull`, or `null` |
-| `frame.openSetup()` | Opens your [setup screen](#a-setup-screen). On a phone or screen that came in with a link, it only says whom to ask. From your full page, going back opens it again with the same `frame.opened`, mounted anew |
+| `frame.maySetUp` | False on a phone or screen with a link, unless the family lets that one set modules up. Leave out what belongs to your setup then, if it's on your page. Older frames don't have it, so check for `=== false` |
+| `frame.openSetup()` | Opens your [setup screen](#a-setup-screen). On a phone or screen with a link, it only says whom to ask, unless the family lets that one set modules up. From your full page, going back opens it again with the same `frame.opened`, mounted anew |
 | `frame.stayOpen(true)` | Keeps your full page open while nobody touches it, like for a film. `false` when it's over |
 | `frame.fillScreen(true)` | Gives your full page the whole screen, without the icon bar, like for a film. Nothing is mounted again, so a video goes on. `false` when it's over |
 | `frame.close()` | From the full page back to the wall, or to the home page on a phone. From the setup screen to where it was opened |
@@ -160,7 +161,7 @@ shape and takes its colour from the theme.
 | `stop()` | Runs when the module is updated or removed, or the app shuts down. Stop your timers |
 
 A request from something that came in with a link, and not by signing in, has the header `x-frame-link`: `phone` for someone's phone, `screen` for
-[another screen](modules.md#on-other-screens). Only the frame can set it. Both can use your module like anyone else, so refuse what belongs to your setup:
+[another screen](modules.md#on-other-screens). Only the frame can set it, and it isn't there when the family switched on that modules can be set up there. Both can use your module like anyone else, so refuse what belongs to your setup:
 
 ```js
 if (request.method !== "GET" && setupPaths.has(path) && request.headers.get("x-frame-link")) return Response.json({ error: "Only someone who signs in can change that." }, { status: 403 });

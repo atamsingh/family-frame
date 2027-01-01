@@ -112,6 +112,17 @@ export function ChoiceRow({ id, label, note, children }: { id: string; label: st
   );
 }
 
+/** Whether modules can be set up on something that came in with a link. */
+export function MaySetUp({ id, on, busy, onChange }: { id: string; on: boolean; busy: boolean; onChange(on: boolean): void }) {
+  return (
+    <div class="switch">
+      <label for={id}><b>Modules can be set up here</b></label>
+      <input id={id} type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => onChange(e.currentTarget.checked)} />
+      <small>{on ? "Whoever has the link can also change accounts, calendars, cameras and the like." : "People can use them, but not change their accounts, calendars, cameras and the like."}</small>
+    </div>
+  );
+}
+
 /** What was picked out of a longer list, by name. The list itself opens when someone wants to change it. */
 export function Picked({ label, names, none, open: start = false, children }: { label: string; names: string[]; none: string; open?: boolean; children: ComponentChildren }) {
   const [open, setOpen] = useState(start);

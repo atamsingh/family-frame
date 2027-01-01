@@ -3,8 +3,9 @@ import type { FrameState, InstalledModule, Screen } from "../contract.ts";
 import { addressOf } from "../screens.ts";
 import { api } from "./api.ts";
 import { ModuleTicks, isPrivate, showable } from "./ModuleTicks.tsx";
-import { Copyable, Page, Picked, RemoveButton, useWork, when } from "./parts.tsx";
+import { Copyable, MaySetUp, Page, Picked, RemoveButton, useWork, when } from "./parts.tsx";
 import { ScreenPreview } from "./Small.tsx";
+import { useScreen } from "./useFrame.ts";
 
 const NOTE = "Whoever is at the screen can use these fully, so also add, change and remove things. Modules you add later aren't included.";
 const SIZES = [
@@ -64,6 +65,7 @@ export function NewScreen({ frame, onMade, onBack }: { frame: FrameState; onMade
 
 /** One of the screens besides the wall and one's own phone. */
 export function ScreenPage({ screen: s, frame, onArrange, onBack }: { screen: Screen; frame: FrameState; onArrange(): void; onBack(): void }) {
+  const { w: width } = useScreen();
   const [name, setName] = useState(s.name);
   const [pages, setPages] = useState(s.pages);
   /** Only here, and only until the page is closed: the frame doesn't keep it. */
@@ -83,7 +85,7 @@ export function ScreenPage({ screen: s, frame, onArrange, onBack }: { screen: Sc
   return (
     <Page title={s.name} back="Screens" onBack={onBack}>
       <div class="screens">
-        <button onClick={onArrange}><ScreenPreview frame={frame} on={s} most={{ w: 480, h: 300 }} /><b>Arrange</b></button>
+        <button onClick={onArrange}><ScreenPreview frame={frame} on={s} most={{ w: Math.min(480, width - 80), h: 300 }} /><b>Arrange</b></button>
       </div>
       <div class="fields card">
         <div>
@@ -111,6 +113,7 @@ export function ScreenPage({ screen: s, frame, onArrange, onBack }: { screen: Sc
             </div>
           )}
         </div>
+        {(s.linked || link) && <MaySetUp id="may-set-up" on={s.setup} busy={!!busy} onChange={(setup) => void run("setup", () => api("PUT", `/api/screens/${s.id}`, { name: s.name, pages, setup }))} />}
         <Picked label="What it shows" names={frame.modules.filter((m: InstalledModule) => pages.includes(m.id)).map((m) => m.name)} none="Nothing yet."><ModuleTicks modules={frame.modules} pages={pages} onChange={tick} note={NOTE} /></Picked>
         <form onSubmit={(e) => { e.preventDefault(); void run("name", () => api("PUT", `/api/screens/${s.id}`, { name, pages })); }}>
           <label for="screen-name">Name</label>

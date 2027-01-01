@@ -94,7 +94,7 @@ const page = (body: string, css = "") => `<!doctype html><meta charset="utf-8"><
     const nothing = () => {};
     const face = (p) => { if (!p?.name) return null; const e = document.createElement("span"); e.className = "ff-face"; e.style.background = p.color; e.innerHTML = "<span></span>"; e.firstChild.textContent = p.name[0]; return e; };
     try {
-      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, text: given.text ?? 1, settings: { ...settings, ...given.settings }, example: !given.call, call: given.call ?? (async () => { throw new Error("no server in a picture"); }), openFull: nothing, openSetup: nothing, opened: null, stayOpen: nothing, fillScreen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => given.people ?? [], face: (p) => face(typeof p === "string" ? given.people?.find((x) => x.id === p) : p), isDark: () => dark, onTheme: nothing });
+      await mounts[module](root.lastChild, { view, size, cols: w, rows: h, cell, text: given.text ?? 1, settings: { ...settings, ...given.settings }, example: !given.call, call: given.call ?? (async () => { throw new Error("no server in a picture"); }), openFull: nothing, openSetup: nothing, maySetUp: true, opened: null, stayOpen: nothing, fillScreen: nothing, close: nothing, onRefresh: nothing, who: async () => null, pick: async () => undefined, people: () => given.people ?? [], face: (p) => face(typeof p === "string" ? given.people?.find((x) => x.id === p) : p), isDark: () => dark, onTheme: nothing });
     } catch (e) { root.lastChild.textContent = e.message; }
   }
   ${everySize ? `await new Promise((r) => setTimeout(r, 1500)); // what comes after an answer

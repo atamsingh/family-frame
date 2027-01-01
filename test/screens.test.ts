@@ -165,3 +165,30 @@ test("what's wrong about a screen is said, and there's an end to how many", asyn
   for (let i = 1; i < 30; i++) assert.equal((await f.add({ id: `s${i}`, pages: [] })).status, 200);
   assert.equal((await f.add({ id: "one-more" })).status, 409);
 });
+
+test("modules can be set up on one with a link only once that's switched on, and Settings stays closed", async () => {
+  const f = await home();
+  await f.add();
+  const { cookie } = await f.join((await f.linkOf()).split("/s/")[1]);
+  const from = async (as: string) => (await f.call("GET", "/modules/plans/x", undefined, as)).body.from;
+  assert.deepEqual([await from(cookie), (await f.frame(cookie)).maySetUp, (await f.frame()).maySetUp], ["screen", false, true]);
+  const change = (want: object) => f.call("PUT", "/api/screens/hub", { name: "Hub", pages: ["plans"], ...want });
+  assert.equal((await change({ setup: "yes" })).status, 400);
+  assert.equal((await change({ setup: true })).status, 200);
+  assert.deepEqual([await from(cookie), (await f.frame(cookie)).maySetUp], [null, true]);
+  for (const [method, path] of [["GET", "/api/keys"], ["PUT", "/api/screens/hub"], ["POST", "/api/modules"], ["GET", "/modules/eyes/x"], ["POST", "/api/modules/plans/helpers/x"]]) assert.equal((await f.call(method, path, method === "GET" ? undefined : {}, cookie)).status, 403, path);
+  await change({});
+  assert.equal(await from(cookie), null, "changing something else leaves it on");
+  const later = await open(f.db);
+  assert.equal((await later.call("GET", "/modules/plans/x", undefined, cookie)).body.from, null);
+  await change({ setup: false });
+  assert.equal(await from(cookie), "screen");
+
+  const maya = await f.call("POST", "/api/people", { name: "Maya", color: "#5b5fc7" }).then(async () => (await f.frame()).people.find((p) => p.name === "Maya")!.id);
+  const phone = { name: "Maya's phone", person: maya, pages: ["plans"] };
+  const made = (await f.call("POST", "/api/phones", phone)).body;
+  const hers = (await f.join(made.link.split("/p/")[1])).cookie;
+  assert.equal(await from(hers), "phone");
+  assert.equal((await f.call("PUT", `/api/phones/${made.id}`, { ...phone, setup: true })).status, 200);
+  assert.deepEqual([await from(hers), (await f.frame(hers)).maySetUp], [null, true]);
+});

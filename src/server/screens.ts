@@ -27,7 +27,7 @@ export class Screens {
   static async open(db: Db) {
     const all = new Screens(db);
     const { rows } = await db.query<any>("SELECT * FROM screens ORDER BY created_at, id");
-    for (const r of rows) all.screens.set(r.id, { ...(r.looks as Looks), id: r.id, name: r.name, pages: r.pages, hash: r.hash, used: r.used_at && new Date(r.used_at).toISOString() });
+    for (const r of rows) all.screens.set(r.id, { ...(r.looks as Looks), id: r.id, name: r.name, pages: r.pages, setup: r.setup, hash: r.hash, used: r.used_at && new Date(r.used_at).toISOString() });
     return all;
   }
 
@@ -41,22 +41,23 @@ export class Screens {
     return screen;
   }
 
-  private read({ name, pages }: Record<string, unknown>) {
+  private read({ name, pages, setup = false }: Record<string, unknown>) {
     if (typeof name !== "string" || !name.trim()) throw new Problem("Give it a name.");
     if (name.trim().length > 40) throw new Problem("Keep the name to 40 characters.");
     if (!Array.isArray(pages) || pages.length > 200 || !pages.every((m) => typeof m === "string" && m.length <= 60)) throw new Problem("Choose what it shows.");
-    return { name: name.trim(), pages: [...new Set(pages as string[])] };
+    if (typeof setup !== "boolean") throw new Problem("Choose whether modules can be set up on it.");
+    return { name: name.trim(), setup, pages: [...new Set(pages as string[])] };
   }
 
   /** A new one starts with a tile of each of its modules, as far as they fit. */
   async add(want: Record<string, unknown>, modules: InstalledModule[]): Promise<string> {
-    const { name, pages } = this.read(want), id = want.id;
+    const { name, pages, setup } = this.read(want), id = want.id;
     if (typeof id !== "string" || id !== addressOf(id) || !id) throw new Problem("An address can have small letters, numbers and dashes.");
     if (MAIN.includes(id) || this.screens.has(id)) throw new Problem("Another screen has that address.", 409);
     if (!isScreen(want.screen)) throw new Problem("That's not a screen size.");
     if (this.screens.size >= MOST) throw new Problem(`There's room for ${MOST} more screens. Remove one that isn't used.`, 409);
     const row: Row = {
-      id, name, pages, grid: 12, screen: { w: want.screen.w, h: want.screen.h }, tiles: [], bar: { side: "bottom", order: [], hidden: [] },
+      id, name, pages, setup, grid: 12, screen: { w: want.screen.w, h: want.screen.h }, tiles: [], bar: { side: "bottom", order: [], hidden: [] },
       space: { edge: AS_IT_IS.edge, gap: AS_IT_IS.gap }, hash: null, used: null,
     };
     for (const m of modules.filter((m) => pages.includes(m.id)))
@@ -68,7 +69,7 @@ export class Screens {
       }
     this.screens.set(id, row); // counted before it's saved, so two can't get the same address
     try {
-      await this.db.query("INSERT INTO screens (id, name, pages, looks) VALUES ($1, $2, $3::jsonb, $4::jsonb)", [id, name, JSON.stringify(pages), looksOf(row)]);
+      await this.db.query("INSERT INTO screens (id, name, pages, looks, setup) VALUES ($1, $2, $3::jsonb, $4::jsonb, $5)", [id, name, JSON.stringify(pages), looksOf(row), setup]);
     } catch (e) {
       this.screens.delete(id);
       throw e;
@@ -77,8 +78,8 @@ export class Screens {
   }
 
   async change(id: string, want: Record<string, unknown>) {
-    const screen = this.find(id), next = this.read(want);
-    await this.db.query("UPDATE screens SET name = $2, pages = $3::jsonb WHERE id = $1", [id, next.name, JSON.stringify(next.pages)]);
+    const screen = this.find(id), next = this.read({ setup: screen.setup, ...want });
+    await this.db.query("UPDATE screens SET name = $2, pages = $3::jsonb, setup = $4 WHERE id = $1", [id, next.name, JSON.stringify(next.pages), next.setup]);
     Object.assign(screen, next);
   }
 

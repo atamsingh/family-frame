@@ -22,7 +22,7 @@ export class Phones {
   static async open(db: Db) {
     const all = new Phones(db);
     const { rows } = await db.query<any>("SELECT * FROM phones ORDER BY created_at");
-    for (const r of rows) all.phones.set(r.id, { id: r.id, name: r.name, person: r.person_id, pages: r.pages, home: r.home, hash: r.hash, used: r.used_at && new Date(r.used_at).toISOString() });
+    for (const r of rows) all.phones.set(r.id, { id: r.id, name: r.name, person: r.person_id, pages: r.pages, setup: r.setup, home: r.home, hash: r.hash, used: r.used_at && new Date(r.used_at).toISOString() });
     return all;
   }
 
@@ -31,12 +31,13 @@ export class Phones {
   }
 
   private read(want: Record<string, unknown>, people: { id: string }[]) {
-    const { name, person, pages } = want;
+    const { name, person, pages, setup = false } = want;
     if (typeof name !== "string" || !name.trim()) throw new Problem("Give it a name.");
     if (name.trim().length > 60) throw new Problem("Keep the name to 60 characters.");
     if (!people.some((p) => p.id === person)) throw new Problem("Choose whose phone it is.");
     if (!Array.isArray(pages) || pages.length > 200 || !pages.every((m) => typeof m === "string" && m.length <= 60)) throw new Problem("Choose which pages it shows.");
-    return { name: name.trim(), person: person as string, pages: [...new Set(pages as string[])] };
+    if (typeof setup !== "boolean") throw new Problem("Choose whether modules can be set up on it.");
+    return { name: name.trim(), person: person as string, setup, pages: [...new Set(pages as string[])] };
   }
 
   /** The key itself is only ever in this answer. */
@@ -47,7 +48,7 @@ export class Phones {
     const row: Row = { id, ...read, home: null, used: null, hash: hashOf(key) };
     this.phones.set(id, row); // counted before it's saved, so many at once can't go over
     try {
-      await this.db.query("INSERT INTO phones (id, name, person_id, hash, pages) VALUES ($1, $2, $3, $4, $5::jsonb)", [id, row.name, row.person, row.hash, JSON.stringify(row.pages)]);
+      await this.db.query("INSERT INTO phones (id, name, person_id, hash, pages, setup) VALUES ($1, $2, $3, $4, $5::jsonb, $6)", [id, row.name, row.person, row.hash, JSON.stringify(row.pages), row.setup]);
     } catch (e) {
       this.phones.delete(id);
       throw e;
@@ -62,8 +63,8 @@ export class Phones {
   }
 
   async change(id: string, want: Record<string, unknown>, people: { id: string }[]) {
-    const phone = this.find(id), next = this.read(want, people);
-    await this.db.query("UPDATE phones SET name = $2, person_id = $3, pages = $4::jsonb WHERE id = $1", [id, next.name, next.person, JSON.stringify(next.pages)]);
+    const phone = this.find(id), next = this.read({ setup: phone.setup, ...want }, people);
+    await this.db.query("UPDATE phones SET name = $2, person_id = $3, pages = $4::jsonb, setup = $5 WHERE id = $1", [id, next.name, next.person, JSON.stringify(next.pages), next.setup]);
     Object.assign(phone, next);
   }
 

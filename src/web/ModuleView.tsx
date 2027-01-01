@@ -24,6 +24,7 @@ interface Props {
   example?: boolean;
   openFull(opened?: unknown): void;
   openSetup?(): void;
+  maySetUp?: boolean;
   close(): void;
   opened?: unknown;
   stayOpen?(stay: boolean): void;
@@ -46,7 +47,7 @@ export function ModuleView(props: Props) {
 }
 
 /** Inside a shadow root, so its styles can't get out, or the wall's in. */
-function OnTheWall({ module, view, size, cols, rows, cell, settings, text = 100, example = false, openFull, openSetup, close, opened, stayOpen, fillScreen, look }: Props) {
+function OnTheWall({ module, view, size, cols, rows, cell, settings, text = 100, example = false, openFull, openSetup, maySetUp = true, close, opened, stayOpen, fillScreen, look }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -81,6 +82,7 @@ function OnTheWall({ module, view, size, cols, rows, cell, settings, text = 100,
       },
       openFull: (given) => doors.current.openFull(given),
       openSetup: () => doors.current.openSetup?.(),
+      maySetUp,
       opened: opened ?? null,
       stayOpen: (stay) => {
         if (!gone) doors.current.stayOpen?.(stay);
@@ -125,7 +127,7 @@ function OnTheWall({ module, view, size, cols, rows, cell, settings, text = 100,
         console.error(`module ${module.id}, view ${view}, closing:`, e);
       }
     };
-  }, [module.id, module.hash, view, size, cols, rows, cell, look, values, text, example, tries]);
+  }, [module.id, module.hash, view, size, cols, rows, cell, look, values, text, example, maySetUp, tries]);
 
   const problem = module.error ?? error;
   return (
