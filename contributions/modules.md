@@ -293,8 +293,12 @@ Start with looking, adding and removing. [What to know](reference.md#assistants)
   and stop where more room adds nothing. The usual wall is 12 cells wide.
 - **Go by the room, not by a list of sizes.** Decide from `frame.cols` and `frame.rows`, or container queries, what fits: a low, wide tile
   can put things next to each other, a tall one below each other, and a small one shows only what matters most.
-- **Use the room.** Larger letters first, up to what's pleasant, and then more to see. A few words lost in a large tile look unfinished,
-  also when there's nothing to show yet.
+- **Use the room for more to see.** A larger tile should tell more than a smaller one, not the same in larger letters. Once the letters are
+  easy to read from a few metres, about a quarter of `frame.cell`, show more: more rows, a second column, what comes after today. Only when there's
+  nothing more to tell do the letters grow, up to what's pleasant.
+- **Small tiles too.** Before you write "and 6 more", try a second column, one line for each thing, less air and no heading. What can be pressed
+  stays at least 44px.
+- **Never lost in a large tile.** A few words in the middle of a lot of nothing look unfinished, also when there's nothing to show yet.
 - **Cut nothing in half.** Leave out a row that doesn't fit, and say how many more there are.
 - A frame from before this ignores `min` and `max`, and offers only `sizes`.
 
