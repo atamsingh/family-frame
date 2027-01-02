@@ -290,7 +290,8 @@ Start with looking, adding and removing. [What to know](reference.md#assistants)
 `sizes` are the ones people are offered, and the first is what they get. With at least one 6 wide or less, it fits every grid.
 
 - **Only promise what looks right.** A month squeezed into 2x2 is no good to anyone, so start at the smallest tile that's still useful,
-  and stop where more room adds nothing. The usual wall is 12 cells wide.
+  and stop where more room adds nothing. A wall is 6, 12 or 24 cells along its short side, usually 12. The icon bar takes one row of that, so
+  a 1080x1920 wall has room for 12x20 and a 1920x1080 one for 21x11.
 - **Go by the room, not by a list of sizes.** Decide from `frame.cols` and `frame.rows`, or container queries, what fits: a low, wide tile
   can put things next to each other, a tall one below each other, and a small one shows only what matters most.
 - **Use the room for more to see.** A larger tile should tell more than a smaller one, not the same in larger letters. Once the letters are
@@ -299,6 +300,7 @@ Start with looking, adding and removing. [What to know](reference.md#assistants)
 - **Small tiles too.** Before you write "and 6 more", try a second column, one line for each thing, less air and no heading. What can be pressed
   stays at least 44px.
 - **Never lost in a large tile.** A few words in the middle of a lot of nothing look unfinished, also when there's nothing to show yet.
+- **Move a playing `<video>` with CSS only.** Taken out of the page and put back, it stops.
 - **Cut nothing in half.** Leave out a row that doesn't fit, and say how many more there are.
 - A frame from before this ignores `min` and `max`, and offers only `sizes`.
 
@@ -308,7 +310,7 @@ To see all of them at once, and a list of what's cut off, scrolls, is tiny or le
 npm run sizes -- ../my-module data.mjs out
 ```
 
-`data.mjs` stands in for your server half: `export const call = async (path, body) => ({ … })`, and if you like `people`, `settings` and `text`. Without it, views
+`data.mjs` stands in for your server half, and runs in the browser, so it can't read files: `export const call = async (path, body) => ({ … })`, and if you like `people`, `settings` and `text`. Without it, views
 show their example. Make a few: nothing yet, one thing, a normal day, far too much and very long words. Look at the pictures too, because the list
 can't tell whether it's nice. What still scrolls or has a lot of room on purpose may stay in the list.
 
